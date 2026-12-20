@@ -200,17 +200,17 @@ DrisEditor::DrisEditor(DrisProcessor& p) : AudioProcessorEditor(p), proc(p) {
   for (auto* b : {&play, &rec, &micIn, &tapBtn, &view, &open, &save, &audio, &help}) addAndMakeVisible(b);
   micIn.setVisible(proc.hasInput()); take.setVisible(proc.hasInput());
 #if JucePlugin_Build_Standalone
-  // our own MIC IN button decides when the input is heard, so JUCE's "input muted" bar isn't needed
+  // our own AUDIO IN button decides when the input is heard, so JUCE's "input muted" bar isn't needed
   if (auto* h = juce::StandalonePluginHolder::getInstance()) h->getMuteInputValue().setValue(false);
 #endif
-  micIn.setTooltip(U("MIC IN — your microphone or instrument plays live over the music, and ● REC records both. Use headphones (speakers + mic = feedback). Pick the input in AUDIO."));
+  micIn.setTooltip(U("AUDIO IN — your microphone or instrument plays live over the music, and ● REC records both. Use headphones (speakers + mic = feedback). Pick the input in AUDIO."));
   micIn.setColour(juce::TextButton::buttonOnColourId, OK);
   micIn.onClick = [this] {
     const bool on = !proc.micLive.load();
     proc.micLive = on;
-    addLog(on ? U("MIC IN on — you're in the mix (headphones!). REC records you over the music.") : U("MIC IN off"), on ? 1 : 3);
+    addLog(on ? U("AUDIO IN on — you're in the mix (headphones!). REC records you over the music.") : U("AUDIO IN off"), on ? 1 : 3);
   };
-  take.setTooltip(U("TAKE — record from the input (press again to stop, max 30 s). The take becomes the SOURCE: your voice gets carved into the four voices. A WAV copy lands in Music/NOKT."));
+  take.setTooltip(U("SAMPLE — record from the input (press again to stop, max 30 s). The take becomes the SOURCE: your voice gets carved into the four voices. A WAV copy lands in Music/NOKT."));
   take.setColour(juce::TextButton::buttonOnColourId, ACC);
   take.onClick = [this] {
     if (proc.isTaking()) {
@@ -604,7 +604,7 @@ void DrisEditor::showOverlay(bool welcome) {
       "#3  PERFORM",
       U("Click an empty scene (A–D) to save the moment, click it again later to return on the next bar. CHAIN plays your scenes for you. BREAK drops the drums."),
       "#4  KEEP IT",
-      U("● REC records everything you hear (with MIC IN: your voice too). EXPORT LOOP makes a perfect loop of 4–32 bars. TAKE turns your voice into the sound. All land in Music/NOKT. SAVE keeps the whole thing as a .dris file."),
+      U("● REC records everything you hear (with AUDIO IN: your input too). EXPORT LOOP makes a perfect loop of 4–32 bars. SAMPLE turns your input into the sound source. All land in Music/NOKT. SAVE keeps the whole thing as a .dris file."),
       "#5  GO DEEPER",
       "FULL shows the code: the score of the piece, in plain lines like seq('HIT', 'x . x .'). Change a line and press Ctrl/Cmd+Enter.",
       U("~Keys: Space play · R random · B break · 1–4 scenes · V simple/full · M mixer · Ctrl+S save · Ctrl+O open · ? this card"),
@@ -671,14 +671,14 @@ void DrisEditor::timerCallback() {
   micIn.setToggleState(proc.micLive.load(), juce::dontSendNotification);
   {
     const float lv = proc.micLevel.load();
-    micIn.setButtonText(proc.micLive.load() ? (lv > 0.9f ? "MIC IN !" : "MIC IN") : "MIC IN");
+    micIn.setButtonText(proc.micLive.load() ? (lv > 0.9f ? "AUDIO IN !" : "AUDIO IN") : "AUDIO IN");
   }
   if (proc.isTaking()) {
     const double s = proc.takeSeconds();
     take.setToggleState(true, juce::dontSendNotification);
-    take.setButtonText("TAKE " + juce::String(s, 1) + "s");
+    take.setButtonText("SAMPLE " + juce::String(s, 1) + "s");
     if (s >= 29.9) take.triggerClick();
-  } else { take.setToggleState(false, juce::dontSendNotification); take.setButtonText("TAKE"); }
+  } else { take.setToggleState(false, juce::dontSendNotification); take.setButtonText("SAMPLE"); }
   if (!bpm.isMouseButtonDown()) bpm.setValue(e.bpm.load(), juce::dontSendNotification);
   const int ch = e.chainBars.load();
   chain.setButtonText(ch ? "CHAIN " + juce::String(ch) : "CHAIN OFF");
