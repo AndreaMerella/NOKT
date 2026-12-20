@@ -88,6 +88,8 @@ slices('0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 23 24 25 26
   ['Vaporwave electric piano', `chords('Fmaj7 Em7 Dm7 Cmaj7', { style: 'keys', rhythm: 'x . . . | . . . x | . . x . | . . . .' })`],
   ['Glass bells, one chord per 2 bars', `chords('Cmaj9 Am9 Fmaj9 G6', { style: 'glass', bars: 2, rhythm: 'x . . x | . . x . | . . . . | . . . .' })`],
   ['A melody that changes every bar', `seq('BAND', choose(['0 . 3 . | 7 . . . | . . . . | . . . .', '7 . 5 . | 3 . . . | 0 . . . | . . . .', '12 . . 10 | . . 7 . | . . . . | . . . .']))`],
+  ['Arrange it as a song: an intro, a drop, a break', `const part = song({ intro: 8, drop: 16, break: 8 })\nif (part !== 'intro') seq('SUB', 'X . . . | . . . . | X . . . | . . . .')\nif (part === 'break' && left() === 4) radio('numbers')`],
+  ['Open a filter over 4 bars', `set('FILT.cut', [300, 6000], { over: 4 })`],
   ['Put the bass in the key of the chords', `key('E'); chords('Em - Fmaj7 -', { style: 'pad', bars: 2 })`],
   ['A deep sub that slides between notes (no wobble)', `wob('0 - - - | - - - . | . . 0 - | - - 0 -', { notes: '0 0 -2 0', glide: 0.12 })`],
   ['A halftime beat cut from the break: snare on 3', `slices('. . . . | . . . . | 4 . . . | . . . .')`],
@@ -266,6 +268,7 @@ export function explain(line) {
     if (m[1] === 'rewire') return `${when}: move one cable in the patch`;
   }
   if (/^wob\(/.test(l)) return 'wob: a wobble bass on SUB — each number is a held note whose filter opens and closes that many times per bar (8 = eighths, 4t = quarter triplets), restarting on every note (0 = a plain sub, no wobble); . is silence, - holds the note';
+  if (/song\(/.test(l)) return 'song: names the part playing now (intro, drop…), counted in bars from when the piece was loaded; after the last part it starts again from the top';
   if (/^key\(/.test(l)) return 'key: from here on the sub, the bass and the melody play in this key, so they agree with the chords';
   if (/^slices\(/.test(l)) return 'slices: plays the source as a chopped break — each number is one 16th of the sample, so 0 1 2 … 31 is the break straight and anything else is an edit (12*4 = roll slice 12)';
   if (/^const \w+\s*=/.test(l)) return 'names a value (a pattern, a helper) so the lines below can use it';

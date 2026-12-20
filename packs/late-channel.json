@@ -1,0 +1,103 @@
+{
+  "format": "nokt-pack",
+  "name": "LATE CHANNEL",
+  "tip": "two songs to start from: breakcore lullabies and birdsong grids",
+  "songs": [
+    {
+      "name": "SWEET RIOT",
+      "bpm": 174,
+      "source": {
+        "kind": "break",
+        "seed": 12
+      },
+      "chains": {
+        "SUB": [],
+        "HIT": [
+          "VERB"
+        ],
+        "GRAIN": [
+          "STUT",
+          "FILT",
+          "VERB"
+        ],
+        "BAND": [
+          "DLY",
+          "VERB"
+        ],
+        "PAD": [
+          "VERB"
+        ]
+      },
+      "params": {
+        "HIT.len": 0.16,
+        "HIT.tone": 90,
+        "HIT.vol": 1.1,
+        "GRAIN.size": 0.09,
+        "GRAIN.spray": 0.15,
+        "GRAIN.dens": 2,
+        "VERB.mix": 0.35,
+        "VERB.size": 5,
+        "FILT.mode": 1,
+        "FILT.cut": 700,
+        "SUB.len": 0.5,
+        "PAD.style": 0,
+        "PAD.attack": 0.4,
+        "PAD.release": 2,
+        "PAD.cut": 2400,
+        "PAD.vol": 0.75,
+        "MIX.MASTER": -0.5
+      },
+      "code": "// SWEET RIOT — breakcore in four parts (48 bars): a lullaby, the riot, the lullaby again, the riot again.\nbpm(174)\nsource('break', 12)\nkey('A')\nconst part = song({ lullaby: 8, riot: 16, calm: 8, riot2: 16 })\n\nchords('Am Fmaj7 C G', { style: 'pad', bass: part.startsWith('riot'), vel: part.startsWith('riot') ? 0.7 : 0.9 })\nseq('BAND', '0 . . 3 | . . 7 . | . . 5 . | 3 . . . | 0 . . 3 | . . 7 . | . 12 . 10 | 7 . . .', { bars: 2, vel: part.startsWith('riot') ? 0.6 : 0.9 })\n\nif (part === 'lullaby' || part === 'calm') {\n  seq('GRAIN', 'x . . . | . . x . | . . . . | x . . .', { vel: 0.5 })\n  if (part === 'calm' && left() === 4) radio('tower', { stutter: 3 })\n}\nif (part === 'riot' || part === 'riot2') {\n  // HIT re-cuts the break: every bar it jumps to a new place in it\n  seq('HIT', 'x . x . | x . . x | . x x . | x x*3 . x')\n  every(1, () => set('HIT.pos', choose([0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875])))\n  seq('SUB', 'X . . . | . . . . | . . X . | . . . .')\n  seq('GRAIN', '. . . . | . . x*4 . | . . . . | x*8?0.5 . . .')    // x*8 = a machine-gun roll\n  if (part === 'riot2') seq('STUT', '. . . . | . . . . | . . . . | . . x*3 .')\n}\n"
+    },
+    {
+      "name": "BIRD SCHOOL",
+      "bpm": 122,
+      "source": {
+        "kind": "forest",
+        "seed": 11
+      },
+      "chains": {
+        "SUB": [],
+        "HIT": [
+          "CHOP",
+          "VERB"
+        ],
+        "BAND": [
+          "DLY",
+          "VERB"
+        ],
+        "GRAIN": [
+          "FILT",
+          "DLY",
+          "VERB"
+        ],
+        "PAD": [
+          "DLY",
+          "VERB"
+        ]
+      },
+      "params": {
+        "CHOP.div": 3,
+        "CHOP.depth": 0.8,
+        "CHOP.drop": 0.2,
+        "DLY.div": 4,
+        "DLY.fb": 0.4,
+        "DLY.wet": 0.3,
+        "VERB.mix": 0.35,
+        "VERB.size": 3,
+        "FILT.mode": 1,
+        "FILT.cut": 900,
+        "FILT.res": 3,
+        "GRAIN.size": 0.03,
+        "GRAIN.dens": 4,
+        "HIT.len": 0.06,
+        "HIT.tone": 500,
+        "BAND.q": 30,
+        "PAD.style": 1,
+        "PAD.cut": 3200,
+        "PAD.release": 0.8
+      },
+      "code": "// BIRD SCHOOL — birdsong grids in three parts (48 bars): the birds, the machine, the birds alone again.\nbpm(122)\nsource('forest', 11)\nkey('A')\nconst part = song({ birds: 8, machine: 32, dusk: 8 })\n\nchords('Am9 Em7 Fmaj7 Dm9', { style: 'keys', rhythm: '. . x . | . . . x | . x . . | . . . .', vel: part === 'machine' ? 0.8 : 0.5 })\nseq('GRAIN', euclidean(12, part === 'machine' ? 5 : 3))            // hits spread evenly over 12 triplet steps\nif (part === 'machine') {\n  seq('SUB', 'X . . . | . . x? . | X . . . | . . . .')\n  seq('HIT', '. . . . | X . . . | . . . . | X . x*3 .')            // x*3 = a quick triplet roll\n  seq('BAND', left() > 16 ? '0 . . 3 | . . 7 . | . 10 . . | 12 . 7 .' : '12 . . 10 | . . 7 . | . 3 . . | 0 . 3 .')\n  if (left() === 16) radio('nightjar', { chop: 8, thru: 'DLY' })\n}\nrule('shift', { every: 4, voice: 'GRAIN' })   // rotate the grain pattern: it never sits still\n"
+    }
+  ]
+}
