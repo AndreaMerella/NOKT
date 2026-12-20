@@ -1,12 +1,12 @@
 // SONGS: whole pieces, arranged in parts with song() — an intro, drops, a break, an outro — so they
 // play like finished tracks and start again from the top. Packs are groups of songs; more packs can
-// be opened from a file (see docs/PACKS.md). A song is a preset: everything in it can be changed live.
+// be opened from a file (see docs/PACKS.md); the SONGS button opens the library (src/ui/library.js). A song is a preset: everything in it can be changed live.
 import { chains } from './chains.js';
 
 const S = (o) => ({ format: 'dris', version: 2, autoMutate: false, drift: 0.1, space: 0.22, genre: 'SONGS', ...o, graph: chains(o.chains) });
 
 // a pack file (docs/PACKS.md): { format: 'nokt-pack', name, tip?, songs: [{ name, bpm, source, code, chains?, params? }] }
-// → its style row entry and its presets. Only name, bpm, source and code are needed; the rest has defaults.
+// → its group in the SONGS library and its presets. Only name, bpm, source and code are needed; the rest has defaults.
 const DEFAULT_CHAINS = { SUB: [], HIT: ['VERB'], GRAIN: ['FILT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['DLY', 'VERB'] };
 const SOURCES = ['rain', 'forest', 'waves', 'fan', 'hum', 'radio', 'chord', 'rhodes', 'choir', 'glass', 'break', 'jungle', 'glitch', 'metal'];
 export function readPack(j) {
@@ -31,65 +31,106 @@ export function readPack(j) {
 }
 
 export const PACKS = [
-  { id: 'SONGS', label: 'SONGS', tip: 'whole pieces in parts (intro, drop, break, outro) that play like finished tracks — every line can still be changed live' },
+  { id: 'SONGS', label: 'BUILT IN', tip: 'four songs that come with NOKT' },
 ];
 
 export const SONGS = [
   S({
     name: 'LAST TRAIN', instrument: 'archaeology', inst: { source: { kind: 'jungle', seed: 3 } }, bpm: 170, drift: 0.05, space: 0.2,
     chains: { SUB: [], HIT: ['FILT', 'VERB'], GRAIN: ['STUT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['DLY', 'VERB'] },
-    params: { 'HIT.tone': 40, 'HIT.vol': 1, 'GRAIN.size': 0.07, 'GRAIN.spray': 0.12, 'GRAIN.dens': 2, 'STUT.len': 62,
+    params: { 'HIT.tone': 40, 'HIT.vol': 1, 'GRAIN.size': 0.07, 'GRAIN.spray': 0.12, 'GRAIN.dens': 2, 'GRAIN.vol': 0.6, 'STUT.len': 62,
       'SUB.len': 1.2, 'SUB.vol': 1.4, 'SUB.cut': 90, 'VERB.mix': 0.18, 'VERB.size': 2.8, 'DLY.div': 3, 'DLY.fb': 0.4, 'DLY.wet': 0.28,
       'FILT.mode': 0, 'FILT.res': 1.5, 'FILT.lfo': 0, 'FILT.cut': 16000, 'BAND.q': 26, 'BAND.len': 0.7,
       'PAD.style': 0, 'PAD.attack': 1.2, 'PAD.release': 2.8, 'PAD.cut': 1800, 'PAD.vol': 0.6, 'MIX.MASTER': -1 },
-    code: `// LAST TRAIN — a jungle song in six parts (64 bars), then it starts again from the top.
-// song() says which part is playing; left() how many bars it has left. The score repeats every 4 bars,
-// so the parts change on those lines. Change anything while it plays.
-bpm(170)
-key('F')
-const part = song({ intro: 8, build: 4, drop: 16, break: 8, drop2: 16, outro: 12 })
+    code: `// LAST TRAIN — jungle: a filtered intro, a half-time switch, a break with bells, a rise and a last drop a tone higher.
+// Everything below can be changed while it plays: edit a line and press RUN (Ctrl+Enter).
+// The comments are only notes for you — delete them once you know what each line does.
 
-const straight = '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31'
-const edit     = '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 23 8 9 12 13 12 12*2 12*3 12*4'
-const roll     = '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 12 . 12 . 12 12 12 12 12*2 12*2 12*2 12*2 12*3 12*3 12*4 12*4'
-const sub      = '0 . . . | . . . . | . . 0 . | . . -2 . | -4 . . . | . . . . | . . -4 . | . -2 . .'
+// ---- CONTROLS: change these first ----
+const EDITS  = 0.35    // how often the break gets chopped up (0 = never, 1 = every time)
+const DOOR   = true    // true: the song opens and closes through a filter · false: the drums start open
+const VOICES = true    // true: radio voices in the intro, the break and the rise · false: no voices
+const LIFT   = true    // true: the last drop moves up a tone, like a key change in a pop song
 
-// the harmony runs under everything (2 bars a chord); in the second drop it lifts at the end
-chords(part === 'drop2' ? 'Fm9 - Dbmaj7 Ebsus4' : 'Fm9 - Dbmaj7 -', { style: 'pad', vel: part === 'break' || part === 'intro' ? 0.85 : 0.6 })
-mix('SUB', { level: part === 'break' ? -6 : 0 })   // in the break the sub only hums
+// ---- the song: parts and their length in bars (the score repeats every 4 bars) ----
+bpm(170)                                   // tempo in beats per minute
+const part = song({ intro: 8, build: 8, drop: 16, switch: 8, break: 12, rise: 4, drop2: 16, outro: 12 })   // which part is playing now
+const up = LIFT && (part === 'drop2' || part === 'outro')   // after the lift the song stays up
+key(up ? 'G' : 'F')                        // SUB, BAND and wob() follow this key, so the bass sits with the chords
+
+// ---- the break: 32 slices across 2 bars, played in a new order ----
+const groove = '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31'   // as it was played
+const edit   = '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 23 8 9 12 13 12 12*2 12*3 12*4'  // ends in a snare fill
+const swap   = '0 1 4 5 2 3 6 7 12 13 10 11 8 9 14 15 | 16 17 18 19 28 29 22 23 4 5 26 27 12 . 12 12'          // the same hits, shuffled
+const half   = '0 . 2 . . . 0 . 12 . . . . . 2 3 | 0 . 2 . . . 0 1 12 . . . . 12 12*2 12*3'                 // half time: the snare on 3
+const roll   = '12 . 12 . 12 . 12 . 12 12 12 12 12 12 12 12 | 12*2 12*2 12*2 12*2 12*2 12*2 12*2 12*2 12*3 12*3 12*3 12*3 12*4 12*4 12*4 12*4'
+const chop   = () => (rand() < EDITS ? choose([edit, swap]) : groove)   // a plain beat, or now and then an edit
+
+// ---- the bass and the melody ----
+const sub    = '0 . . . | . . . . | . . 0 . | . . -2 . | -4 . . . | . . . . | . . -4 . | . -2 . .'   // 2 bars, in semitones from the key
+const tune   = '0 . . . | . . . . | 7 . . . | . . . . | 12 . . . | . . 10 . | 7 . . . | . . . .'     // the melody of the break
+const answer = '. . . . | . . 7 . | . . . . | 3 . . . | . . . . | . . 0 . | . . . . | . . . .'       // short replies over the drops
+
+// ---- the harmony under everything: two chords, two bars each ----
+const prog = up ? 'Gm9 Ebmaj7' : 'Fm9 Dbmaj7'                                  // a tone higher after the lift
+const soft = part === 'intro' || part === 'break' || part === 'outro'          // the pads come forward when the drums leave
+chords(prog, { style: 'pad', bars: 2, vel: soft ? 0.85 : 0.55 })               // long pad chords
+mix('SUB', { level: part === 'break' ? -7 : part === 'switch' ? -3 : 0 })      // the sub only hums in the break
+set('FILT.cut', 16000)                                                          // the filter open (the intro, the rise and the outro close it below)
 
 if (part === 'intro') {
-  // the break comes in through a closed door that slowly opens
-  set('FILT.cut', left() === 8 ? [250, 1200] : [1200, 9000], { over: 4 })
-  slices(straight, { bars: 2, vel: 0.7 })
-  if (left() === 8) radio('nightjar')
+  if (DOOR) set('FILT.cut', left() === 8 ? [250, 1400] : [1400, 9000], { over: 4 })   // the break comes in through a closed door that opens
+  slices(groove + ' | ' + groove, { bars: 4, vel: 0.7 })                                 // just the break, plain
+  if (VOICES && left() === 4) radio('nightjar', { vol: 0.8 })                        // a voice comes through halfway
 }
 if (part === 'build') {
-  set('FILT.cut', 16000)
-  slices(straight + ' | ' + roll, { bars: 4 })      // two bars of break, then the snare rolls into the drop
-  seq('BAND', '0 . . . | . . . . | 3 . . . | . . . . | 5 . . . | . . . . | 7 . . . | 7 . 12 .', { bars: 2 })
+  slices(groove + ' | ' + (left() === 4 ? roll : edit), { bars: 4 })                   // the break, then the snare rolls into the drop
+  seq('BAND', '0 . . . | . . . . | 3 . . . | . . . . | 5 . . . | . . . . | 7 . . . | 7 . 12 .', { bars: 2 })   // a phrase climbing
+  if (left() === 4) set('GRAIN.dens', [2, 12], { over: 4 })                          // the grains thicken into the drop
+  if (left() === 4) seq('GRAIN', 'x . x . | x x x x | x*2 x*2 x*2 x*2 | x*4 x*4 x*4 x*4', { bars: 4, vel: 0.45 })   // a riser
 }
 if (part === 'drop') {
-  slices(choose([straight, straight, straight, edit]), { bars: 2 })
-  seq('SUB', sub, { bars: 2 })
-  seq('BAND', '. . . . | . . 7 . | . . . . | 3 . . . | . . . . | . . 0 . | . . . . | . . . .', { bars: 2 })
+  set('GRAIN.dens', 2)                                                               // back to normal after the riser
+  slices(groove + ' | ' + chop(), { bars: 4 })                                         // two bars straight, then maybe an edit
+  seq('SUB', sub, { bars: 2 })                                                       // the bass line
+  seq('BAND', answer, { bars: 2, vel: left() > 8 ? 0.7 : 1 })                        // replies, louder in the second half
+}
+if (part === 'switch') {
+  slices(half + ' | ' + half, { bars: 4 })                                           // the drums fall into half time
+  wob('2 - - - | 4 - 8 - | 2 - - - | 8t - - - | 2 - - - | 4 - 8 - | 2 - - - | 16 - - -', { notes: '0 0 -2 -4', shape: 'down', depth: 0.5, cut: 90, res: 5, glide: 0.06, bars: 2, vel: 0.75 })   // a bass that opens and closes
+  chords(prog, { style: 'stab', bars: 2, rhythm: '. . x . | . . . . | . x . . | . . . .', vel: 0.45 })   // short chords on the offbeat
 }
 if (part === 'break') {
-  // no drums: the pads breathe, a voice comes through, the melody echoes
-  seq('BAND', '0 . . . | . . . . | 7 . . . | . . . . | 12 . . . | . . 10 . | 7 . . . | . . . .', { bars: 2, vel: 0.9 })
-  wob('0 - - - | - - - - | - - - - | - - - - | 0 - - - | - - - - | - - - - | - - - -', { notes: '0 -4', glide: 0.2, bars: 2, vel: 0.3 })
-  if (left() === 4) radio('nightjar', { stutter: 2 })
+  seq('BAND', tune, { bars: 2, vel: 0.9 })                                           // the melody, alone, into the echo
+  wob('0 - - - | - - - - | - - - - | - - - - | 0 - - - | - - - - | - - - - | - - - -', { notes: '0 -4', glide: 0.2, bars: 2, vel: 0.3 })   // a held low note
+  chords(prog, { style: 'glass', bars: 2, rhythm: 'x . . x | . . x . | . . . . | . . . .', vel: 0.35 })   // little bells answering the melody
+  if (left() <= 4) slices('. . . . | . . . . | 4 . . . | . . . . | . . . . | . . . . | 12 . . . | . . 12 12', { bars: 2, vel: 0.5 })   // the snare comes back quietly
+  if (VOICES && left() === 8) radio()                                                // the next line of the conversation
+}
+if (part === 'rise') {
+  set('FILT.cut', [16000, 1800], { over: 4 })                                        // the drums sink under water…
+  slices(roll + ' | ' + roll, { bars: 4 })                                               // …while the snare rolls faster
+  set('GRAIN.dens', [2, 14], { over: 4 })                                            // and the grains rise
+  seq('GRAIN', 'x x x x | x*2 x*2 x*2 x*2 | x*3 x*3 x*3 x*3 | x*4 x*4 x*4 x*4', { bars: 4, vel: 0.5 })
+  if (VOICES) radio('nightjar', { stutter: 4 })                                      // the voice stutters on the grid
 }
 if (part === 'drop2') {
-  slices(choose([straight, edit, edit]), { bars: 2 })
-  seq('SUB', sub, { bars: 2 })
-  chords('Fm9 - Dbmaj7 Ebsus4', { style: 'stab', rhythm: '. . x . | . . . . | . . x . | . . . .', vel: 0.5 })
-  every(8, () => mix('HIT', { echo: [0.7, 0] }, { over: 1 }))   // every 8 bars the break goes into the echo
+  set('GRAIN.dens', 2)                                                               // the riser off
+  slices(chop() + ' | ' + chop(), { bars: 4 })                                       // more edits in the last drop
+  seq('SUB', sub, { bars: 2 })                                                       // the bass line, now a tone up
+  chords(prog, { style: 'stab', bars: 2, rhythm: '. . x . | . . . . | . . x . | . . . .', vel: 0.5 })   // stabs on the offbeat
+  seq('BAND', tune, { bars: 2, vel: 0.6 })                                           // the break's melody returns over the drums
 }
 if (part === 'outro') {
-  set('FILT.cut', [300 + left() * 700, 300 + (left() - 4) * 700], { over: 4 })   // and the door closes again
-  slices(straight, { bars: 2, vel: 0.7 })
-  if (left() === 8) radio('nightjar')
+  if (DOOR) set('FILT.cut', [300 + left() * 700, 300 + (left() - 4) * 700], { over: 4 })   // the door closes again
+  slices(groove + ' | ' + groove, { bars: 4, vel: 0.7 })                                 // plain break to the end
+  if (VOICES && left() === 8) radio('nightjar', { vol: 0.7 })                        // the last line
+}
+
+// ---- echo throws: on the last bar of the phrase the drums fly into the echo ----
+if (part === 'drop' || part === 'drop2') {
+  beat(12)                                                                           // move to bar 4 (12 beats in)
+  if (left() % 8 === 4) mix('HIT', { echo: [0.7, 0] }, { over: 1 })                  // every 8 bars, the break into the echo
 }
 `,
   }),
@@ -99,47 +140,87 @@ if (part === 'outro') {
     params: { 'HIT.tone': 60, 'HIT.vol': 1.1, 'SUB.len': 0.5, 'SUB.vol': 1.1, 'VERB.mix': 0.42, 'VERB.size': 4.2, 'VERB.damp': 0.6, 'DLY.div': 4, 'DLY.fb': 0.55, 'DLY.wet': 0.35,
       'BAND.q': 22, 'BAND.len': 0.5, 'BAND.vol': 0.55, 'GRAIN.vol': 0.5, 'FILT.cut': 900, 'FILT.res': 2, 'FILT.lfo': 0.25, 'PAD.style': 0, 'PAD.cut': 900, 'PAD.attack': 2, 'PAD.release': 4, 'PAD.vol': 0.3,
       'MIX.ECHO.FB': 0.6, 'MIX.MASTER': -1.5 },
-    code: `// RIVER SOUND SYSTEM — deep 140 in five parts (56 bars): the sub, a snare in a big room,
-// a voice in the break, and a second drop where the bass starts to wobble. The score repeats every 4 bars.
-bpm(140)
-key('E')
-const part = song({ intro: 8, drop: 16, break: 8, drop2: 16, outro: 8 })
+    code: `// RIVER SOUND SYSTEM — deep 140: sub weight, a snare in a big room, a dub section and a last drop whose wobble changes shape.
+// Everything below can be changed while it plays: edit a line and press RUN (Ctrl+Enter).
+// The comments are only notes for you — delete them once you know what each line does.
 
-const kick  = 'X . . . | . . . . | . . . . | . . x?0.3 .'
-const snare = '. . . . | . . . . | 4 . . . | . . . .'      // slice 4 of the break: its snare, on 3
-const hats  = '. . 2 . | . . . . | . . 2 . | . 2 . .'
-const slide = '0 - - - | - - - . | . . 0 - | - - 0 - | 0 - - - | - - - - | . . . . | 0 - 0 -'
-const hum   = '0 - - - | - - - - | - - - - | - - - - | 0 - - - | - - - - | - - - - | - - - -'
+// ---- CONTROLS: change these first ----
+const WEIGHT = 0       // the sub's level in the drops, in dB (try -4 on small speakers, +2 on a system)
+const DOOR   = true    // true: the pads open slowly through a filter in the intro · false: open from the start
+const VOICES = true    // true: the numbers station talks in the intro, the break and the dub · false: no voices
+const SHAPES = ['sine', 'down', 'up', 'square']   // the wobble shapes the last drop turns through, 4 bars each
 
-chords('Em Fmaj7', { style: 'pad', bars: 2, vel: part === 'break' ? 0.55 : 0.35 })
-mix('SUB', { level: part === 'outro' ? (left() === 8 ? [0, -6] : [-6, -20]) : part === 'intro' || part === 'break' ? -8 : 0 }, { over: 4 })   // quieter in the intro and the break; it fades out at the end
+// ---- the song ----
+bpm(140)                                   // tempo
+key('E')                                   // the bass and the melody are in E
+const part = song({ intro: 8, drop: 16, break: 8, build: 4, drop2: 16, dub: 8, outro: 8 })   // the parts, in bars
+
+// ---- the drums: one bar each, half-time feel (kick on 1, snare on 3) ----
+const kick  = 'X . . . | . . . . | . . . . | . . x?0.3 .'           // the kick is the SUB voice: a short low note
+const kick2 = 'X . . . | . . . . | . . . x | . . x?0.3 .'           // a second kick before the snare, for the last drop
+const snare = '. . . . | . . . . | 4 . . . | . . . .'               // slice 4 of the break is its snare, played on 3
+const hats  = '. . 2 . | . . . . | . . 2 . | . 2 . .'               // slice 2, the hat, around it
+const turn  = '. . . . | . . . . | 4 . . . | . 4 . 4*2'             // the snare stumbles at the end of a phrase
+
+// ---- the bass ----
+const slide = '0 - - - | - - - . | . . 0 - | - - 0 - | 0 - - - | - - - - | . . . . | 0 - 0 -'   // a held, sliding sub (2 bars)
+const hum   = '0 - - - | - - - - | - - - - | - - - - | 0 - - - | - - - - | - - - - | - - - -'   // one long note for the quiet parts
+const notes = '0 0 -2 0 3'                                           // the notes the slide moves through, in semitones
+
+chords('Em Fmaj7', { style: 'pad', bars: 2, vel: part === 'break' || part === 'dub' ? 0.55 : 0.35 })   // two dark chords under everything
+mix('SUB', { level: part === 'outro' ? (left() === 8 ? [WEIGHT, WEIGHT - 6] : [WEIGHT - 6, -20]) : part === 'intro' || part === 'break' ? -8 : part === 'build' ? WEIGHT - 4 : WEIGHT }, { over: 4 })   // quieter in the intro and break; fades out at the end
+mix('HIT', { echo: 0 })                                              // no echo on the drums unless a part asks for it
 
 if (part === 'intro') {
-  slices(snare, { vel: 0.45 })
-  wob(hum, { notes: '0 1', glide: 0.3, bars: 2, vel: 0.7 })
-  if (left() === 8) radio('numbers', { vol: 0.6 })
+  if (DOOR) set('PAD.cut', left() === 8 ? [300, 700] : [700, 900], { over: 4 })   // the pads open slowly
+  slices(snare, { vel: 0.45 })                                       // the snare alone, far away
+  wob(hum, { notes: '0 1', glide: 0.3, bars: 2, vel: 0.7 })          // a long low note that bends up a semitone
+  if (VOICES && left() === 8) radio('numbers', { vol: 0.6 })         // the station comes on
 }
-if (part === 'drop' || part === 'drop2') {
-  seq('SUB', kick)
-  slices(snare)
-  slices(hats, { vel: 0.4 })
-  every(8, () => mix('HIT', { echo: [0.8, 0] }, { over: 1 }))   // every 8 bars the snare goes into the echo
-}
-if (part === 'drop') wob(slide, { notes: '0 0 -2 0 3', glide: 0.12, bars: 2 })
-if (part === 'drop2') {
-  // the same notes, now wobbling: round at first, then opening hard
-  wob('2 - - - | - - - - | 4 - - - | 2 - 0 - | 2 - - - | - - - - | 4t - - - | - - 8 -', { notes: '0 0 -2 0 3 0', shape: left() > 8 ? 'sine' : 'down', depth: 0.55, cut: 95, res: 6, glide: 0.06, bars: 2 })
-  seq('BAND', '. . . . | . . . . | . . . . | . . . . | . . . . | . . . . | 7 . . . | . . . .', { bars: 2 })
+if (part === 'drop') {
+  seq('SUB', kick)                                                   // kick
+  slices(snare + ' | ' + snare + ' | ' + snare + ' | ' + turn, { bars: 4 })   // snare, with a stumble on bar 4
+  slices(hats, { vel: 0.4 })                                         // hats
+  wob(slide, { notes, glide: 0.12, bars: 2 })                        // the sliding sub
+  if (left() <= 8) seq('BAND', '. . . . | . . . . | . . . . | . . . . | . . . . | . . . . | 7 . . . | . . . .', { bars: 2 })   // a single note into the echo
 }
 if (part === 'break') {
-  slices(snare, { vel: 0.5 })
-  wob(hum, { notes: '0 1', glide: 0.3, bars: 2, vel: 0.6 })
-  seq('BAND', '0 . . . | . . . . | 7 . . . | . . . . | 5 . . . | . . 3 . | 1 . . . | . . . .', { bars: 2 })
-  if (left() === 4) radio('numbers', { stutter: 3 })
+  slices(snare, { vel: 0.5 })                                        // only the snare
+  wob(hum, { notes: '0 1', glide: 0.3, bars: 2, vel: 0.6 })          // the long low note again
+  seq('BAND', '0 . . . | . . . . | 7 . . . | . . . . | 5 . . . | . . 3 . | 1 . . . | . . . .', { bars: 2 })   // a falling melody
+  if (VOICES && left() === 4) radio('numbers', { stutter: 3 })       // the voice, stuttering
+}
+if (part === 'build') {
+  slices('. . . . | . . . . | 4 . . . | . . . . | 4 . . . | . . 4 . | 4 . 4 . | 4 4 4 4 | 4 4 4 4 | 4*2 4*2 4*2 4*2 | 4*3 4*3 4*3 4*3 | 4*4 4*4 4*4 4*4', { bars: 4, vel: 0.6 })   // the snare rolls up
+  set('PAD.cut', [900, 3000], { over: 4 })                           // the pads open wide…
+  wob('4 - - - | 8 - - - | 8t - - - | 16 - - -', { notes: '0', shape: 'up', depth: 0.5, cut: 90, res: 6, bars: 4, vel: 0.4 })   // …and the bass speeds up
+}
+if (part === 'drop2') {
+  set('PAD.cut', 900)                                                // the pads back down
+  seq('SUB', kick2, { vel: 0.9 })                                    // kick, now with a pickup
+  slices(snare + ' | ' + snare + ' | ' + snare + ' | ' + turn, { bars: 4 })   // snare
+  slices(hats, { vel: 0.4 })                                         // hats
+  const shape = SHAPES[Math.floor((16 - left()) / 4) % SHAPES.length]   // a new wobble shape every 4 bars
+  wob('2 - - - | - - - - | 4 - - - | 2 - 0 - | 2 - - - | - - - - | 4t - - - | - - 8 -', { notes: '0 0 -2 0 3 0', shape, depth: 0.55, cut: 95, res: 6, glide: 0.06, bars: 2 })   // the same notes, wobbling
+  seq('BAND', '. . . . | . . . . | . . . . | . . . . | . . . . | . . . . | 7 . . . | . . . .', { bars: 2 })   // the single note
+}
+if (part === 'dub') {
+  set('PAD.cut', 900)                                                // keep the pads dark
+  seq('SUB', 'X . . . | . . . . | . . . . | . . . .')                // only the kick on 1
+  slices(snare, { vel: 0.8 })                                        // the snare…
+  mix('HIT', { echo: 0.75 })                                         // …thrown into the echo the whole time
+  wob(hum, { notes: '0 -2', glide: 0.2, bars: 2, vel: 0.8 })         // the sub holds
+  if (VOICES && left() === 8) radio('numbers', { chop: 8 })          // the voice, gated in eighths
 }
 if (part === 'outro') {
-  slices(snare, { vel: 0.4 })
-  wob(slide, { notes: '0 0 -2 0 3', glide: 0.12, bars: 2 })
+  slices(snare, { vel: 0.4 })                                        // the snare, going
+  wob(slide, { notes, glide: 0.12, bars: 2 })                        // the slide, fading with the SUB level above
+}
+
+// ---- an echo throw on the last bar of every 8 in the drops ----
+if ((part === 'drop' || part === 'drop2') && left() % 8 === 4) {
+  beat(12)                                                           // bar 4 of this phrase
+  mix('HIT', { echo: [0.8, 0] }, { over: 1 })                        // the snare flies into the echo, then comes back dry
 }
 `,
   }),
@@ -149,32 +230,55 @@ if (part === 'outro') {
     params: { 'VERB.mix': 0.55, 'VERB.size': 6.5, 'VERB.damp': 0.7, 'DLY.div': 3, 'DLY.fb': 0.45, 'DLY.wet': 0.3, 'FILT.cut': 3200, 'FILT.lfo': 0.3,
       'GRAIN.size': 0.16, 'GRAIN.dens': 3, 'GRAIN.spray': 0.9, 'GRAIN.vol': 0.8, 'BAND.q': 34, 'BAND.len': 1.1, 'SUB.len': 1.8, 'SUB.vol': 0.7, 'HIT.len': 0.3, 'HIT.tone': 300,
       'PAD.cut': 1900, 'PAD.attack': 1.6, 'PAD.release': 3 },
-    code: `// GLASS HOURS — slow, in four parts (48 bars): rain, then the chords, then a pulse, then only the rain again.
-bpm(76)
-key('C')
-const part = song({ rain: 8, chords: 16, pulse: 16, fade: 8 })
+    code: `// GLASS HOURS — slow and wide: rain, then chords, a soft pulse, a bloom with voices and bells, then the rain alone.
+// Everything below can be changed while it plays: edit a line and press RUN (Ctrl+Enter).
+// The comments are only notes for you — delete them once you know what each line does.
 
-seq('GRAIN', 'x x x x | x x x x | x x x x | x x x x', { vel: part === 'pulse' ? 0.5 : part === 'rain' ? 1 : 0.75 })   // the rain itself, always
-if (part !== 'rain') chords(part === 'pulse' ? 'Am9 Fmaj9 Cmaj9 G6' : 'Cmaj9 Am9 Fmaj9 G6', { style: 'pad', bars: 2, vel: part === 'fade' ? 0.5 : 0.8 })
+// ---- CONTROLS: change these first ----
+const RAIN   = 0.8     // how loud the rain is (0 to 1)
+const PULSE  = true    // true: a soft kick and rim come in · false: no drums at all
+const BELLS  = true    // true: glass bells answer the melody · false: only the pads and the melody
+const BRIGHT = 1       // how far the chords open: 0.5 darker, 1.5 brighter
+
+// ---- the song ----
+bpm(76)                                     // tempo
+key('C')                                    // the melody and the sub in C
+const part = song({ rain: 8, chords: 16, pulse: 16, bloom: 8, fade: 8 })   // the parts, in bars
+
+// ---- the rain, always: the source's grains, four a bar ----
+const wet = part === 'rain' || part === 'fade' ? 1 : part === 'pulse' ? 0.6 : 0.8   // softer when the beat plays
+seq('GRAIN', 'x x x x', { vel: RAIN * wet })                        // the rain itself
+set('FILT.cut', part === 'bloom' ? 5200 : 3200)                     // the rain gets brighter in the bloom
+
+// ---- the chords: one a bar, four bars round ----
+const prog = part === 'pulse' || part === 'bloom' ? 'Am9 Fmaj9 Cmaj9 G6' : 'Cmaj9 Am9 Fmaj9 G6'   // the pulse starts on the minor chord
+if (part !== 'rain') chords(prog, { style: 'pad', vel: part === 'fade' ? 0.5 : 0.8 })            // long pads
+set('PAD.cut', (part === 'chords' ? 1100 + (16 - left()) * 110 : part === 'fade' ? 800 + left() * 120 : 1900) * BRIGHT)   // open slowly in the chords, close in the fade
 
 if (part === 'rain') {
-  chords('Cmaj9 - - -', { style: 'pad', bars: 2, vel: 0.45 })
-  seq('BAND', '. . . . | . . . . | . . . . | . . 12 .', { bars: 2, vel: 0.9 })
-  if (left() === 8) set('PAD.cut', 1200)
+  chords('Cmaj9', { style: 'pad', bars: 4, vel: 0.45 })              // one chord held under the rain
+  seq('BAND', '. . . . | . . . . | . . . . | . . 12 . | . . . . | . . . . | . . . . | . . . .', { bars: 2, vel: 0.9 })   // a single high note
 }
 if (part === 'chords') {
-  seq('BAND', '. . . . | 7 . . . | . . . . | . . 12 . | . . . . | 4 . . . | . . 2 . | . . . .', { bars: 2 })
-  seq('SUB', 'X . . . | . . . . | . . . . | . . . .', { bars: 2 })
-  set('PAD.cut', 1200 + (16 - left()) * 120)          // the chords open slowly
+  seq('BAND', '. . . . | 7 . . . | . . . . | . . 12 . | . . . . | 4 . . . | . . 2 . | . . . .', { bars: 2 })   // the melody, sparse
+  seq('SUB', 'X . . . | . . . . | . . . . | . . . .', { bars: 2, vel: 0.8 })   // a low note every two bars
+  if (BELLS && left() <= 8) chords(prog, { style: 'glass', rhythm: '. . . . | . . x . | . . . . | x . . .', vel: 0.3 })   // bells, from the second half
 }
 if (part === 'pulse') {
-  seq('SUB', 'X . . . | . . . . | . . X . | . . . .')
-  seq('HIT', '. . . . | . . . . | X . . . | . . . .', { vel: 0.5 })
-  seq('BAND', '0 . . 7 | . . 12 . | . . 7 . | . . . . | 4 . . 7 | . . 11 . | . . 7 . | . . . .', { bars: 2 })
+  if (PULSE) seq('SUB', 'X . . . | . . . . | . . X . | . . . .')     // the kick
+  if (PULSE) seq('HIT', '. . . . | . . . . | X . . . | . . . x?0.4', { vel: 0.5 })   // a rim on 3, sometimes a ghost
+  seq('BAND', '0 . . 7 | . . 12 . | . . 7 . | . . . . | 4 . . 7 | . . 11 . | . . 7 . | . . . .', { bars: 2 })   // the melody, moving
+  if (BELLS) chords(prog, { style: 'glass', rhythm: 'x . . x | . . x . | . . . . | . . . .', vel: 0.3 })   // bells under it
+}
+if (part === 'bloom') {
+  if (PULSE) seq('SUB', 'X . . . | . . X . | . . X . | . . . .')     // the kick, a little busier
+  if (PULSE) seq('HIT', '. . . . | x?0.3 . . . | X . . . | . . x .', { vel: 0.55 })   // the rim
+  seq('BAND', '12 . . 11 | . . 7 . | 9 . . . | 7 . 4 . | 12 . . 14 | . . 12 . | 11 . . 7 | . . . .', { bars: 2 })   // the melody, higher
+  chords(prog, { style: 'choir', vel: 0.35 })                        // voices over the pads
+  if (BELLS) chords(prog, { style: 'glass', rhythm: 'x . x . | . x . . | x . . x | . . . .', vel: 0.35 })   // more bells
 }
 if (part === 'fade') {
-  seq('BAND', '. . . . | 7 . . . | . . . . | . . . .', { bars: 2, vel: 0.5 })
-  set('PAD.cut', 900 + left() * 120)
+  seq('BAND', '. . . . | 7 . . . | . . . . | . . . .', { bars: 2, vel: 0.5 })   // one note left, every two bars
 }
 `,
   }),
@@ -184,28 +288,51 @@ if (part === 'fade') {
     params: { 'VERB.mix': 0.5, 'VERB.size': 5.5, 'VERB.damp': 0.75, 'DLY.div': 5, 'DLY.fb': 0.45, 'DLY.wet': 0.3, 'FILT.cut': 2800, 'FILT.lfo': 0.25,
       'HIT.len': 0.2, 'HIT.tone': 250, 'HIT.rev': 1, 'SUB.len': 0.9, 'GRAIN.size': 0.2, 'GRAIN.dens': 2, 'GRAIN.spray': 0.4, 'BAND.q': 18, 'BAND.len': 0.8,
       'PAD.style': 1, 'PAD.cut': 2600, 'PAD.release': 1.6, 'PAD.vol': 0.85 },
-    code: `// MALL AT DAWN — slowed electric piano in five parts (48 bars): the shop opens, the beat, a pause, the beat again.
-bpm(78)
-source('rhodes', 3, ['vapor'])
-key('F')
-const part = song({ doors: 8, verse: 16, pause: 4, chorus: 12, close: 8 })
+    code: `// MALL AT DAWN — slowed electric piano: the shop opens, a verse, a chorus, a pause, and the chorus again a tone higher.
+// Everything below can be changed while it plays: edit a line and press RUN (Ctrl+Enter).
+// The comments are only notes for you — delete them once you know what each line does.
 
-const keys = { style: 'keys', rhythm: 'x . . . | . . . x | . . x . | . . . .', bass: true }
-chords(part === 'chorus' ? 'Bbmaj7 Am7 Gm7 Cmaj7' : 'Fmaj7 Em7 Dm7 Cmaj7', part === 'doors' || part === 'pause' ? { style: 'pad', vel: 0.7 } : keys)
+// ---- CONTROLS: change these first ----
+const DOOR   = true    // true: the piano starts muffled, as if behind a door, and opens · false: clear from the start
+const SWING  = 0.4     // how often the snare plays an extra ghost note (0 to 1)
+const VOICES = true    // true: an announcement in the empty shop · false: no voices
+const LIFT   = true    // true: the last chorus moves up a tone
 
-if (part === 'verse' || part === 'chorus') {
-  seq('SUB',   'X . . . | . . . . | . . X . | . . . .')
-  seq('HIT',   '. . . . | . . . . | X . . . | . . . .')        // a reversed slice as the snare
-  seq('GRAIN', 'x . . . | x . . . | x . . . | x . . .')
+// ---- the song ----
+bpm(78)                                    // tempo
+source('rhodes', 3, ['vapor'])             // the sample: electric piano, slowed and wobbly (applied when loaded)
+const part = song({ doors: 8, verse: 16, chorus: 12, pause: 4, chorus2: 12, close: 8 })   // the parts, in bars
+const up = LIFT && part === 'chorus2'      // the last chorus, a tone higher
+key(up ? 'G' : 'F')                        // the bass and the melody follow
+
+// ---- the chords: one a bar, four bars round ----
+const verse  = 'Fmaj7 Em7 Dm7 Cmaj7'                                   // the verse
+const chorus = up ? 'Cmaj7 Bm7 Am7 Dmaj7' : 'Bbmaj7 Am7 Gm7 Cmaj7'     // the chorus (a tone up in chorus2)
+const keys   = { style: 'keys', rhythm: 'x . . . | . . . x | . . x . | . . . .', bass: true }   // played like a piano, with a bass note
+const quiet  = part === 'doors' || part === 'pause' || part === 'close'
+chords(part.startsWith('chorus') ? chorus : verse, quiet ? { style: 'pad', vel: 0.7 } : keys)   // held in the quiet parts, played in the others
+
+// ---- the door: a filter on the piano ----
+if (part === 'doors') set('FILT.cut', DOOR ? (left() === 8 ? [400, 1200] : [1200, 2800]) : 2800, { over: 4 })   // muffled, then open
+else set('FILT.cut', 2800)                                             // open for the rest
+
+// ---- the beat ----
+if (!quiet) {
+  seq('SUB',   'X . . . | . . . . | . . X . | . . . .')               // kick
+  seq('HIT',   '. . . . | . . . . | X . . . | . . x?' + SWING + ' .') // a reversed slice as the snare, sometimes a ghost
+  seq('GRAIN', 'x . . . | x . . . | x . . . | x . . .', { vel: 0.7 }) // a soft shaker of piano grains
 }
-if (part === 'verse') seq('BAND', '. . . . | . . 7 . | . . . . | 12 . . . | . . . . | . . 9 . | . . 7 . | . . . .', { bars: 2 })
-if (part === 'chorus') seq('BAND', '12 . . . | 10 . . . | 9 . . . | 7 . . . | 9 . . . | . . . . | 7 . 5 . | 4 . . .', { bars: 2 })
-if (part === 'doors' && left() === 8) radio('tower', { vol: 0.5, pitch: -2 })
-if (part === 'pause') seq('GRAIN', 'x . x . | x . x . | x . x . | x x x x', { vel: 0.5 })
-if (part === 'close') {
-  seq('GRAIN', 'x . . . | . . . . | x . . . | . . . .', { vel: 0.5 })
-  mix('PAD', { level: -(8 - left()) * 1.5 })
-} else mix('PAD', { level: 0 })
+if (part === 'verse') seq('BAND', '. . . . | . . 7 . | . . . . | 12 . . . | . . . . | . . 9 . | . . 7 . | . . . .', { bars: 2 })    // the verse tune
+if (part.startsWith('chorus')) seq('BAND', '12 . . . | 10 . . . | 9 . . . | 7 . . . | 9 . . . | . . . . | 7 . 5 . | 4 . . .', { bars: 2 })   // the chorus tune
+if (part === 'chorus2') chords(chorus, { style: 'glass', rhythm: '. . x . | . . . . | . x . . | . . . .', vel: 0.3 })   // bells, only the last time
+
+if (part === 'doors' && VOICES && left() === 8) radio('tower', { vol: 0.5, pitch: -2 })   // the shop's announcement, slowed down
+if (part === 'pause') {
+  seq('GRAIN', 'x . x . | x . x . | x . x . | x x x x', { vel: 0.5 })  // the grains alone, speeding up
+  if (VOICES) radio('tower', { vol: 0.4, pitch: -2, rev: true })       // the announcement backwards
+}
+mix('PAD', { level: part === 'close' ? [-(8 - left()) * 1.5, -(12 - left()) * 1.5] : 0 }, { over: 4 })   // the piano fades out at the end
+if (part === 'close') seq('GRAIN', 'x . . . | . . . . | x . . . | . . . .', { vel: 0.5 })   // the last grains
 `,
   }),
 ];

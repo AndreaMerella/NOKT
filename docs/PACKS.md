@@ -1,7 +1,7 @@
 # Song packs
 
-A pack is a JSON file with a few NOKT songs in it. Open it with **OPEN** in NOKT: it shows up as its own entry
-in the STYLE row, with one button per song. NOKT keeps it until you right-click that entry and remove it.
+A pack is a JSON file with a few NOKT songs in it. Open it with **OPEN** in NOKT, or with **OPEN A PACK** in the
+**SONGS** library: its songs get their own group in the library. NOKT keeps it until you press **✕ REMOVE** next to it.
 
 `packs/late-channel.json` is a working example to copy.
 
@@ -84,8 +84,11 @@ The code is JavaScript run once per pass, with these verbs:
 - every(n, () => ...) · choose([...]) · euclidean(steps, hits) · rule('shift'|'dig'|'nudge', {...})
 - song({ part: bars, ... }) returns the current part's name; left() returns the bars left in it
 Patterns: one string = one bar of 16 steps, '|' separates beats, '.' is a rest, 'x' a hit, 'x*3' a roll, 'x?0.5' a 50% chance.
-Rules: every line is 4 bars or shorter; every part is a multiple of 4 bars; songs are 48–64 bars long, with an intro,
+Rules: every line is 4 bars or shorter; every part is a multiple of 4 bars; songs are 48–96 bars long, with an intro,
 at least two contrasting main parts, a break without drums and an outro; set the key with key() to match the chords.
+Start the code with a comment line "// NAME — one line about the song", then a CONTROLS block of named constants
+(for example const VOICES = true, const DOOR = true for a filtered intro) that the code uses, and end every line
+with a short comment saying what it does, so a player can learn from it and change it.
 Sources: rain forest waves fan hum radio chord rhodes choir glass break jungle glitch metal.
 
 The pack I want: [describe the mood, the tempo, the style and the number of songs]

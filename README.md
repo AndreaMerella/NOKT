@@ -39,7 +39,7 @@ code are the score. Styles: **ambient, IDM, jungle, drill'n'bass, breakcore, gli
 ┌ TOP BAR ── PLAY/STOP · BPM · DRIFT · SPACE · AUTO-MUTATE · SYNC · MIC/MIDI · EXPORT/BOUNCE · SAVE/OPEN ┐
 ├ STYLE ── AMBIENT · IDM · JUNGLE · DRILL'N'BASS · BREAKCORE · GLITCH · VAPORWAVE │ ⚄ RANDOM · presets   ┤
 ├ INSTRUMENT ── SPECTRAL ARCHAEOLOGY · NOISE · BYTES                                                     ┤
-├ SOURCE ── places · music · rhythm · ↻ VARIATION · ⇪ FILE · ● TAKE                                     ┤
+├ SOURCE ── places · music · rhythm · ↻ VARIATION · ⇪ FILE · ● SAMPLE                                     ┤
 ├ EDIT SAMPLE ── REV · SLOW · VAPOR · WARM · SHUF · OCT · RESET                                          ┤
 ├ waveform + spectrum │ HIT · SUB · BAND · GRAIN pads (every number draggable, ◀ REV, vol)               ┤
 ├ PATCH (left) ─────────────────────────────┬ CODE (right) · HOW TO CODE · THIS LINE explainer ──────────┤

@@ -44,7 +44,7 @@ THE APP
   REC            records everything you hear to Music/NOKT as a 24-bit WAV
   EXPORT LOOP    renders a seamless loop of 4 to 32 bars
   AUDIO IN         your microphone or instrument, live over the music (use headphones)
-  TAKE           records the input and turns it into the sound source
+  SAMPLE         records the input and turns it into the sound source
   SAVE / OPEN    .dris files, scenes included. The app also reopens where you left off.
 
   Keys: Space play · R random · B break · 1–4 scenes · V simple/full · M mixer

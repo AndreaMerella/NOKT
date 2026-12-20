@@ -563,9 +563,10 @@ const TRIM = {
   'HYMN SHREDDER': -1.9,
   'MALL AT 3AM': -0.6,
 };
-// whole songs come after the styles, as their own row (no RANDOM for them)
-GENRES.push(...PACKS.map((k) => ({ ...k, songs: true })));
+// whole songs live in the SONGS library, not the style row; they are in PRESETS so the native tools
+// (dris-render --preset) can play them by name
 PRESETS.push(...SONGS);
+export { SONGS, PACKS };
 export const hasRandom = (id) => !!G[id];
 for (const p of PRESETS) if (TRIM[p.name] != null && p.params['MIX.MASTER'] == null) p.params['MIX.MASTER'] = TRIM[p.name];
 

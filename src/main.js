@@ -5,8 +5,9 @@ import { Params } from './params.js';
 import { Clock } from './clock.js';
 import { PatchGraph } from './graph.js';
 import { createFX, FX_ORDER } from './fx.js';
-import { PRESETS, GENRES, randomPatch, hasRandom } from './presets.js';
+import { PRESETS, GENRES, randomPatch, hasRandom, SONGS, PACKS } from './presets.js';
 import { readPack } from './songs.js';
+import { songLibrary } from './ui/library.js';
 import { createPad, STYLES } from './pad.js';
 import { welcome, tour, codeGuide, explain, helpCard } from './ui/help.js';
 import { createSimple } from './ui/simple.js';
@@ -599,7 +600,7 @@ loadIn.onchange = async () => {
   const f = loadIn.files[0]; if (!f) return;
   try {
     const j = JSON.parse(await f.text());
-    if (j && j.format === 'nokt-pack') { const k = addPack(j, true); showGenre(k.id); log(`▴ pack ${k.label}: ${PRESETS.filter((p) => p.genre === k.id).length} songs, in the STYLE row`, 'ok'); }
+    if (j && j.format === 'nokt-pack') { const k = addPack(j, true); log(`▴ pack ${k.label}: ${k.songs.length} songs, in SONGS`, 'ok'); openSongs(); }
     else { await restore(j); log(`▴ loaded ${f.name}`, 'ok'); }
   }
   catch (e) { log('✗ ' + e.message, 'err'); }
@@ -674,31 +675,43 @@ function showGenre(g) {
 }
 function genreChip(g) {
   const b = document.createElement('button');
-  b.className = 'btn'; b.dataset.genre = g.id; b.textContent = g.label || g.id; b.title = g.tip + (g.file ? ' · right-click to remove the pack' : '');
+  b.className = 'btn'; b.dataset.genre = g.id; b.textContent = g.label || g.id; b.title = g.tip;
   b.onclick = () => showGenre(g.id);
-  if (g.file) b.oncontextmenu = (e) => { e.preventDefault(); if (confirm(`Remove the pack ${g.label}?`)) removePack(g.id); };
   genreBar.append(b);
 }
 GENRES.forEach(genreChip);
-// packs opened from files stay in this browser until removed
+
+// ───────── SONGS: the library (built-in pack + packs opened from files, kept in this browser) ─────────
+const packs = PACKS.map((k) => ({ ...k, songs: SONGS.filter((x) => x.genre === k.id) }));
 const savedPacks = () => { try { return JSON.parse(localStorage.getItem('dris:packs') || '[]'); } catch (_) { return []; } };
+const packId = (j) => 'PACK:' + String(j.name || '').trim().toUpperCase().slice(0, 24);
 function addPack(j, save) {
   const { pack, songs } = readPack(j);
-  if (GENRES.some((g) => g.id === pack.id)) removePack(pack.id, true);
-  GENRES.push(pack); PRESETS.push(...songs); genreChip(pack);
-  if (save) { const all = savedPacks().filter((x) => 'PACK:' + String(x.name || '').trim().toUpperCase().slice(0, 24) !== pack.id); all.push(j); try { localStorage.setItem('dris:packs', JSON.stringify(all)); } catch (_) { log('! the pack is too big to keep: it lasts until you close NOKT', 'warn'); } }
-  return pack;
+  const i = packs.findIndex((p) => p.id === pack.id);
+  const entry = { ...pack, songs };
+  if (i >= 0) packs[i] = entry; else packs.push(entry);
+  if (save) {
+    const all = savedPacks().filter((x) => packId(x) !== pack.id); all.push(j);
+    try { localStorage.setItem('dris:packs', JSON.stringify(all)); } catch (_) { log('! the pack is too big to keep: it lasts until you close NOKT', 'warn'); }
+  }
+  return entry;
 }
-function removePack(id, quiet) {
-  const gi = GENRES.findIndex((g) => g.id === id); if (gi >= 0) GENRES.splice(gi, 1);
-  for (let i = PRESETS.length - 1; i >= 0; i--) if (PRESETS[i].genre === id) PRESETS.splice(i, 1);
-  genreBar.querySelector(`[data-genre="${CSS.escape(id)}"]`)?.remove();
-  if (quiet) return;
-  localStorage.setItem('dris:packs', JSON.stringify(savedPacks().filter((x) => 'PACK:' + String(x.name || '').trim().toUpperCase().slice(0, 24) !== id)));
-  if (genre === id) showGenre('SONGS');
+function dropPack(id) {
+  const i = packs.findIndex((p) => p.id === id);
+  if (i >= 0 && packs[i].file) packs.splice(i, 1);
+  localStorage.setItem('dris:packs', JSON.stringify(savedPacks().filter((x) => packId(x) !== id)));
   log(`▸ removed the pack ${id.slice(5)}`);
 }
 for (const j of savedPacks()) { try { addPack(j, false); } catch (_) {} }
+function openSongs() {
+  songLibrary({
+    packs, current: $('#now-playing').textContent,
+    onPlay: (song) => { $$('#presets .btn').forEach((b) => b.classList.toggle('on', false)); applyPreset(song, null); },
+    onOpenFile: () => loadIn.click(),
+    onRemove: dropPack,
+  });
+}
+$('#songs').onclick = openSongs;
 showGenre(GENRES.some((g) => g.id === genre) ? genre : 'AMBIENT');
 
 // ───────── help: tour · code guide · line explainer ─────────
@@ -744,31 +757,36 @@ for (const [name, what, code] of ADD) {
   b.onclick = () => addLines(code, what);
   $('#add-row').append(b);
 }
-// SAY: type words, Enter, and they are spoken on the radio on the next beat, over whatever plays.
-// Nothing is written into the code (+ VOICE does that). ⇧Enter says them clean, without the radio.
+// SAY (LIVE row): type words and press SAY or Enter: they are spoken on the radio on the next beat, over
+// whatever plays. Nothing is written into the code (+ VOICE in the ADD row does that). A form, so the
+// Enter / Go key of phone keyboards sends it too.
 function makeSay() {
+  const form = document.createElement('form'); form.className = 'say';
   const say = document.createElement('input');
-  say.className = 'say-in'; say.type = 'text'; say.maxLength = 160; say.placeholder = 'say…';
-  say.title = 'type words and press Enter: spoken on the radio on the next beat, over the music (⇧Enter: a clean voice)';
-  say.setAttribute('aria-label', 'Say words on the next beat');
-  say.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter') return;
-    e.preventDefault(); e.stopPropagation();
-    const text = say.value.trim(); if (!text) return;
+  say.className = 'say-in'; say.type = 'text'; say.maxLength = 160; say.placeholder = 'type words to say…'; say.enterKeyHint = 'send';
+  say.title = 'type words and press SAY (or Enter): spoken on the radio on the next beat, over the music';
+  say.setAttribute('aria-label', 'Words to say on the next beat');
+  const go = document.createElement('button'); go.type = 'submit'; go.className = 'btn'; go.textContent = 'SAY';
+  go.title = 'speak the words on the radio on the next beat (empty: the next intercepted transmission)';
+  form.append(say, go);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = say.value.trim();
+    if (!text) { sayNext({}); return; }                         // nothing typed: the next transmission
     voices.prepare(text, 'control');
-    sayNext({ text, as: 'control', clean: e.shiftKey });
-    say.value = '';
+    sayNext({ text, as: 'control' });
+    if (voices.state !== 'ready') log('📻 tuning in… (the first time, the voice takes a moment to load)');
+    say.value = ''; say.blur();
   });
-  return say;
+  return form;
 }
 function sayNext(opts) { engine.resume(); if (!clock.playing) startTransport(); S.say = { opts, t0: performance.now() }; }
-$('#add-row').append(makeSay());
 // called on each beat: speak the waiting SAY line as soon as its voice is ready
 function sayOnBeat(time) {
   const q = S.say; if (!q) return;
   try {
     const l = radio.trigger(time, { ...q.opts, step: clock.stepDur });
-    if (l && l.pending && performance.now() - q.t0 < 20000) return;   // still being made: try the next beat
+    if (l && l.pending && performance.now() - q.t0 < 120000) return;   // still being made (the first load can take a while): try the next beat
     S.say = null;
     if (l && !l.pending) engine.at(time, () => log('📻 ' + l.text));
     else log('✗ the voice could not be made — try again', 'err');
@@ -877,13 +895,7 @@ const live = createLive({
   },
 });
 simple.el.after(live.el);
-// LIVE: VOICE drops the next intercepted transmission on the next beat (⇧: stuttered); say… speaks your words
-{
-  const vb = document.createElement('button'); vb.className = 'btn'; vb.textContent = 'VOICE';
-  vb.title = 'VOICE: the next intercepted transmission, on the next beat, over the music (shift-click: stuttered, t-t-t-this)';
-  vb.onclick = (e) => sayNext(e.shiftKey ? { stutter: 3 } : {});
-  live.vox.append(vb, makeSay());
-}
+live.vox.append(makeSay());
 
 // runs on every bar line (and once when idle), before the bar's code cycle
 function liveBar(bar, time) {

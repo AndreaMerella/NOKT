@@ -125,7 +125,7 @@
 <h3 id="sources">Sources</h3>
 <p>Everything in NOKT comes from one sound. The four voices cut it into a kick, a hit, a melody and a texture; the chords and the drum kit play over it. Change the source and the whole piece changes colour while the score stays the same.</p>
 <div id="gen-sources" class="gen"></div>
-<p><span class="ui">↻ VARIATION</span> makes a new take of the same kind of sound. <span class="ui">⇪ FILE</span> loads your own audio: a field recording, a loop, a voice note. <span class="ui">● TAKE</span> records up to 30 seconds from your microphone and uses that.</p>
+<p><span class="ui">↻ VARIATION</span> makes a new take of the same kind of sound. <span class="ui">⇪ FILE</span> loads your own audio: a field recording, a loop, a voice note. <span class="ui">● SAMPLE</span> records up to 30 seconds from your input (the one chosen in <span class="ui">AUDIO IN</span>) and uses that as the source: the voices chop it up. <span class="ui">AUDIO IN</span> is different: it plays your input live, over the music, like another instrument in the mix.</p>
 
 <h3>Sample tools</h3>
 <p>In the FULL view, <span class="ui">EDIT SAMPLE</span> reshapes the source. Tools stack, and they are re-applied to the original each time, so nothing is lost.</p>
@@ -270,12 +270,61 @@ every(8, () => mix('HIT', { mute: true }))      // the drums drop out every 8th 
 if (part === 'intro') set('FILT.cut', [300, 6000], { over: 4 })
 if (part === 'drop') slices('0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15')
 if (part === 'break' &amp;&amp; left() === 4) radio('numbers', { stutter: 3 })</code></pre>
-<p><span class="ui">SONGS</span>, at the end of the STYLE row, holds whole pieces written this way. More can be opened from a pack file with <span class="ui">OPEN</span>: it adds its own entry to the STYLE row (right-click it to remove it). How to write one, alone or with an AI assistant, is in <code>docs/PACKS.md</code> in the NOKT source.</p>
+<p>The <span class="ui">SONGS</span> button in the header opens a library of whole pieces written this way. Each one starts with a few named controls you can change, and every line carries a note saying what it does. See <a href="#packs">Songs and packs</a>.</p>
 <p><code>key('E')</code> puts the sub, the wobble and the melody in a key, so they agree with the chords: write it once near the top and use chords in the same key. Without it they follow the pitch of the sample.</p>
 <pre class="code"><code>wob('4 - 8 - | 8t - 16 -', { notes: '0 0 -2 3' })</code></pre>
 <p>To change a number by feel, hold <kbd>Alt</kbd> and drag it up or down. The piece follows as you drag.</p>
 
 <figure class="shot" data-shot="how"><img src="shots/how.png" alt="HOW TO CODE: the guide and recipes"><figcaption><span class="ui">HOW TO CODE</span> opens a guide and the recipes next to your code.</figcaption></figure>
+</section>
+
+<!-- ─────────────────────────────────────────── -->
+<section id="packs">
+<h2>Songs and packs</h2>
+<p><span class="ui">SONGS</span>, in the header, opens the song library. Each song is a whole piece in parts (intro, drops, a break, an outro) that plays for two or three minutes and then starts again from the top. The strip under a song shows its parts and how long each one is. Choose a song to load it: if something is playing, it comes in at the next bar.</p>
+<p>A song is ordinary code. Its first lines are <b>controls</b>, named values such as <code>const DOOR = true</code> (the song opens through a filter) or <code>const VOICES = false</code> (no radio voices). Change one and press <span class="ui">RUN</span>. Every other line ends with a note saying what it does; delete the notes once you know.</p>
+<p>A <b>pack</b> is a file with more songs in it. Open it with <span class="ui">OPEN</span> or <span class="ui">OPEN A PACK</span> in the library: its songs get their own group, kept until you press <span class="ui">✕ REMOVE</span> next to it.</p>
+<h3>The pack file</h3>
+<pre class="code"><code>{
+  &quot;format&quot;: &quot;nokt-pack&quot;,
+  &quot;name&quot;: &quot;LATE CHANNEL&quot;,
+  &quot;tip&quot;: &quot;one line about the pack&quot;,
+  &quot;songs&quot;: [
+    {
+      &quot;name&quot;: &quot;SWEET RIOT&quot;,
+      &quot;bpm&quot;: 174,
+      &quot;source&quot;: { &quot;kind&quot;: &quot;break&quot;, &quot;seed&quot;: 12 },
+      &quot;code&quot;: &quot;bpm(174)\nsource(&#x27;break&#x27;, 12)\n...&quot;
+    }
+  ]
+}</code></pre>
+<p>Each song needs <code>name</code>, <code>bpm</code>, <code>source</code> and <code>code</code>. <code>chains</code> (the effects each voice runs through) and <code>params</code> (starting knob values) are optional. Keep every line of a song to 4 bars or less and every part to a multiple of 4 bars, so the parts change on time.</p>
+<h3>Writing packs with an AI assistant</h3>
+<p>Paste this into an assistant and replace the last line with what you want. Open the file you get back with <span class="ui">OPEN</span>; if a song shows an error, give the error and the song back to the assistant and ask it to fix that song.</p>
+<pre class="code"><code>Write a song pack for NOKT, a live-coding music instrument. Output only one JSON object:
+{ &quot;format&quot;: &quot;nokt-pack&quot;, &quot;name&quot;: &quot;...&quot;, &quot;tip&quot;: &quot;...&quot;, &quot;songs&quot;: [ { &quot;name&quot;, &quot;bpm&quot;, &quot;source&quot;: { &quot;kind&quot;, &quot;seed&quot; }, &quot;chains&quot;?, &quot;params&quot;?, &quot;code&quot; } ] }
+
+The code is JavaScript run once per pass, with these verbs:
+- bpm(n) · key(&#x27;E&#x27;) · source(kind, seed, [fx])
+- seq(voice, pattern, { bars, vel, key }): voices are SUB (kick or sub bass; X = kick, numbers = bass notes in semitones),
+  HIT (a drum hit cut from the source), GRAIN (texture or hats), BAND (a melody; numbers = semitones above the key), STUT (a stutter)
+- slices(pattern, { bars, vel }): the source as a chopped break; each number is a 16th slice (with a break source, 0 = kick, 4 = snare, 2 = hat)
+- chords(&#x27;Am9 Fmaj7 - G&#x27;, { style: &#x27;pad&#x27;|&#x27;keys&#x27;|&#x27;stab&#x27;|&#x27;glass&#x27;|&#x27;choir&#x27;, bars, rhythm, bass: true, vel }): &#x27;-&#x27; holds the chord
+- wob(pattern, { notes, shape: &#x27;sine&#x27;|&#x27;down&#x27;|&#x27;up&#x27;|&#x27;square&#x27;, glide, cut, res, depth, grit, bars }): a wobble bass;
+  each number is wobbles per bar (0 = a plain held sub), &#x27;-&#x27; holds, &#x27;.&#x27; is silence
+- radio(scene, { stutter, chop, rev, pitch, vol }): an intercepted voice; scenes are &#x27;nightjar&#x27;, &#x27;numbers&#x27; and &#x27;tower&#x27;
+- set(&#x27;PARAM&#x27;, value) or set(&#x27;PARAM&#x27;, [from, to], { over: bars}) · mix(voice, { level (dB), echo, room }, { over })
+- every(n, () =&gt; ...) · choose([...]) · euclidean(steps, hits) · rule(&#x27;shift&#x27;|&#x27;dig&#x27;|&#x27;nudge&#x27;, {...})
+- song({ part: bars, ... }) returns the current part&#x27;s name; left() returns the bars left in it
+Patterns: one string = one bar of 16 steps, &#x27;|&#x27; separates beats, &#x27;.&#x27; is a rest, &#x27;x&#x27; a hit, &#x27;x*3&#x27; a roll, &#x27;x?0.5&#x27; a 50% chance.
+Rules: every line is 4 bars or shorter; every part is a multiple of 4 bars; songs are 48–96 bars long, with an intro,
+at least two contrasting main parts, a break without drums and an outro; set the key with key() to match the chords.
+Start the code with a comment line &quot;// NAME — one line about the song&quot;, then a CONTROLS block of named constants
+(for example const VOICES = true, const DOOR = true for a filtered intro) that the code uses, and end every line
+with a short comment saying what it does, so a player can learn from it and change it.
+Sources: rain forest waves fan hum radio chord rhodes choir glass break jungle glitch metal.
+
+The pack I want: [describe the mood, the tempo, the style and the number of songs]</code></pre>
 </section>
 
 <!-- ─────────────────────────────────────────── -->
