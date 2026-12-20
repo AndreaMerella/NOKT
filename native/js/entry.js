@@ -8,9 +8,9 @@ import { compile, runCycle } from '../../src/lang.js';
 import { PRESETS, GENRES, randomPatch } from '../../src/presets.js';
 
 const H = () => globalThis.__host;
-let cur = null, pend = null, fresh = false, fns = [];
+let cur = null, pend = null, fresh = false, fns = [], songStart = null;   // songStart: song() counts from the patch load
 const env = (bar, bpm, density, rot, dry, isFresh) => ({
-  bar, rot, density, fresh: !dry && isFresh,
+  bar, rot, density, fresh: !dry && isFresh, since: songStart == null ? 0 : bar - songStart,
   bpm: () => bpm,
   checkChord: (n) => H().checkChord(String(n)),
   setBpm: dry || !isFresh ? () => {} : (n) => H().setBpm(+n),
@@ -24,7 +24,7 @@ globalThis.DRIS = {
     let f;
     try { f = compile(code); runCycle(f, env(bar, bpm, 0.5, {}, true)); }
     catch (e) { return String(e && e.message || e); }
-    if (now || !cur) { cur = f; pend = null; fresh = isFresh; } else pend = f;
+    if (now || !cur) { cur = f; pend = null; fresh = isFresh; songStart = null; } else pend = f;
     return '';
   },
   check(code, bar, bpm) {
@@ -33,6 +33,7 @@ globalThis.DRIS = {
   // one cycle, as main.js newCycle(): returns JSON { events, steps, rules, swapped, error }
   cycle(bar, bpm, density, rotJson) {
     const rot = JSON.parse(rotJson || '{}');
+    if (songStart == null || bar < songStart) songStart = bar;   // a restart or a host jumping back starts the song again
     const swapping = !!pend, f = pend || cur, isFresh = swapping || fresh;
     fresh = false;
     let res = null, error = '', swapped = false;

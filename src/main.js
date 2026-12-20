@@ -5,7 +5,8 @@ import { Params } from './params.js';
 import { Clock } from './clock.js';
 import { PatchGraph } from './graph.js';
 import { createFX, FX_ORDER } from './fx.js';
-import { PRESETS, GENRES, randomPatch } from './presets.js';
+import { PRESETS, GENRES, randomPatch, hasRandom } from './presets.js';
+import { readPack } from './songs.js';
 import { createPad, STYLES } from './pad.js';
 import { welcome, tour, codeGuide, explain, helpCard } from './ui/help.js';
 import { createSimple } from './ui/simple.js';
@@ -136,7 +137,7 @@ async function loadInstrument(id, { code } = {}) {
 // bpm() inside code applies once, when a program is (re)evaluated — after that
 // the BPM field / presets / sync own the tempo.
 const env = (bar, dry, fresh) => ({
-  bar, rot, fresh: !dry && fresh,
+  bar, rot, fresh: !dry && fresh, since: bar - (S.songStart ?? bar),
   density: S.density,
   bpm: () => clock.bpm,
   checkChord: (n) => pad.check(n),
@@ -201,6 +202,7 @@ function goBack() {
 }
 
 function newCycle(bar, step) {
+  if (S.songStart == null || bar < S.songStart) S.songStart = bar;   // song(): bar 0 is the first bar after a preset or NEW
   const swapping = !!S.pending;
   const fn = S.pending || S.fn;
   const fresh = swapping || S.fresh; S.fresh = false;
@@ -300,7 +302,7 @@ const stepCells = Array.from({ length: 16 }, (_, i) => {
 });
 function startTransport() {
   engine.resume();
-  if (!clock.playing) radio.cursors = {};
+  if (!clock.playing) { radio.cursors = {}; S.songStart = null; }
   if (!S.fn && !S.pending) { try { S.fn = compile(editor.value); S.fresh = true; } catch (e) { log('✗ ' + e.message, 'err'); } }
   S.cycle = null;
   clock.start();
@@ -571,6 +573,7 @@ function snapshot() {
 }
 async function restore(p) {
   if (!p || p.format !== 'dris') throw new Error('not a .dris patch');
+  S.songStart = null;
   await loadInstrument(p.instrument, { code: p.code || '' });
   params.reset();
   await inst.setState(p.inst);
@@ -594,7 +597,11 @@ const loadIn = $('#load-file');
 $('#load').onclick = () => loadIn.click();
 loadIn.onchange = async () => {
   const f = loadIn.files[0]; if (!f) return;
-  try { await restore(JSON.parse(await f.text())); log(`▴ loaded ${f.name}`, 'ok'); }
+  try {
+    const j = JSON.parse(await f.text());
+    if (j && j.format === 'nokt-pack') { const k = addPack(j, true); showGenre(k.id); log(`▴ pack ${k.label}: ${PRESETS.filter((p) => p.genre === k.id).length} songs, in the STYLE row`, 'ok'); }
+    else { await restore(j); log(`▴ loaded ${f.name}`, 'ok'); }
+  }
   catch (e) { log('✗ ' + e.message, 'err'); }
   loadIn.value = '';
 };
@@ -656,6 +663,7 @@ function showGenre(g) {
   presetBar.querySelectorAll('.btn').forEach((b) => b !== randomBtn && b.remove());
   const label = GENRES.find((x) => x.id === g)?.label || g;
   randomBtn.textContent = `⚄ RANDOM ${label}`; randomBtn.title = `write a brand-new ${label.toLowerCase()} piece (key R)`;
+  randomBtn.hidden = !hasRandom(g);   // songs are written by hand: no RANDOM
   presetBar.append(randomBtn);
   PRESETS.filter((p) => p.genre === g).forEach((p) => {
     const b = document.createElement('button');
@@ -664,12 +672,33 @@ function showGenre(g) {
     presetBar.append(b);
   });
 }
-GENRES.forEach((g) => {
+function genreChip(g) {
   const b = document.createElement('button');
-  b.className = 'btn'; b.dataset.genre = g.id; b.textContent = g.label || g.id; b.title = g.tip;
+  b.className = 'btn'; b.dataset.genre = g.id; b.textContent = g.label || g.id; b.title = g.tip + (g.file ? ' · right-click to remove the pack' : '');
   b.onclick = () => showGenre(g.id);
+  if (g.file) b.oncontextmenu = (e) => { e.preventDefault(); if (confirm(`Remove the pack ${g.label}?`)) removePack(g.id); };
   genreBar.append(b);
-});
+}
+GENRES.forEach(genreChip);
+// packs opened from files stay in this browser until removed
+const savedPacks = () => { try { return JSON.parse(localStorage.getItem('dris:packs') || '[]'); } catch (_) { return []; } };
+function addPack(j, save) {
+  const { pack, songs } = readPack(j);
+  if (GENRES.some((g) => g.id === pack.id)) removePack(pack.id, true);
+  GENRES.push(pack); PRESETS.push(...songs); genreChip(pack);
+  if (save) { const all = savedPacks().filter((x) => 'PACK:' + String(x.name || '').trim().toUpperCase().slice(0, 24) !== pack.id); all.push(j); try { localStorage.setItem('dris:packs', JSON.stringify(all)); } catch (_) { log('! the pack is too big to keep: it lasts until you close NOKT', 'warn'); } }
+  return pack;
+}
+function removePack(id, quiet) {
+  const gi = GENRES.findIndex((g) => g.id === id); if (gi >= 0) GENRES.splice(gi, 1);
+  for (let i = PRESETS.length - 1; i >= 0; i--) if (PRESETS[i].genre === id) PRESETS.splice(i, 1);
+  genreBar.querySelector(`[data-genre="${CSS.escape(id)}"]`)?.remove();
+  if (quiet) return;
+  localStorage.setItem('dris:packs', JSON.stringify(savedPacks().filter((x) => 'PACK:' + String(x.name || '').trim().toUpperCase().slice(0, 24) !== id)));
+  if (genre === id) showGenre('SONGS');
+  log(`▸ removed the pack ${id.slice(5)}`);
+}
+for (const j of savedPacks()) { try { addPack(j, false); } catch (_) {} }
 showGenre(GENRES.some((g) => g.id === genre) ? genre : 'AMBIENT');
 
 // ───────── help: tour · code guide · line explainer ─────────
@@ -684,7 +713,7 @@ const guide = codeGuide({ insert: addLines });
 
 // NEW: an empty score to build yourself, one + at a time. The sound (SOURCE) stays; BACK undoes it.
 $('#new-code').onclick = () => {
-  remember(editor.value);
+  remember(editor.value); S.songStart = null;
   editor.value = `// a blank score: every voice is cut from the SOURCE above.
 // Add lines with the + buttons under the code, or type your own,
 // then Ctrl/Cmd+Enter: it plays from the next bar.

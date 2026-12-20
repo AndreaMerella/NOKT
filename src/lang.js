@@ -47,7 +47,7 @@
 // key('E') — SUB, BAND and wob() are tuned to this key from here on, so they sit with chords().
 
 export const VERBS = [
-  'seq', 'p', 'hit', 'chords', 'slices', 'wob', 'set', 'mix', 'source', 'rule', 'mutate', 'every', 'bar',
+  'seq', 'p', 'hit', 'chords', 'slices', 'wob', 'set', 'mix', 'source', 'rule', 'mutate', 'every', 'bar', 'song', 'left',
   'noise', 'play', 'synth', 'tone', 'radio', 'say',
   'bpm', 'tempo', 'key', 'beat', 'wait', 'loop',
   'rand', 'choose', 'prob', 'euclidean', 'sine', 'log',
@@ -141,11 +141,11 @@ function euclidean(steps, pulses) {
 }
 
 // Run one cycle of a compiled program.
-// env: { bar, bpm(), setBpm(n), log(msg), rot: {TARGET: n} }
+// env: { bar, since (bars since the piece was loaded), bpm(), setBpm(n), log(msg), rot: {TARGET: n} }
 // returns { events, steps, rules }   (event.pos is in 16th steps from the cycle start)
 export function runCycle(fn, env) {
   const events = [], seqs = [], rules = [];
-  let cur = 0, chordEnd = 0, rampEnd = 0, songHz = 0;
+  let cur = 0, chordEnd = 0, rampEnd = 0, songHz = 0, songLeft = 0;
   const up = (s) => String(s).toUpperCase();
   const api = {
     seq(target, pattern, opts = {}) { const t = up(target), o = { ...opts }; if (o.key != null) { o.hz = keyHz(o.key); delete o.key; } else if (songHz && TUNED.has(t)) o.hz = songHz; seqs.push({ target: t, steps: parsePattern(pattern), src: String(pattern), opts: o }); },
@@ -210,7 +210,14 @@ export function runCycle(fn, env) {
       chordEnd = Math.max(chordEnd, cur + bars * 16);
     },
     hit(target, opts = {}) { events.push({ pos: cur, target: up(target), opts }); },
-    set(key, val) { events.push({ pos: cur, kind: 'set', key: String(key), val: +val }); },
+    // set('FILT.cut', 800) · set('FILT.cut', [300, 4000], { over: 4 }) glides there across 4 bars
+    set(key, val, opts = {}) {
+      if (Array.isArray(val) && val.length === 2) {
+        const over = Math.max(1 / 16, opts.over || 1) * 16, a = +val[0], b = +val[1], n = Math.max(1, Math.round(over));
+        for (let i = 0; i <= n; i++) events.push({ pos: cur + Math.min(over - 0.01, (i * over) / n), kind: 'set', key: String(key), val: a + (b - a) * (i / n) });
+        rampEnd = Math.max(rampEnd, cur + over);
+      } else events.push({ pos: cur, kind: 'set', key: String(key), val: +val });
+    },
     mix(channel, settings = {}, opts = {}) {
       const over = Math.max(1 / 16, opts.over || 1) * 16;   // in steps
       for (const [field, raw] of Object.entries(settings)) {
@@ -229,6 +236,18 @@ export function runCycle(fn, env) {
     rule(kind, opts = {}) { rules.push(typeof kind === 'function' ? { kind: 'fn', fn: kind, ...opts } : { kind, ...opts }); },
     mutate(kind = 'rewire', opts = {}) { events.push({ pos: cur, kind: 'mutate', rule: { kind, ...opts } }); },
     every(n, f) { if (env.bar % n === 0) f(); },
+    // song({ intro: 8, drop: 16, break: 8, drop2: 16 }) → the name of the part playing now, counted in bars
+    // from when the piece was loaded; it starts again from the top after the last part. left() = bars left in it.
+    // Parts change where the score repeats: keep each line to 4 bars or less and the parts to multiples of it.
+    song(parts = {}) {
+      const list = Array.isArray(parts) ? parts : Object.entries(parts);
+      const total = list.reduce((a, [, n]) => a + Math.max(1, Math.round(+n) || 1), 0);
+      if (!total) throw new Error("song: give its parts and their lengths in bars — song({ intro: 8, drop: 16 })");
+      let b = ((env.since ?? env.bar) % total + total) % total;
+      for (const [name, n0] of list) { const n = Math.max(1, Math.round(+n0) || 1); if (b < n) { songLeft = n - b; return String(name); } b -= n; }
+      return String(list[list.length - 1][0]);
+    },
+    left() { return songLeft; },
     // --- original verbs (KIT voices + cursor timing) ---
     noise(type, opts) {
       const o = typeof type === 'object' ? { ...type } : { type: type || 'pink' };

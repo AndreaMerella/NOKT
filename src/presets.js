@@ -8,6 +8,7 @@
 //   CHOP.div  0 1/8 · 1 1/8T · 2 1/16 · 3 1/16T · 4 1/32
 //   FILT.mode 0 LP · 1 HP · 2 BP          PAD.style 0 pad · 1 keys · 2 stab · 3 glass · 4 choir
 import { chains } from './chains.js';
+import { SONGS, PACKS } from './songs.js';
 
 const P = (o) => ({ format: 'dris', version: 2, autoMutate: true, drift: 0.15, space: 0.2, ...o, graph: chains(o.chains) });
 
@@ -562,6 +563,10 @@ const TRIM = {
   'HYMN SHREDDER': -1.9,
   'MALL AT 3AM': -0.6,
 };
+// whole songs come after the styles, as their own row (no RANDOM for them)
+GENRES.push(...PACKS.map((k) => ({ ...k, songs: true })));
+PRESETS.push(...SONGS);
+export const hasRandom = (id) => !!G[id];
 for (const p of PRESETS) if (TRIM[p.name] != null && p.params['MIX.MASTER'] == null) p.params['MIX.MASTER'] = TRIM[p.name];
 
 // ───────── randomizer ─────────
@@ -726,7 +731,7 @@ const seqLine = (v, pat, opts) => {
 };
 
 export function randomPatch(genre) {
-  const id = GENRES.some((g) => g.id === genre) ? genre : pick(GENRES).id;
+  const id = G[genre] ? genre : pick(GENRES.filter((x) => G[x.id])).id;
   const g = G[id];
   const bpm = pick(g.bpm), seed = 1 + Math.floor(Math.random() * 9999);
   const src = pick(g.sources), fx = pick(g.tools);
