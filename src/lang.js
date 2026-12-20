@@ -167,7 +167,7 @@ export function runCycle(fn, env) {
         else { if (env.checkChord) env.checkChord(t); list.push({ name: t, n: 1, hl: [psrc, m.index, t.length] }); }
       }
       const per = Math.max(0.25, opts.bars || 1), rhythm = opts.rhythm ? parsePattern(opts.rhythm) : null;
-      const { rhythm: _r, bars: _b, gate = rhythm ? 0.8 : 1, ...rest } = opts;
+      const { rhythm: _r, bars: _b, once: _o, gate = rhythm ? 0.8 : 1, ...rest } = opts;
       let pos = cur;
       const first = events.length;
       for (const c of list) {
@@ -182,7 +182,7 @@ export function runCycle(fn, env) {
         spans.push({ from: pos, to: pos + span, root: rootPc(c.name) });
         pos += span;
       }
-      if (pos > cur) loops.push({ evs: events.slice(first), start: cur, period: pos - cur, spans: spans.slice(-list.length) });
+      if (pos > cur && !opts.once) loops.push({ evs: events.slice(first), start: cur, period: pos - cur, spans: spans.slice(-list.length) });
       chordEnd = Math.max(chordEnd, pos);
     },
     wob(pattern, opts = {}) {
@@ -200,7 +200,7 @@ export function runCycle(fn, env) {
       }
       if (!toks.length) return;
       const bars = Math.max(0.25, opts.bars || 1), len = (bars * 16) / toks.length;
-      const { notes: _n, bars: _b, key: kk, glide = 0, shape = 'sine', ...rest } = opts;
+      const { notes: _n, bars: _b, key: kk, glide = 0, shape = 'sine', once: _o, ...rest } = opts;
       const hz = kk != null ? keyHz(kk) : songHz;
       const sh = WOB_SHAPES.indexOf(String(shape).toLowerCase());
       if (sh < 0) throw new Error(`wob: shape is one of ${WOB_SHAPES.join(' ')}`);
@@ -217,7 +217,7 @@ export function runCycle(fn, env) {
         last = { pos: cur + i * len, target: 'SUB', hl: tk.hl, opts: o };
         events.push(last);
       });
-      loops.push({ evs: events.slice(first), start: cur, period: bars * 16 });
+      if (!opts.once) loops.push({ evs: events.slice(first), start: cur, period: bars * 16 });   // once: true plays it a single time per pass
       chordEnd = Math.max(chordEnd, cur + bars * 16);
     },
     hit(target, opts = {}) { events.push({ pos: cur, target: up(target), opts }); },

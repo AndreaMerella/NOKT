@@ -313,7 +313,7 @@ every(8, () => mix('PAD', { echo: [0.9, 0.2] }, { over: 2 }))
   P({
     name: 'WOBBLE DOCTRINE', genre: 'DUBSTEP', instrument: 'archaeology', inst: { source: { kind: 'break', seed: 31 } }, bpm: 140, drift: 0.05, space: 0.2,
     chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['STUT', 'VERB'], PAD: ['FILT', 'VERB'] },
-    params: { 'MIX.MASTER': -3.0, 'HIT.tone': 100, 'HIT.vol': 1.1, 'SUB.len': 0.45, 'SUB.vol': 1, 'VERB.mix': 0.28, 'VERB.size': 2.8, 'DLY.div': 1, 'DLY.fb': 0.35, 'DLY.wet': 0.2,
+    params: { 'HIT.tone': 100, 'HIT.vol': 1.1, 'SUB.len': 0.45, 'SUB.vol': 1, 'VERB.mix': 0.28, 'VERB.size': 2.8, 'DLY.div': 1, 'DLY.fb': 0.35, 'DLY.wet': 0.2,
       'FILT.mode': 0, 'FILT.cut': 1100, 'FILT.res': 4, 'FILT.lfo': 0.4, 'FILT.rate': 2, 'PAD.style': 4, 'PAD.cut': 1500, 'PAD.vol': 0.3 },
     code: `// WOBBLE DOCTRINE — four kinds of wobble, one per bar: sine (wub), down (opens hard, closes slow),
 // up (yoy) and square (gated). Same notes, same key; only the movement changes.
@@ -325,9 +325,9 @@ slices('. . . . | . . . . | 4 . . . | . . . .')
 slices('. . 2 . | 2 . 2 . | . . 2 . | 2 2 . 2', { vel: 0.35 })
 
 const shapes = ['sine', 'down', 'up', 'square']
-wob('4 - 8 - | 8t - - - | 4 - 16 - | 2 - - -', { notes: '0 0 3 -2 0', shape: shapes[bar % 4], glide: 0.05, depth: 0.7, cut: 110, res: 7, follow: true, vel: 0.6 })
+wob('4 - 8 - | 8t - - - | 4 - 16 - | 2 - - -', { notes: '0 0 3 -2 0', shape: shapes[bar % 4], glide: 0.05, depth: 0.7, cut: 110, res: 7, once: true })   // once: one bar of wobble, then space until the chords come round
 
-chords('Fm Dbmaj7 Ebsus4 Cm7', { style: 'choir', bars: 2, vel: 0.35 })
+chords('Fm - Dbmaj7 -', { style: 'choir', bars: 2, vel: 0.35 })
 `,
   }),
   // ───────────── DRILL'N'BASS ─────────────
