@@ -646,7 +646,7 @@ async function applyPreset(p, btn, now = false) {
     await restore(p);
     if (p.random) inst.voices.forEach((v) => Math.random() < 0.5 && inst.dig(v)); // dig somewhere new in the source
     $$('#presets .btn').forEach((b) => b.classList.toggle('on', b === btn));
-    $('#now-playing').textContent = p.name;
+    $('#now-playing').textContent = p.name; S.genreNow = p.genre;
     log(`▸ ${p.name}${p.genre ? ' · ' + p.genre : ''}`, 'ok');
     if (!clock.playing) startTransport();
   } catch (e) { log('✗ ' + e.message, 'err'); }
@@ -654,6 +654,12 @@ async function applyPreset(p, btn, now = false) {
     if (clock.mode === 'OFF' && clock.playing) clock.step = Math.ceil(clock.step / 16) * 16;   // the next step is a downbeat
     S.riseAtBar = true;
   }
+}
+// what a change of style keeps from the piece playing now: its source and its chords
+function keepNow() {
+  const st = inst.getState ? inst.getState() : {}, so = st && st.source;
+  const prog = (/chords\(\s*'([^']+)'/.exec(editor.value) || [])[1];
+  return { source: so && so.kind ? { kind: so.kind, seed: so.seed, fx: so.fx } : null, prog };
 }
 const randomBtn = document.createElement('button');
 randomBtn.className = 'btn random';
@@ -676,7 +682,12 @@ function showGenre(g) {
 function genreChip(g) {
   const b = document.createElement('button');
   b.className = 'btn'; b.dataset.genre = g.id; b.textContent = g.label || g.id; b.title = g.tip;
-  b.onclick = () => showGenre(g.id);
+  b.onclick = (e) => {
+    showGenre(g.id);
+    // while it plays, a new style moves the piece on at the next bar: same sound and chords, the new style's groove
+    if (clock.playing && hasRandom(g.id) && g.id !== S.genreNow && !e.altKey) applyPreset(randomPatch(g.id, keepNow()), b, e.shiftKey);
+  };
+  if (hasRandom(g.id)) b.title = `${g.tip || ''} — while playing, the piece moves into ${(g.label || g.id).toLowerCase()} at the next bar, keeping its sound and chords (Alt-click: only show the presets)`.replace(/^ — /, '');
   genreBar.append(b);
 }
 GENRES.forEach(genreChip);

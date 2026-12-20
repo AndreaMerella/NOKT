@@ -19,13 +19,15 @@ const Q = {
   sus2: [0, 2, 7], sus4: [0, 5, 7], sus: [0, 5, 7], '7sus4': [0, 5, 7, 10],
   add9: [0, 4, 7, 14], madd9: [0, 3, 7, 14], m11: [0, 3, 7, 10, 14, 17], maj7s11: [0, 4, 7, 11, 18],
   dim: [0, 3, 6], m7b5: [0, 3, 6, 10], aug: [0, 4, 8], 5: [0, 7, 12],
+  11: [0, 7, 10, 14, 17], 13: [0, 4, 10, 14, 21], maj13: [0, 4, 11, 14, 21], m13: [0, 3, 10, 14, 21], m69: [0, 3, 7, 9, 14],
+  '7b9': [0, 4, 7, 10, 13], '7s9': [0, 4, 7, 10, 15], dim7: [0, 3, 6, 9], mmaj7: [0, 3, 7, 11], maj7s5: [0, 4, 8, 11],
 };
 const ROOT = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
 export function parseChord(name) {
   const m = /^([A-G])([#b]?)([^/]*)(?:\/([A-G][#b]?))?$/.exec(String(name).trim());
   if (!m) throw new Error(`can't read chord "${name}" — try Am9, Fmaj7, C, G7, Dsus2`);
-  const q = m[3].replace('#11', 's11');
+  const q = m[3].replace(/#/g, 's');
   if (!(q in Q)) throw new Error(`unknown chord type "${m[3]}" in "${name}" — try m, maj7, m7, 7, m9, maj9, sus2, add9`);
   const pc = (r, acc) => (ROOT[r] + (acc === '#' ? 1 : acc === 'b' ? -1 : 0) + 12) % 12;
   const root = pc(m[1], m[2]);

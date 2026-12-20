@@ -139,7 +139,7 @@ if (part === 'drop' || part === 'drop2') {
     chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['FILT', 'VERB'], PAD: ['FILT', 'VERB'] },
     params: { 'HIT.tone': 60, 'HIT.vol': 1.1, 'SUB.len': 0.5, 'SUB.vol': 1.1, 'VERB.mix': 0.42, 'VERB.size': 4.2, 'VERB.damp': 0.6, 'DLY.div': 4, 'DLY.fb': 0.55, 'DLY.wet': 0.35,
       'BAND.q': 22, 'BAND.len': 0.5, 'BAND.vol': 0.55, 'GRAIN.vol': 0.5, 'FILT.cut': 900, 'FILT.res': 2, 'FILT.lfo': 0.25, 'PAD.style': 0, 'PAD.cut': 900, 'PAD.attack': 2, 'PAD.release': 4, 'PAD.vol': 0.3,
-      'MIX.ECHO.FB': 0.6, 'MIX.MASTER': -1.5 },
+      'MIX.ECHO.FB': 0.6, 'MIX.MASTER': -2.5 },
     code: `// RIVER SOUND SYSTEM — deep 140: sub weight, a snare in a big room, a dub section and a last drop whose wobble changes shape.
 // Everything below can be changed while it plays: edit a line and press RUN (Ctrl+Enter).
 // The comments are only notes for you — delete them once you know what each line does.

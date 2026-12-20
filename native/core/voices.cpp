@@ -200,7 +200,9 @@ const std::map<std::string, std::vector<int>>& qualities() {
       {"6", {0, 4, 7, 9}}, {"m6", {0, 3, 7, 9}}, {"69", {0, 4, 7, 9, 14}},
       {"sus2", {0, 2, 7}}, {"sus4", {0, 5, 7}}, {"sus", {0, 5, 7}}, {"7sus4", {0, 5, 7, 10}},
       {"add9", {0, 4, 7, 14}}, {"madd9", {0, 3, 7, 14}}, {"m11", {0, 3, 7, 10, 14, 17}}, {"maj7s11", {0, 4, 7, 11, 18}},
-      {"dim", {0, 3, 6}}, {"m7b5", {0, 3, 6, 10}}, {"aug", {0, 4, 8}}, {"5", {0, 7, 12}}};
+      {"dim", {0, 3, 6}}, {"m7b5", {0, 3, 6, 10}}, {"aug", {0, 4, 8}}, {"5", {0, 7, 12}},
+      {"11", {0, 7, 10, 14, 17}}, {"13", {0, 4, 10, 14, 21}}, {"maj13", {0, 4, 11, 14, 21}}, {"m13", {0, 3, 10, 14, 21}}, {"m69", {0, 3, 7, 9, 14}},
+      {"7b9", {0, 4, 7, 10, 13}}, {"7s9", {0, 4, 7, 10, 15}}, {"dim7", {0, 3, 6, 9}}, {"mmaj7", {0, 3, 7, 11}}, {"maj7s5", {0, 4, 8, 11}}};
   return Q;
 }
 struct Chord { int root, bass; std::vector<int> iv; };
@@ -215,7 +217,7 @@ Chord parseChord(std::string name) {
   const int root = (ROOT[name[0] - 'A'] + acc + 12) % 12;
   const size_t slash = name.find('/', i);
   std::string q = name.substr(i, slash == std::string::npos ? std::string::npos : slash - i);
-  const size_t s11 = q.find("#11"); if (s11 != std::string::npos) q.replace(s11, 3, "s11");
+  for (size_t h = q.find('#'); h != std::string::npos; h = q.find('#')) q[h] = 's';
   int bass = root;
   if (slash != std::string::npos) {
     const std::string b = name.substr(slash + 1);

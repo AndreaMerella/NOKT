@@ -92,9 +92,9 @@ input[type=range]::-moz-range-thumb { width: 7px; height: 14px; background: var(
 .presets .btn.random:hover, .presets .btn.on.random { background: var(--sig); color: var(--on-sig); }
 .presets .btn.on { background: var(--fg); color: var(--on-fg); }
 /* a preset waiting for the next bar */
-.presets .btn.cue { border-color: var(--sig); color: var(--sig); animation: cue 0.5s steps(2, jump-none) infinite alternate; }
+.presets .btn.cue, #genres .btn.cue { border-color: var(--sig); color: var(--sig); animation: cue 0.5s steps(2, jump-none) infinite alternate; }
 @keyframes cue { to { border-color: var(--line); } }
-@media (prefers-reduced-motion: reduce) { .presets .btn.cue { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .presets .btn.cue, #genres .btn.cue { animation: none; } }
 .tab {
   background: none; border: 0; border-right: 1px solid var(--line); padding: 7px 14px;
   color: var(--dim); cursor: pointer; letter-spacing: 0.1em; display: flex; gap: 8px; align-items: center;

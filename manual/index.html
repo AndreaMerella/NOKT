@@ -151,8 +151,10 @@
   <dd>Drops the drums on the next bar. Chords and textures keep going and the room opens up. Press again, or <kbd>B</kbd>, to bring the beat back.</dd>
   <dt><span class="ui">CHAIN</span></dt>
   <dd>Walks through your saved scenes by itself, every 8 or 16 bars, with a break now and then. The set keeps going while you play over it.</dd>
-  <dt><span class="ui">VOICE</span> and <span class="ui">say…</span></dt>
-  <dd><span class="ui">VOICE</span> drops the next intercepted transmission on the next beat, over whatever plays; <kbd>Shift</kbd>-click stutters its first syllable. Type any words into <span class="ui">say…</span> and press <kbd>Enter</kbd>: they are spoken on the radio on the next beat (<kbd>Shift</kbd>+<kbd>Enter</kbd> for a clean voice). The first time, the voice takes a moment to load. Nothing is written into the code.</dd>
+  <dt><span class="ui">SAY</span></dt>
+  <dd>Type any words in the box and press <span class="ui">SAY</span> (or <kbd>Enter</kbd>): they are spoken on the radio on the next beat, over whatever plays. The first time, the voice takes a moment to load. Press <span class="ui">SAY</span> with the box empty to drop the next intercepted transmission instead. To put voices into the score itself, use <span class="ui">+ VOICE</span> and <span class="ui">+ RADIO</span> in the code's <span class="ui">ADD</span> row.</dd>
+  <dt>A style, while it plays</dt>
+  <dd>Click another style (<span class="ui">JUNGLE</span>, <span class="ui">DEEP 140</span>…) while the music plays and the piece moves into it on the next bar, through the same echo as a preset change. It keeps its chords, and its sound when the new style uses that kind of source; the groove, the tempo and the patch are the new style's. <kbd>Alt</kbd>-click only shows the style's presets.</dd>
   <dt><span class="ui">AUTO-MUTATE</span></dt>
   <dd>Lets the rules in the code slowly change the patch. Turn it off when you want the piece to hold still.</dd>
   <dt>Keys <kbd>1</kbd> to <kbd>9</kbd></dt>
@@ -272,6 +274,10 @@ if (part === 'drop') slices('0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15')
 if (part === 'break' &amp;&amp; left() === 4) radio('numbers', { stutter: 3 })</code></pre>
 <p>The <span class="ui">SONGS</span> button in the header opens a library of whole pieces written this way. Each one starts with a few named controls you can change, and every line carries a note saying what it does. See <a href="#packs">Songs and packs</a>.</p>
 <p><code>key('E')</code> puts the sub, the wobble and the melody in a key, so they agree with the chords: write it once near the top and use chords in the same key. Without it they follow the pitch of the sample.</p>
+<p><code>follow: true</code> on a bass or melody line moves it with the chords: each note is raised by the distance from the key to the root of the chord playing at that moment. Write the line once, around the key's root, and it walks through the progression by itself. Plain hits (<code>x</code>, <code>X</code>) stay where they are.</p>
+<pre class="code"><code>key('F')
+chords('Fm9 Dbmaj7 Bbm9 C7sus4')
+seq('SUB', 'X . . . | . . 0 . | . . . . | . 3 . -2', { follow: true })</code></pre>
 <pre class="code"><code>wob('4 - 8 - | 8t - 16 -', { notes: '0 0 -2 3' })</code></pre>
 <p>To change a number by feel, hold <kbd>Alt</kbd> and drag it up or down. The piece follows as you drag.</p>
 
