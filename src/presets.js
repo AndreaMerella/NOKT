@@ -244,7 +244,7 @@ rule('shift', { every: 8, voice: 'GRAIN' })
   P({
     name: 'SOUTH OF THE RIVER', genre: 'DUBSTEP', instrument: 'archaeology', inst: { source: { kind: 'break', seed: 12 } }, bpm: 140, drift: 0.08, space: 0.3,
     chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['FILT', 'VERB'], PAD: ['FILT', 'VERB'] },
-    params: { 'MIX.MASTER': -2.0, 'HIT.tone': 60, 'HIT.vol': 1.1, 'SUB.len': 0.5, 'SUB.vol': 1.1, 'VERB.mix': 0.42, 'VERB.size': 4.2, 'VERB.damp': 0.6, 'DLY.div': 4, 'DLY.fb': 0.55, 'DLY.wet': 0.35,
+    params: { 'HIT.tone': 60, 'HIT.vol': 1.1, 'SUB.len': 0.5, 'SUB.vol': 1.1, 'VERB.mix': 0.42, 'VERB.size': 4.2, 'VERB.damp': 0.6, 'DLY.div': 4, 'DLY.fb': 0.55, 'DLY.wet': 0.35,
       'BAND.q': 22, 'BAND.len': 0.5, 'BAND.vol': 0.55, 'GRAIN.vol': 0.5, 'FILT.cut': 900, 'FILT.res': 2, 'FILT.lfo': 0.25, 'PAD.style': 0, 'PAD.cut': 900, 'PAD.attack': 2, 'PAD.release': 4, 'PAD.vol': 0.3,
       'MIX.ECHO.FB': 0.6 },
     code: `// SOUTH OF THE RIVER — 140, halftime, almost nothing: a kick, one snare in a big room, and the sub.
@@ -257,19 +257,23 @@ slices('. . . . | . . . . | 4 . . . | . . . .')               // the snare on 3,
 slices('. . 2 . | . . . . | . . 2 . | . 2 . .', { vel: 0.4 })  // a few hats, far away
 
 // the sub: plain held notes (0 = no wobble) that slide into each other
-wob('0 - - - | - - - . | . . 0 - | - - 0 - | 0 - - - | - - - - | . . . . | 0 - 0 -', { notes: '0 0 -2 0 3', glide: 0.12, bars: 2, follow: true, vel: 0.6 })
+wob('0 - - - | - - - . | . . 0 - | - - 0 - | 0 - - - | - - - - | . . . . | 0 - 0 -', { notes: '0 0 -2 0 3', glide: 0.12, bars: 2, once: true })
 
 // a dark pad, barely there: E minor to F (the flat second)
-chords('Em Fmaj7 Cmaj7 B7sus4', { style: 'pad', bars: 2, vel: 0.35 })
+chords('Em - Fmaj7 -', { style: 'pad', bars: 2, vel: 0.35 })
 seq('BAND', '. . . . | . . . . | . . . . | . . . . | . . . . | . . . . | 7 . . . | . . . .', { bars: 2 })
 
 every(4, () => mix('HIT', { echo: [0.8, 0] }, { over: 1 }))   // every 4th bar the snare is thrown into the echo
+
+// bar 5, under F: the sub answers, a semitone up, and slides back home
+beat(16)
+wob('0 - - - | - - - - | - - - . | . . . . | 0 - - - | - - . . | 0 - - - | - - - -', { notes: '1 -2 0', glide: 0.2, bars: 2, once: true })
 `,
   }),
   P({
     name: 'TRIBAL FOG', genre: 'DUBSTEP', instrument: 'archaeology', inst: { source: { kind: 'break', seed: 21 } }, bpm: 140, drift: 0.1, space: 0.28,
     chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['CHOP', 'VERB'], PAD: ['VERB'] },
-    params: { 'MIX.MASTER': -2.5, 'HIT.tone': 80, 'HIT.vol': 1.05, 'SUB.len': 0.45, 'SUB.vol': 1.1, 'VERB.mix': 0.36, 'VERB.size': 3.6, 'DLY.div': 2, 'DLY.fb': 0.4, 'DLY.wet': 0.22,
+    params: { 'HIT.tone': 80, 'HIT.vol': 1.05, 'SUB.len': 0.45, 'SUB.vol': 1.1, 'VERB.mix': 0.36, 'VERB.size': 3.6, 'DLY.div': 2, 'DLY.fb': 0.4, 'DLY.wet': 0.22,
       'BAND.q': 9, 'BAND.len': 0.16, 'BAND.vol': 0.85, 'GRAIN.vol': 0.45, 'CHOP.div': 1, 'CHOP.depth': 0.5, 'PAD.style': 4, 'PAD.cut': 1300, 'PAD.attack': 2.5, 'PAD.release': 4, 'PAD.vol': 0.32 },
     code: `// TRIBAL FOG — hand drums in threes over a halftime beat, an eastern minor, a sub that bends.
 bpm(140)
@@ -284,15 +288,19 @@ seq('BAND', '0 . . | 7 . 0 | . . 12 | 7 . . ', { vel: 0.8 })
 seq('BAND', '. . . | . . . | . . . | . . 7*2', { vel: 0.5 })
 
 // the sub: held notes with a flat second (1) for the eastern colour, sliding
-wob('0 - - - | - - 0 - | . . 0 - | 0 - - - | 0 - - - | - - - - | . . 0 - | 0 - 0 -', { notes: '0 0 1 0 0 -2 1 0', glide: 0.08, bars: 2, follow: true, vel: 0.6 })
+wob('0 - - - | - - 0 - | . . 0 - | 0 - - - | 0 - - - | - - - - | . . 0 - | 0 - 0 -', { notes: '0 0 1 0 0 -2 1 0', glide: 0.08, bars: 2, once: true })
 
-chords('Gm Abmaj7 Ebmaj7 D7sus4', { style: 'choir', bars: 2, vel: 0.4 })
+chords('Gm - Abmaj7 -', { style: 'choir', bars: 2, vel: 0.4 })
+
+// bar 5, under Ab: the sub plays with the hand drums, short notes in threes
+beat(16)
+wob('0 . . | 0 . 0 | . . 0 | . 0 . | 0 . . | 0 . 0 | . . 0 | 0 - -', { notes: '1 1 8 1 -4 1 8 1 -4 1', bars: 2, once: true })
 `,
   }),
   P({
     name: 'DUBPLATE PRESSURE', genre: 'DUBSTEP', instrument: 'archaeology', inst: { source: { kind: 'break', seed: 7 } }, bpm: 140, drift: 0.06, space: 0.24,
     chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['VERB'], PAD: ['DLY', 'VERB'] },
-    params: { 'MIX.MASTER': -3.0, 'HIT.tone': 90, 'HIT.vol': 1.1, 'SUB.len': 0.5, 'SUB.vol': 1.05, 'VERB.mix': 0.32, 'VERB.size': 3.2, 'DLY.div': 5, 'DLY.fb': 0.5, 'DLY.wet': 0.3,
+    params: { 'HIT.tone': 90, 'HIT.vol': 1.1, 'SUB.len': 0.5, 'SUB.vol': 1.05, 'VERB.mix': 0.32, 'VERB.size': 3.2, 'DLY.div': 5, 'DLY.fb': 0.5, 'DLY.wet': 0.3,
       'BAND.q': 26, 'BAND.len': 0.4, 'BAND.vol': 0.6, 'PAD.style': 2, 'PAD.cut': 1700, 'PAD.vol': 0.45, 'MIX.ECHO.FB': 0.55 },
     code: `// DUBPLATE PRESSURE — a slow rolling wobble (one or two per note), skanking hats, stabs into the echo.
 bpm(140)
@@ -303,11 +311,15 @@ slices('. . . . | . . 2 . | 4 . . . | . . 2 .')                    // snare on 3
 slices('2 . . . | 2 . . 2 | . . . . | 2 . . .', { vel: 0.3 })
 
 // the roll: a gentle sine wobble, 1 or 2 per note, low and round
-wob('2 - - - | - - - - | 4 - - - | 2 - 0 - | 2 - - - | - - - - | 1 - - - | - - 4 -', { notes: '0 0 5 3 0 -2', depth: 0.45, cut: 90, res: 5, glide: 0.06, bars: 2, follow: true, vel: 0.6 })
+wob('2 - - - | - - - - | 4 - - - | 2 - 0 - | 2 - - - | - - - - | 1 - - - | - - 4 -', { notes: '0 0 5 3 0 -2', depth: 0.45, cut: 90, res: 5, glide: 0.06, bars: 2, once: true })
 
 // stabs on the offbeat, thrown into the echo
-chords('Dm Bbmaj7 Gm7 A7b9', { style: 'stab', bars: 2, rhythm: '. . . . | . . x . | . . . . | . . . .', vel: 0.55 })
+chords('Dm - Bbmaj7 -', { style: 'stab', bars: 2, rhythm: '. . . . | . . x . | . . . . | . . . .', vel: 0.55 })
 every(8, () => mix('PAD', { echo: [0.9, 0.2] }, { over: 2 }))
+
+// bar 5, under Bb: a plain sub that jumps the octave, on the offbeat like the stabs
+beat(16)
+wob('0 - . . | . . 0 . | 0 - - . | . . 0 . | 0 - . . | . . 0 . | 0 - - - | - - - -', { notes: '-4 8 -4 -2 -4 8 3', glide: 0.03, bars: 2, once: true })
 `,
   }),
   P({
