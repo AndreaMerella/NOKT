@@ -34,6 +34,8 @@
 // radio(line?, { vol, pitch, clean }) — a spoken line from an intercepted radio conversation:
 //     radio() next line · radio(3) line 3 · radio('numbers') a scene (nightjar numbers tower all)
 //     radio('Bravo six, hold position', { as: 'bravo' }) — any words, spoken live (browser)
+//     played like an instrument: { rev: true } · { stutter: 3 } its first 16th three times first ·
+//     { chop: 8 } gated in eighths · { thru: 'DLY' } into a patch effect (browser) · { robot: true }
 // say('any words', { as: 'name', vol, pitch, radio: false }) — a live voice, clean by default
 //
 // wob('8 8 16 4t | 2 . 16t 32', { notes: '0 0 3 -2', cut, res, depth, grit, bars }) — a wobble bass on SUB.

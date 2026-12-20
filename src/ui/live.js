@@ -43,6 +43,9 @@ export function createLive({ ctx, onSceneSave, onSceneLaunch, onBreak, onChain, 
   let chainI = 0;
   const chain = h('button', { class: 'btn chain', title: 'CHAIN: walk through your saved scenes by itself (every 8 or 16 bars), with a break now and then — so the set keeps going on its own', onclick: () => { chainI = (chainI + 1) % CH.length; chain.textContent = CH[chainI] ? `CHAIN ${CH[chainI]}` : 'CHAIN OFF'; chain.classList.toggle('on', !!CH[chainI]); onChain(CH[chainI]); } }, 'CHAIN OFF');
 
+  // voices over the music: main.js fills this (VOICE + a say… box)
+  const vox = h('div', { class: 'vox' });
+
   // ───── tapes ─────
   const shelf = h('div', { class: 'tape-list' });
   const empty = h('span', { class: 'tape-empty' }, 'nothing recorded yet — AUDIO IN, BOUNCE WAV and EXPORT LOOP land here');
@@ -103,11 +106,11 @@ export function createLive({ ctx, onSceneSave, onSceneLaunch, onBreak, onChain, 
 
   const el = h('div', { class: 'liverow' },
     h('span', { class: 'lbl step', title: 'play it live: moments you can jump between on the bar' }, 'LIVE'),
-    h('div', { class: 'scenes' }, ...sBtns), brk, chain,
+    h('div', { class: 'scenes' }, ...sBtns), brk, chain, vox,
     h('span', { class: 'lbl step tapes-lbl', title: 'your recordings: ▶ listen · ⤓ WAV saves the file · ⟲ SOURCE plays it as an instrument' }, 'TAPES'), h('div', { class: 'tapes' }, empty, shelf));
 
   return {
-    el, add, reveal, scenes,
+    el, add, reveal, scenes, vox,
     setCurrent(i) { current = i; queued = -1; paint(); },
     setQueued(i) { queued = i; paint(); },
     setBreak(on, pending) { brk.classList.toggle('on', on); brk.classList.toggle('queued', !!pending); brk.textContent = on ? 'BREAK ● BACK IN' : 'BREAK'; },

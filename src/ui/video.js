@@ -4,7 +4,10 @@
 import { tokenLines } from './editor.js';
 
 const PAL = { bg: '#101214', fg: '#ece9e2', str: '#c9c4b8', dim: '#6a7077', line: '#22262b', sig: '#ff4a00' };
-const FPS = 30, MAX_SECS = 180;
+const MAX_SECS = 180;
+// phones: fewer frames and a lighter encode, so the recorder never starves the music
+export const PHONE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const FPS = PHONE ? 24 : 30;
 const LOGO = 'brand/nokt-logo-light.svg';
 
 function pickMime() {
@@ -30,7 +33,7 @@ export function createVideo({ engine, editor, info }) {
     const td = new Uint8Array(engine.analyser.fftSize);
 
     // code layout: soft-wrap long lines, pick the biggest font that fits the code area
-    let layout = null, laidFor = '';
+    let layout = null, laidFor = '', layerKey = null;
     const codeBox = tall ? { x: 72, y: 290, w: W - 144, h: 1140 } : { x: 90, y: 110, w: 1180, h: 860 };
     // where each line breaks into rows: at the last space that fits, so words stay whole
     const breaksOf = (text, cols) => {
@@ -54,6 +57,31 @@ export function createVideo({ engine, editor, info }) {
         let rows = 0; for (const b of brk) { rowOf.push(rows); rows += b.length; }
         if (rows * lh <= codeBox.h || fs <= 14) return (layout = { lines, fs, cw, cols, lh, brk, rowOf });
       }
+    }
+    // the code text is drawn once into its own layer and only redrawn when the code changes:
+    // the glows move every frame, the letters don't
+    const layerCv = document.createElement('canvas'); layerCv.width = codeBox.w + 24; layerCv.height = codeBox.h + 16;
+    const c = layerCv.getContext('2d');
+    let layerFor = null;
+    function codeLayer(L, at) {
+      if (layerFor === L && layerKey === laidFor) return layerCv;
+      layerFor = L; layerKey = laidFor;
+      c.clearRect(0, 0, layerCv.width, layerCv.height); c.textBaseline = 'top';
+      L.lines.forEach((toks, ln) => {
+        let col = 0;
+        for (const t of toks) {
+          c.fillStyle = t.kind === 'com' ? PAL.dim : t.kind === 'str' || t.kind === 'num' ? PAL.str : PAL.fg;
+          c.font = `${t.kind === 'verb' ? '600 ' : ''}${L.fs}px ${mono}`;
+          const b = L.brk[ln];
+          for (let i = 0; i < t.text.length; ) {   // chunk at the row breaks
+            let r = b.length - 1; while (r > 0 && b[r] > col) r--;
+            const end = r + 1 < b.length ? b[r + 1] : Infinity, piece = t.text.slice(i, i + (end - col)), p = at(ln, col);
+            c.fillText(piece.replace(/ $/, ''), p.x - codeBox.x + 12, p.y - codeBox.y + 8 + L.lh * 0.18);
+            i += piece.length; col += piece.length;
+          }
+        }
+      });
+      return layerCv;
     }
     let envMax = 0;
     const env = [];   // rolling level, one value per frame (about 4 s on screen)
@@ -83,20 +111,7 @@ export function createVideo({ engine, editor, info }) {
         g.beginPath(); g.roundRect(p.x - 3, p.y + L.lh * 0.08, gl.len * L.cw + 6, L.lh * 0.84, 6); g.fill();
       }
       g.globalAlpha = 1;
-      L.lines.forEach((toks, ln) => {
-        let col = 0;
-        for (const t of toks) {
-          g.fillStyle = t.kind === 'com' ? PAL.dim : t.kind === 'str' || t.kind === 'num' ? PAL.str : PAL.fg;
-          g.font = `${t.kind === 'verb' ? '600 ' : ''}${L.fs}px ${mono}`;
-          const b = L.brk[ln];
-          for (let i = 0; i < t.text.length; ) {   // chunk at the row breaks
-            let r = b.length - 1; while (r > 0 && b[r] > col) r--;
-            const end = r + 1 < b.length ? b[r + 1] : Infinity, piece = t.text.slice(i, i + (end - col)), p = at(ln, col);
-            g.fillText(piece.replace(/ $/, ''), p.x, p.y + L.lh * 0.18);
-            i += piece.length; col += piece.length;
-          }
-        }
-      });
+      g.drawImage(codeLayer(L, at), codeBox.x - 12, codeBox.y - 8);
       g.restore();
       // the sound: a rolling level meter, so the rhythm reads at a glance
       engine.analyser.getByteTimeDomainData(td);
@@ -124,11 +139,11 @@ export function createVideo({ engine, editor, info }) {
     engine.out.connect(dest);
     const stream = new MediaStream([...cv.captureStream(FPS).getVideoTracks(), ...dest.stream.getAudioTracks()]);
     const mime = pickMime();
-    const mr = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: tall ? 8e6 : 10e6, audioBitsPerSecond: 256e3 });
+    const mr = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: PHONE ? 6e6 : tall ? 8e6 : 10e6, audioBitsPerSecond: 256e3 });
     const chunks = []; mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     const t0 = performance.now();
     let raf = 0, last = 0;
-    const loop = (t) => { raf = requestAnimationFrame(loop); if (t - last >= 1000 / FPS - 2) { last = t; draw(); } if ((t - t0) / 1000 > MAX_SECS) rec && rec.stop(); };
+    const loop = (t) => { raf = requestAnimationFrame(loop); if (t - last >= 1000 / FPS - 2) { last = t; try { draw(); } catch (_) {} } if ((t - t0) / 1000 > MAX_SECS) rec && rec.stop(); };
     draw(); raf = requestAnimationFrame(loop);
     mr.start(1000);
     let resolveStop;

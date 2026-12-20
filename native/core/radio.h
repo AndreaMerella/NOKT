@@ -25,13 +25,14 @@ class RadioVoice {
   void prepare(double sr) { sr_ = sr; }
   // which line does radio(arg) mean (walks each scene in order); -1 + err when unknown
   int pick(const Json& opts, std::string& err);
-  int trigger(int64_t at, const Json& opts, std::string& err);   // → line index or -1
+  int trigger(int64_t at, const Json& opts, std::string& err, double stepSamples = 4800);   // → line index or -1
   void render(int64_t t0, int n, float* L, float* R);
   void reset() { for (auto& v : v_) v.on = false; cursors_.clear(); }
 
  private:
   struct V {
-    bool on = false, clean = false; int line = 0; int64_t start = 0; double rate = 1, vol = 0.9, robot = 0;
+    bool on = false, clean = false, rev = false; int line = 0; int64_t start = 0; double rate = 1, vol = 0.9, robot = 0;
+    double step = 4800, lead = 0, chop = 0;   // stutter: lead = n steps of the first 16th; chop: gate period (samples)
     double h1 = 0, l1 = 0, l2 = 0, lfo = 0, lfoF = 3, nh = 0, nl = 0;
   };
   std::array<V, 4> v_{};

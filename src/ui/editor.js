@@ -50,7 +50,7 @@ export const SIGS = {
   mutate: "mutate('rewire' | 'dig' | 'shift', { … }) · change the patch now",
   every: "every(n, () => { … }) · run what's inside every n bars",
   hit: "hit('WHO', { vel, pitch }) · one hit, at the cursor",
-  radio: "radio(line | 'scene' | 'words', { vol, pitch, clean, as, robot })",
+  radio: "radio(line | 'scene' | 'words', { vol, pitch, clean, as, robot, rev, stutter, chop, thru })",
   say: "say('any words', { as, vol, pitch, robot, radio: true })",
   bpm: 'bpm(170) · the tempo',
   euclidean: 'euclidean(steps, hits) · e.g. euclidean(16, 5), use it as a pattern',

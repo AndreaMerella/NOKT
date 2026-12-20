@@ -119,6 +119,7 @@
 
 <h3>Styles and presets</h3>
 <p>Each style is a family of presets with its own tempo range, sources and habits. A preset sets everything: source, voices, patch and code. <span class="ui">⚄ RANDOM</span> (key <kbd>R</kbd>) writes a new piece in the chosen style, so it never plays the same thing twice.</p>
+<p>While the music plays, a new preset waits for the next bar (its button blinks). Through the last beat the old music is thrown into an echo; the new preset comes in on the bar line under the echo's repeats. <kbd>Shift</kbd>-click switches at once.</p>
 <div id="gen-styles" class="gen"></div>
 
 <h3 id="sources">Sources</h3>
@@ -150,6 +151,8 @@
   <dd>Drops the drums on the next bar. Chords and textures keep going and the room opens up. Press again, or <kbd>B</kbd>, to bring the beat back.</dd>
   <dt><span class="ui">CHAIN</span></dt>
   <dd>Walks through your saved scenes by itself, every 8 or 16 bars, with a break now and then. The set keeps going while you play over it.</dd>
+  <dt><span class="ui">VOICE</span> and <span class="ui">say…</span></dt>
+  <dd><span class="ui">VOICE</span> drops the next intercepted transmission on the next beat, over whatever plays; <kbd>Shift</kbd>-click stutters its first syllable. Type any words into <span class="ui">say…</span> and press <kbd>Enter</kbd>: they are spoken on the radio on the next beat (<kbd>Shift</kbd>+<kbd>Enter</kbd> for a clean voice). The first time, the voice takes a moment to load. Nothing is written into the code.</dd>
   <dt><span class="ui">AUTO-MUTATE</span></dt>
   <dd>Lets the rules in the code slowly change the patch. Turn it off when you want the piece to hold still.</dd>
   <dt>Keys <kbd>1</kbd> to <kbd>9</kbd></dt>
@@ -260,6 +263,8 @@ every(8, () => mix('HIT', { mute: true }))      // the drums drop out every 8th 
 <p>A mistake never stops the music. The last good version keeps playing, the line with the problem is marked, and the console under the code says what went wrong. <span class="ui">◂ BACK</span> (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>Backspace</kbd>) returns to the code that last played, and again to the one before.</p>
 <p>To start from nothing, press <span class="ui">NEW</span>: the score empties to a single kick while the sound stays. The <span class="ui">ADD</span> row under the code appends one ready line at a time (kick, snare, hats, bass, wobble, chords, melody, break, spread) and plays it from the next bar. Each added line is plain code: change a number, delete it, or type your own. <span class="ui">◂ BACK</span> steps back one change at a time, and choosing a preset again brings its full score back.</p>
 <p><code>wob()</code> plays a wobble bass: a clean sub with a driven saw on top, through a low-pass that opens and closes on the grid. Each number is one held note and how many times it wobbles per bar: 4 is quarters, 8 eighths, 16 sixteenths, and a <code>t</code> makes triplets (<code>8t</code>). Every note restarts its wobble, a dot is silence and a dash holds the note. A <code>0</code> holds a plain sub with no wobble. Slow numbers give the heavy, halftime wobble; changing the number on every step gives a growl that talks. <code>notes</code> sets the pitch of each note in semitones; <code>shape</code> picks the movement (<code>sine</code> a round wub, <code>down</code> opens hard and closes slowly, <code>up</code> the reverse, <code>square</code> a gate); <code>glide</code> slides from one note into the next, in seconds; <code>cut</code>, <code>res</code>, <code>depth</code> and <code>grit</code> shape the sound.</p>
+<p><code>radio()</code> plays a spoken line on the radio: the next line of the intercepted conversation, a scene (<code>'numbers'</code>, <code>'tower'</code>, <code>'nightjar'</code>), or any words you write. It can be played like an instrument: <code>rev: true</code> plays it backwards, <code>stutter: 3</code> repeats its first 16th three times first, <code>chop: 8</code> gates it in eighths, <code>pitch</code> moves it in semitones, <code>robot: true</code> rings it like a machine, and <code>thru: 'DLY'</code> sends it into one of the patch's effects instead of its own channel.</p>
+<pre class="code"><code>every(2, () => radio('numbers', { stutter: 3, thru: 'DLY' }))</code></pre>
 <p><code>key('E')</code> puts the sub, the wobble and the melody in a key, so they agree with the chords: write it once near the top and use chords in the same key. Without it they follow the pitch of the sample.</p>
 <pre class="code"><code>wob('4 - 8 - | 8t - 16 -', { notes: '0 0 -2 3' })</code></pre>
 <p>To change a number by feel, hold <kbd>Alt</kbd> and drag it up or down. The piece follows as you drag.</p>
