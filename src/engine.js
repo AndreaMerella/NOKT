@@ -4,7 +4,9 @@ import { encodeWav, makeIR, driveCurve } from './dsp.js';
 
 export class Engine {
   constructor() {
-    const c = (this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }));
+    // phones get a slightly bigger audio buffer: a busy screen (video, scrolling) can't break the sound up
+    const phone = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    const c = (this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: phone ? 'balanced' : 'interactive' }));
     // clean master: DC/rumble high-pass -> DRIFT tone -> de-harsh shelf + air LP -> glue comp -> brickwall
     this.bus = c.createGain(); this.bus.gain.value = 0.72;   // patch graph OUT lands here
     this.hp = c.createBiquadFilter(); this.hp.type = 'highpass'; this.hp.frequency.value = 28; this.hp.Q.value = 0.6;
@@ -33,6 +35,17 @@ export class Engine {
     this.hp.connect(this.spaceSend).connect(this.reverb).connect(this.revHP).connect(this.revLP).connect(this.glue);
     this.glue.connect(this.limiter).connect(this.out).connect(c.destination);
     this.out.connect(this.analyser);
+
+    // tail: the echo-out between two presets. The old music is fed into a tape echo for its last beat;
+    // the echo sits after the scene fader, so its repeats keep ringing across the swap into the new one
+    this.tailIn = c.createGain(); this.tailIn.gain.value = 0;
+    this.tailHP = c.createBiquadFilter(); this.tailHP.type = 'highpass'; this.tailHP.frequency.value = 220;
+    this.tailDly = c.createDelay(2); this.tailDly.delayTime.value = 0.32;
+    this.tailFb = c.createGain(); this.tailFb.gain.value = 0.55;
+    this.tailLP = c.createBiquadFilter(); this.tailLP.type = 'lowpass'; this.tailLP.frequency.value = 3200;
+    this.tailOut = c.createGain(); this.tailOut.gain.value = 0.8;
+    this.bus.connect(this.tailIn).connect(this.tailHP).connect(this.tailDly).connect(this.tailLP).connect(this.tailOut).connect(this.hp);
+    this.tailLP.connect(this.tailFb).connect(this.tailDly);
 
     this.drift = 0.2; this.space = 0.25; this.wow = 0;   // wow: cents, random walk
     this.setSpace(this.space);
@@ -112,7 +125,14 @@ export class Engine {
   }
 
   // preset changes: fade the music (not the live input) out quickly, then back in at `time`
-  sceneDip(tau = 0.025) { const g = this.scene.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.setTargetAtTime(0, t, tau); }
+  sceneDip(tau = 0.025, at = 0) { const g = this.scene.gain, now = this.ctx.currentTime, t = Math.max(now, at); g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); if (t > now) g.setValueAtTime(g.value, t); g.setTargetAtTime(0, t, tau); }
+  // echo-out: from `from` to `to` (the bar line) the music feeds the tail echo, which then rings on its own
+  tailThrow(from, to, beat) {
+    const now = this.ctx.currentTime, a = this.tailIn.gain, f = Math.max(now, from), t = Math.max(f + 0.02, to);
+    this.tailDly.delayTime.setValueAtTime(Math.min(1.9, beat * 0.75), f);   // a dotted eighth of the old tempo
+    a.cancelScheduledValues(now); a.setValueAtTime(0, f); a.linearRampToValueAtTime(0.9, t); a.setTargetAtTime(0, t, 0.006);
+    this.tailHP.frequency.cancelScheduledValues(now); this.tailHP.frequency.setValueAtTime(220, f); this.tailHP.frequency.exponentialRampToValueAtTime(900, t + 1.5);
+  }
   sceneRise(time, dur = 0.03) { const g = this.scene.gain, t = Math.max(time, this.ctx.currentTime); g.cancelScheduledValues(this.ctx.currentTime); g.setValueAtTime(0, t); g.linearRampToValueAtTime(1, t + dur); }
 
   // --- MIC IN: your voice / instrument live in the mix (so BOUNCE records it over the music) ---

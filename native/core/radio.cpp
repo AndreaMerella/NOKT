@@ -47,7 +47,7 @@ int RadioVoice::pick(const Json& o, std::string& err) {
   return pool[size_t(k) % pool.size()];
 }
 
-int RadioVoice::trigger(int64_t at, const Json& o, std::string& err) {
+int RadioVoice::trigger(int64_t at, const Json& o, std::string& err, double stepSamples) {
   const int i = pick(o, err); if (i < 0) return -1;
   V* slot = &v_[0];
   for (auto& v : v_) if (!v.on) { slot = &v; break; }
@@ -55,6 +55,10 @@ int RadioVoice::trigger(int64_t at, const Json& o, std::string& err) {
   v.vol = o.has("vol") ? o.num("vol", 0.9) : o.num("vel", 0.9);
   v.rate = std::pow(2.0, o.num("pitch", 0) / 12.0);
   v.lfoF = 2.3 + rng_() * 2;
+  // played like an instrument (radio.js): backwards, a stutter of its first 16th, gated on the grid
+  v.rev = o.truthy("rev"); v.step = std::max(1.0, stepSamples);
+  v.lead = std::clamp(std::round(o.num("stutter", 0)), 0.0, 16.0) * v.step;
+  const double ch = std::round(o.num("chop", 0)); v.chop = ch > 0 ? v.step * 16 / ch : 0;
   if (const Json* r = o.get("robot")) v.robot = r->type == Json::NUM && r->n > 0 ? std::clamp(r->n, 20.0, 400.0) : (o.truthy("robot") ? 60 : 0);   // radio.js robotHz
   *slot = v;
   return i;
@@ -65,7 +69,7 @@ void RadioVoice::render(int64_t t0, int n, float* L, float* R) {
   for (auto& v : v_) {
     if (!v.on) continue;
     const auto& d = radioLine(v.line);
-    const double len = d.size() / kRadioSR / v.rate * sr_;            // in output samples
+    const double body = d.size() / kRadioSR / v.rate * sr_, len = v.lead + body;   // in output samples
     const double total = (v.clean ? 0 : squelch + 0.45 * sr_) + len;
     const double kH = 1 - std::exp(-TAU * 420 / sr_), kL = 1 - std::exp(-TAU * 2800 / sr_);
     for (int i = 0; i < n; i++) {
@@ -75,8 +79,18 @@ void RadioVoice::render(int64_t t0, int n, float* L, float* R) {
       const double vt = t - (v.clean ? 0 : squelch);
       double s = 0;
       if (vt >= 0 && vt < len) {
-        const double x = vt / sr_ * kRadioSR * v.rate; const size_t i0 = size_t(x); const double f = x - i0;
-        s = (i0 < d.size() ? d[i0] : 0) * (1 - f) + (i0 + 1 < d.size() ? d[i0 + 1] : 0) * f;
+        double u = vt - v.lead, env = 1;
+        if (vt < v.lead) {   // the stutter: the first 16th again and again, with short fades
+          const double k = std::floor(vt / v.step), d8 = v.step * 0.85, a = 0.004 * sr_, r = 0.008 * sr_; u = vt - k * v.step;
+          env = u >= d8 ? 0 : std::min({ 1.0, u / a, (d8 - u) / r });
+        }
+        const double x = u / sr_ * kRadioSR * v.rate; const size_t i0 = size_t(x); const double f = x - i0;
+        auto at = [&](size_t j) { return j < d.size() ? d[v.rev ? d.size() - 1 - j : j] : 0.0f; };
+        s = (at(i0) * (1 - f) + at(i0 + 1) * f) * env;
+        if (v.chop > 0) {   // gated: open for the first half of each period, 3 ms edges
+          const double ph = std::fmod(vt, v.chop), h = v.chop * 0.5, e = 0.003 * sr_;
+          s *= ph >= h ? 0 : std::clamp(std::min(ph / e, (h - ph) / (0.004 * sr_)), 0.0, 1.0);
+        }
         if (v.robot > 0) s *= std::sin(TAU * v.robot * vt / sr_);   // robot: ring modulation
       }
       if (!v.clean) {

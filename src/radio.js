@@ -5,6 +5,8 @@
 //   radio(3)           line 3
 //   radio('numbers')   next line of a scene: nightjar · numbers · tower · all
 //   radio(…, { vol: 0.8, clean: true, pitch: -2, robot: true | Hz })
+//   played like an instrument: { rev: true } backwards · { stutter: 3 } its first 16th three times first
+//   ("t-t-t-this is…") · { chop: 8 } gated on the grid (8 = eighths) · { thru: 'DLY' } into a patch effect
 import { driveCurve } from './dsp.js';
 
 export const RADIO_SR = 8000;
@@ -63,9 +65,10 @@ export class RadioVoice {
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     this.noise = nb;
   }
-  buf(i) {
-    if (!this.bufs.has(i)) { const d = bank.lines[i].data, b = this.c.createBuffer(1, d.length, RADIO_SR); b.copyToChannel(d, 0); this.bufs.set(i, b); }
-    return this.bufs.get(i);
+  buf(i, rev = false) {
+    const k = rev ? 'r' + i : i;
+    if (!this.bufs.has(k)) { const d = rev ? bank.lines[i].data.slice().reverse() : bank.lines[i].data, b = this.c.createBuffer(1, d.length, RADIO_SR); b.copyToChannel(d, 0); this.bufs.set(k, b); }
+    return this.bufs.get(k);
   }
   // live text: say('…') or radio('words that are not a scene name')
   isText(o = {}) { return o.text != null || (typeof o.line === 'string' && !SCENES.has(o.line.toLowerCase().trim())); }
@@ -81,22 +84,42 @@ export class RadioVoice {
       if (!this.voices) throw new Error('live voices are not available here');
       const v = this.voices.get(text, this.whoOf(opts));
       if (!v) return this.voices.state === 'failed' ? null : { text, pending: true };
-      const b = c.createBuffer(1, v.audio.length, v.sr); b.copyToChannel(v.audio, 0);
+      const b = c.createBuffer(1, v.audio.length, v.sr); b.copyToChannel(opts.rev ? v.audio.slice().reverse() : v.audio, 0);
       src.buffer = b; line = { text };
     } else {
       if (!bank.lines.length) { loadRadioBank(); return null; }
       const i = pickLine(opts.line, this.cursors); if (i < 0) return null;
-      src.buffer = this.buf(i); line = bank.lines[i];
+      src.buffer = this.buf(i, !!opts.rev); line = bank.lines[i];
     }
-    if (opts.pitch) src.playbackRate.value = Math.pow(2, opts.pitch / 12);
-    const len = src.buffer.duration / src.playbackRate.value;
+    const rate = opts.pitch ? Math.pow(2, opts.pitch / 12) : 1;
+    src.playbackRate.value = rate;
+    // stutter: the first 16th of the line, n times on the grid, then the whole line
+    const step = opts.step > 0 ? opts.step : 0.11, nst = Math.max(0, Math.min(16, Math.round(+opts.stutter || 0)));
+    const lead = nst * step, len = lead + src.buffer.duration / rate;
+    const vin = c.createGain();
+    const starts = [];
+    for (let k = 0; k < nst; k++) {
+      const s = c.createBufferSource(); s.buffer = src.buffer; s.playbackRate.value = rate;
+      const e = c.createGain(), at = t + (clean ? 0 : 0.07) + k * step, d = step * 0.85;
+      e.gain.setValueAtTime(0, at); e.gain.linearRampToValueAtTime(1, at + 0.004); e.gain.setValueAtTime(1, at + d - 0.008); e.gain.linearRampToValueAtTime(0, at + d);
+      s.connect(e).connect(vin); starts.push([s, at, d]);
+    }
+    src.connect(vin);
+    let head = vin;
+    // chop: the voice gated on the grid, n gates per bar, open for the first half of each
+    const chop = Math.round(+opts.chop || 0);
+    if (chop > 0) {
+      const gate = c.createGain(), per = (step * 16) / chop, t0 = t + (clean ? 0 : 0.07);
+      gate.gain.setValueAtTime(0, t);
+      for (let x = t0; x < t0 + len + per; x += per) { gate.gain.setValueAtTime(0, x); gate.gain.linearRampToValueAtTime(1, x + 0.003); gate.gain.setValueAtTime(1, x + per * 0.5 - 0.004); gate.gain.linearRampToValueAtTime(0, x + per * 0.5); }
+      head.connect(gate); head = gate;
+    }
     const g = c.createGain(); g.gain.value = vol;
     // robot: ring modulation, the voice multiplied by a low sine (true = 60 Hz, or a number in Hz)
-    let head = src;
     if (opts.robot) {
       const ring = c.createGain(), car = c.createOscillator(); ring.gain.value = 0;
       car.frequency.value = robotHz(opts.robot); car.connect(ring.gain); car.start(t); car.stop(t + len + 0.6);
-      src.connect(ring); head = ring;
+      head.connect(ring); head = ring;
     }
     if (clean) head.connect(g);
     else {
@@ -115,15 +138,18 @@ export class RadioVoice {
       a.setValueAtTime(0.05, t + 0.07 + len); a.linearRampToValueAtTime(0.45, t + 0.09 + len); a.exponentialRampToValueAtTime(0.001, t + 0.5 + len);
       n.connect(nf).connect(ng).connect(g); n.start(t, Math.random() * 0.5); n.stop(t + len + 0.55);
     }
-    g.connect(this.out);
-    const v = { g, src }; this.live.add(v); src.onended = () => { this.live.delete(v); setTimeout(() => g.disconnect(), 700); };
-    src.start(t + (clean ? 0 : 0.07));
+    // thru: into one of the patch's effects (and on through its cables), else onto the RADIO strip
+    const to = opts.thru && this.route ? this.route(String(opts.thru).toUpperCase()) : null;
+    g.connect(to || this.out);
+    const v = { g, src, more: starts.map((x) => x[0]) }; this.live.add(v); src.onended = () => { this.live.delete(v); setTimeout(() => g.disconnect(), 700); };
+    for (const [s, at, d] of starts) { s.start(at); s.stop(at + d + 0.01); }
+    src.start(t + (clean ? 0 : 0.07) + lead);
     return line;
   }
   // STOP: cut what's on air and start the conversation from the top next time
   stop() {
     const t = this.c.currentTime;
-    for (const v of this.live) { v.g.gain.setTargetAtTime(0, t, 0.02); try { v.src.stop(t + 0.1); } catch {} }
+    for (const v of this.live) { v.g.gain.setTargetAtTime(0, t, 0.02); for (const s of [v.src, ...(v.more || [])]) { try { s.stop(t + 0.1); } catch {} } }
     this.live.clear(); this.cursors = {};
   }
 }

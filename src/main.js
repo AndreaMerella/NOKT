@@ -12,7 +12,7 @@ import { createSimple } from './ui/simple.js';
 import { createLive } from './ui/live.js';
 import { foldHints } from './ui/tips.js';
 import { createGuide } from './ui/guide.js';
-import { createVideo } from './ui/video.js';
+import { createVideo, PHONE } from './ui/video.js';
 import { createKit } from './kit.js';
 import { compile, runCycle } from './lang.js';
 import { Mutator, DEFAULT_RULES } from './mutate.js';
@@ -36,6 +36,12 @@ const fx = createFX(engine, params);
 const kit = createKit(engine);
 const voices = new LiveVoices((m, k) => log(m, k));   // say('…') / radio('…'): any line, spoken (Piper, in a worker)
 const radio = new RadioVoice(engine, voices);   // radio(): intercepted transmissions
+// radio('…', { thru: 'DLY' }): into an effect, but only one that is cabled on to somewhere (else it would be silent)
+radio.route = (name) => {
+  const live = [...graph.cables.values()].map((c) => c.from).filter((id, i, a) => fx[id] && fx[id].input && a.indexOf(id) === i);
+  if (live.includes(name)) return fx[name].input;
+  throw new Error(`radio: ${name} is not cabled in this patch${live.length ? ' — try ' + live.join(' ') : ''}`);
+};
 const prepVoices = (evs) => { for (const e of evs) if (e.target === 'RADIO' && radio.isText(e.opts)) voices.prepare(radio.textOf(e.opts), radio.whoOf(e.opts)); };
 loadRadioBank().then(() => { if (inst && inst.source && inst.source.kind === 'radio' && inst.refreshRadio) inst.refreshRadio(); }).catch(() => {});
 const pad = createPad(engine, params);
@@ -233,7 +239,7 @@ function dispatch(ev, t, dur) {
   const tg = ev.target, opts = { ...ev.opts, dur: (ev.opts.steps || 1) * dur, step16: dur };
   if (S.brk && BREAK_MUTE.test(tg)) return;
   if (tg === 'KIT') { kit.trigger(t, ev.opts); host.flash('KIT', t); return; }
-  if (tg === 'RADIO') { try { const l = radio.trigger(t, ev.opts); if (l) engine.at(t, () => log((l.pending ? '📻 tuning in… ' : '📻 ') + l.text, l.pending ? '' : undefined)); } catch (e) { warnOnce(e.message); } return; }
+  if (tg === 'RADIO') { try { const l = radio.trigger(t, { step: clock.stepDur, ...ev.opts }); if (l) engine.at(t, () => log((l.pending ? '📻 tuning in… ' : '📻 ') + l.text, l.pending ? '' : undefined)); } catch (e) { warnOnce(e.message); } return; }
   if (tg === 'PAD') { try { pad.trigger(t, opts); host.flash('PAD', t); } catch (e) { warnOnce(e.message); } return; }
   if (tg === 'STUT') { fx.STUT.gate(t, opts.dur); host.flash('STUT', t); return; }
   if (S.brk && BREAK_MUTE.test(tg)) return; // BREAK: the drums sit out
@@ -261,6 +267,7 @@ clock.onStep = (step, time, dur) => {
   if (s16 === 0) {
     const bar = step / 16;
     if (S.riseAtBar) { S.riseAtBar = false; engine.sceneRise(time - 0.004); }
+    if (S.next && S.next.thrown) return stepQueued(0, time, dur);   // the bar line of a queued preset change: nothing old plays on it
     liveBar(bar, time);
     if (S.pending || !S.cycle || step - S.cycle.start >= S.cycle.steps) newCycle(bar, step);
     if (S.auto) engine.at(time, () => mutator.onBar(bar, S.rules, S.chaos));
@@ -271,7 +278,8 @@ clock.onStep = (step, time, dur) => {
     engine.atHeard(time, () => ($('#bar').textContent = String(bar + 1).padStart(3, '0')));
     engine.atHeard(time, logoBeat);
   }
-  if (step % 4 === 0) fx.CHOP.beat(time, dur * 4);
+  if (S.next) stepQueued(s16, time, dur);
+  if (step % 4 === 0) { fx.CHOP.beat(time, dur * 4); if (S.say) sayOnBeat(time); }
   const c = S.cycle;
   if (c) {
     const rel = step - c.start;
@@ -299,6 +307,7 @@ function startTransport() {
 }
 function stopTransport() {
   clock.stop(); S.cycle = null;
+  if (S.next) { if (S.next.btn) S.next.btn.classList.remove('cue'); S.next = null; }
   S.riseAtBar = false; engine.sceneRise(engine.now, 0.01);   // never left faded out by a preset change
   stepCells.forEach((c) => c.classList.remove('on'));
   fx.STUT.gate(engine.now, 0);
@@ -466,6 +475,7 @@ async function stopVideo() {
   const r = video.active; if (!r) return;
   clearInterval(vidTimer); videoBtn.classList.remove('rec'); videoBtn.textContent = 'VIDEO'; syncRec();
   const { blob, ext, secs } = await r.stop();
+  clock.lookahead = 0.12;
   if (secs < 1 || !blob.size) { vidPreview.close(); return log('✗ the clip is empty — try again', 'err'); }
   const name = `${((vidText().title || $('#now-playing').textContent || 'nokt').replace(/[^\w.#-]+/g, '-').replace(/^-+|-+$/g, '') || 'nokt').toLowerCase()}-${r.shape === '9:16' ? 'vertical' : 'wide'}-${stamp().slice(8)}.${ext}`;
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
@@ -518,6 +528,9 @@ const vidPreview = (() => {
 function startVideo(shape) {
   closeVidMenu(); engine.resume();
   if (!clock.playing) startTransport();
+  // while the clip encodes, schedule the music further ahead: a busy phone can then skip a frame
+  // of the picture without the sound breaking up
+  clock.lookahead = PHONE ? 0.4 : 0.25;
   const r = video.start(shape);
   videoBtn.classList.add('rec'); document.body.classList.add('recording');
   vidPreview.live(r);
@@ -593,13 +606,33 @@ addEventListener('beforeunload', () => {
 // ───────── styles · presets · randomizer ─────────
 const presetBar = $('#presets'), genreBar = $('#genres');
 let genre = localStorage.getItem('dris:genre') || 'AMBIENT';
-// While it plays, a preset change never cuts: the music dips out in ~0.1 s (old notes and pad tails are
-// hushed under it), the new preset is loaded, and it comes back in on its own downbeat. With the internal
-// clock the bar restarts right away; synced to a master, it waits for the master's next bar.
+// While it plays, a preset change never cuts mid-phrase: it is queued (the button blinks) and lands on the
+// next bar. Through the last beat the old music is thrown into a tape echo; on the bar line the dry sound
+// dips out, the new preset is loaded under the echo's repeats, and it comes in on its own downbeat. With the
+// internal clock the new bar starts right away; synced to a master, it waits for the master's next bar.
+// Shift-click (or ⌥/Alt) switches at once, as before.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function applyPreset(p, btn) {
+function queuePreset(p, btn) {
+  if (S.next && S.next.btn) S.next.btn.classList.remove('cue');
+  S.next = { p, btn, thrown: false };
+  if (btn) btn.classList.add('cue');
+  log(`… ${p.name} comes in on the next bar`, 'mut');
+}
+// called from onStep with the audio time of each 16th
+function stepQueued(s16, time, dur) {
+  const q = S.next; if (!q) return;
+  if (!q.thrown && s16 >= 12) { q.thrown = true; engine.tailThrow(time, time + (16 - s16) * dur, dur * 4); }
+  else if (q.thrown && s16 === 0) {
+    S.next = null; if (q.btn) q.btn.classList.remove('cue');
+    engine.sceneDip(0.01, time - 0.004);
+    engine.at(time, () => applyPreset(q.p, q.btn, true));
+  }
+}
+async function applyPreset(p, btn, now = false) {
   engine.resume();
   const live = clock.playing;
+  if (live && !now) return queuePreset(p, btn);
+  if (S.next) { if (S.next.btn) S.next.btn.classList.remove('cue'); S.next = null; }
   if (live) { engine.sceneDip(); await sleep(130); pad.hush(); radio.stop(); fx.STUT.gate(engine.now, 0); fx.CHOP.reset(); }
   try {
     await restore(p);
@@ -616,7 +649,7 @@ async function applyPreset(p, btn) {
 }
 const randomBtn = document.createElement('button');
 randomBtn.className = 'btn random';
-randomBtn.onclick = () => applyPreset(randomPatch(genre), randomBtn);
+randomBtn.onclick = (e) => applyPreset(randomPatch(genre), randomBtn, e.shiftKey || e.altKey);
 function showGenre(g) {
   genre = g; localStorage.setItem('dris:genre', g);
   $$('#genres .btn').forEach((b) => b.classList.toggle('on', b.dataset.genre === g));
@@ -627,7 +660,7 @@ function showGenre(g) {
   PRESETS.filter((p) => p.genre === g).forEach((p) => {
     const b = document.createElement('button');
     b.className = 'btn'; b.textContent = p.name; b.title = (p.code.split('\n')[0] || '').replace(/^\/\/\s*/, '');
-    b.onclick = () => applyPreset(p, b);
+    b.onclick = (e) => applyPreset(p, b, e.shiftKey || e.altKey);
     presetBar.append(b);
   });
 }
@@ -673,13 +706,44 @@ const ADD = [
   ['CHORDS', 'four chords, one per bar', `chords('Am9 Fmaj7 C G', { style: 'pad' })`],
   ['MELODY', 'a melody sung from the sound', `seq('BAND', '0 . 3 . | 7 . . . | 5 . 3 . | 0 . . .')`],
   ['BREAK', 'the source cut into 16 slices, in order', `slices('0 1 2 3 | 4 5 6 7 | 8 9 10 11 | 12 13 14 15')`],
-  ['VOICE', 'your own words, spoken on the radio (live voice)', `radio('This is NOKT. Do you copy?', { as: 'control' })`],
+  ['VOICE', 'your own words on the radio, every 4 bars (live voice)', `every(4, () => radio('This is NOKT. Do you copy?', { as: 'control' }))`],
+  ['RADIO', 'intercepted transmissions over the beat, one every 2 bars', `every(2, () => radio(choose(['numbers', 'tower', 'nightjar']), { stutter: choose([0, 0, 2, 3]) }))`],
   ['SPREAD', '5 hits spread evenly over the bar', `seq('GRAIN', 'x(5,16)')`],
 ];
 for (const [name, what, code] of ADD) {
   const b = document.createElement('button'); b.className = 'btn mini'; b.textContent = `+ ${name}`; b.title = `${what}:\n${code}`;
   b.onclick = () => addLines(code, what);
   $('#add-row').append(b);
+}
+// SAY: type words, Enter, and they are spoken on the radio on the next beat, over whatever plays.
+// Nothing is written into the code (+ VOICE does that). ⇧Enter says them clean, without the radio.
+function makeSay() {
+  const say = document.createElement('input');
+  say.className = 'say-in'; say.type = 'text'; say.maxLength = 160; say.placeholder = 'say…';
+  say.title = 'type words and press Enter: spoken on the radio on the next beat, over the music (⇧Enter: a clean voice)';
+  say.setAttribute('aria-label', 'Say words on the next beat');
+  say.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault(); e.stopPropagation();
+    const text = say.value.trim(); if (!text) return;
+    voices.prepare(text, 'control');
+    sayNext({ text, as: 'control', clean: e.shiftKey });
+    say.value = '';
+  });
+  return say;
+}
+function sayNext(opts) { engine.resume(); if (!clock.playing) startTransport(); S.say = { opts, t0: performance.now() }; }
+$('#add-row').append(makeSay());
+// called on each beat: speak the waiting SAY line as soon as its voice is ready
+function sayOnBeat(time) {
+  const q = S.say; if (!q) return;
+  try {
+    const l = radio.trigger(time, { ...q.opts, step: clock.stepDur });
+    if (l && l.pending && performance.now() - q.t0 < 20000) return;   // still being made: try the next beat
+    S.say = null;
+    if (l && !l.pending) engine.at(time, () => log('📻 ' + l.text));
+    else log('✗ the voice could not be made — try again', 'err');
+  } catch (e) { S.say = null; log('✗ ' + e.message, 'err'); }
 }
 $('.pane.code').append(guide.el);
 $('#how').onclick = () => guide.toggle();
@@ -784,6 +848,13 @@ const live = createLive({
   },
 });
 simple.el.after(live.el);
+// LIVE: VOICE drops the next intercepted transmission on the next beat (⇧: stuttered); say… speaks your words
+{
+  const vb = document.createElement('button'); vb.className = 'btn'; vb.textContent = 'VOICE';
+  vb.title = 'VOICE: the next intercepted transmission, on the next beat, over the music (shift-click: stuttered, t-t-t-this)';
+  vb.onclick = (e) => sayNext(e.shiftKey ? { stutter: 3 } : {});
+  live.vox.append(vb, makeSay());
+}
 
 // runs on every bar line (and once when idle), before the bar's code cycle
 function liveBar(bar, time) {
@@ -877,8 +948,11 @@ $('#theme').addEventListener('click', () => {
   css = readCss(); log(`◐ ${THEME_NAMES[next]}`);
 });
 const scope = $('#scope'), sg = scope.getContext('2d'), td = new Uint8Array(engine.analyser.fftSize);
+let frameN = 0;
 function frame() {
   requestAnimationFrame(frame);
+  // recording a video on a phone: the screen only redraws every third frame, the encoder gets the rest
+  if (PHONE && video.active && ++frameN % 3) return;
   if (inst && inst.draw) inst.draw(css);
   const dpr = devicePixelRatio || 1, W = Math.round(scope.clientWidth * dpr), H = Math.round(scope.clientHeight * dpr);
   if (scope.width !== W || scope.height !== H) { scope.width = W; scope.height = H; }

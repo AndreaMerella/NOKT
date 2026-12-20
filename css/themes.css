@@ -167,6 +167,9 @@ html[data-theme] .brand .logo path:last-child { filter: drop-shadow(0 0 3px var(
   html[data-theme] .liverow .btn.scene { min-width: 0; max-width: none; }
   html[data-theme] .liverow .btn.brk, html[data-theme] .liverow .btn.chain { flex: 1 1 calc(50% - 4px); }
   html[data-theme] .liverow .tapes-lbl { flex-basis: 100%; margin: 2px 0 0; }
+  html[data-theme] .liverow .vox { flex: 1 1 100%; align-items: stretch; gap: 8px; }
+  html[data-theme] .liverow .vox .btn { flex: 1 1 calc(50% - 4px); }
+  html[data-theme] .liverow .vox .say-in { flex: 1 1 calc(50% - 4px); max-width: none; height: auto; font-size: 16px; }   /* 16px: no zoom-in on iPhone */
 }
 
 /* recording colour */
@@ -308,6 +311,11 @@ html[data-theme] .editor:focus-within .type-hint, html[data-theme] .editor.typed
 .add-row .lbl { margin-right: 4px; }
 .add-row .btn.mini { font-size: 10.5px; padding: 2px 7px; }
 .add-row .btn.mini:hover { border-color: var(--sig); color: var(--sig); }
+.liverow .vox { display: flex; align-items: center; gap: 5px; }
+.liverow .vox .say-in { height: 26px; }
+.say-in, .add-row .say-in { flex: 1 1 140px; min-width: 110px; max-width: 260px; height: 21px; padding: 0 7px; font: 10.5px var(--mono); color: var(--fg); background: transparent; border: 1px dashed var(--dim); border-radius: 0; }
+.say-in::placeholder { color: var(--dim); }
+.say-in:focus { outline: none; border-style: solid; border-color: var(--sig); }
 /* AUDIO IN menu */
 .in-menu { width: 290px; }
 .in-menu select { font: 13px var(--mono); color: var(--fg); background: var(--code-bg, var(--btn)); border: 1px solid var(--btn-line, var(--line-2)); border-radius: 3px; padding: 5px 7px; width: 100%; }

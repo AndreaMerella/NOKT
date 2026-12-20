@@ -329,7 +329,7 @@ void Engine::dispatch(const Event& ev, int64_t at, double dur) {
     return;
   }
   if (tg == "RADIO") {
-    std::string err; const int i = radio_.trigger(at, o, err);
+    std::string err; const int i = radio_.trigger(at, o, err, dur * sr_);
     if (i < 0) warnOnce(err); else log(std::string("\xF0\x9F\x93\xBB ") + radioText(i));
     return;
   }
