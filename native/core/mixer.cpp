@@ -29,8 +29,10 @@ void Mixer::define(Params& P) {
 }
 
 // The mix by role, before any fader (same as CLEAN in src/mixer.js): only SUB owns the low end,
-// the others are high-passed below what they need, and SUB sits 3 dB back. {hp Hz (0 = none), trim dB}
-static const float kClean[kStrips][2] = {{90, 0}, {0, -3}, {150, 0}, {220, 0}, {35, 0}};  // HIT SUB BAND GRAIN PAD
+// the others are high-passed below what they need, and SUB sits 3 dB back. {hp Hz (0 = none), trim dB, drive}
+// drive: tanh(k·x)/k then +1 dB — unity when quiet, rounds the peaks and adds harmonics (drums and sub)
+static const float kClean[kStrips][3] = {{50, 0, 1.4f}, {0, -3, 1.3f}, {150, 0, 0}, {220, 0, 0}, {35, 0, 0}};  // HIT SUB BAND GRAIN PAD
+static constexpr float kDriveMakeup = 1.12f;
 
 void Mixer::prepare(double sr, int maxBlock) {
   sr_ = sr;
@@ -81,6 +83,13 @@ void Mixer::strips(float* const* L, float* const* R, int n) {
     float* l = L[c]; float* r = R[c]; float pk = 0;
     if (kClean[c][0] > 0) for (int i = 0; i < n; i++) { l[i] = float(cleanHp_[c][0].process(l[i])); r[i] = float(cleanHp_[c][1].process(r[i])); }
     if (cleanTrim_[c] != 1.f) for (int i = 0; i < n; i++) { l[i] *= cleanTrim_[c]; r[i] *= cleanTrim_[c]; }
+    if (const float k = kClean[c][2]; k > 0) {
+      const float lim = 2.f;   // the web shaper's range
+      for (int i = 0; i < n; i++) {
+        l[i] = std::tanh(k * std::clamp(l[i], -lim, lim)) / k * kDriveMakeup;
+        r[i] = std::tanh(k * std::clamp(r[i], -lim, lim)) / k * kDriveMakeup;
+      }
+    }
     for (int i = 0; i < n; i++) {
       const float gl = float(s.gl.next()), gr = float(s.gr.next()), ga = float(s.sa.next()), gb = float(s.sb.next());
       const float m = 0.5f * (l[i] + r[i]);

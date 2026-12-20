@@ -9,7 +9,10 @@ const db = (d) => (d <= -59.5 ? 0 : Math.pow(10, d / 20));
 // The mix by role, before any fader: only SUB owns the low end, so the others are high-passed
 // below what they need (no mud, more headroom), and SUB sits 3 dB back so the rest can be heard.
 // Mirrored in native/core/mixer.cpp (kClean) so the plugin sounds the same.
-export const CLEAN = { HIT: { hp: 90 }, SUB: { trim: -3 }, BAND: { hp: 150 }, GRAIN: { hp: 220 }, PAD: { hp: 35 } };
+export const CLEAN = { HIT: { hp: 50, drive: 1.4 }, SUB: { trim: -3, drive: 1.3 }, BAND: { hp: 150 }, GRAIN: { hp: 220 }, PAD: { hp: 35 } };
+export const DRIVE_MAKEUP = 1.12;   // +1 dB after the drive (mirrored in native mixer.cpp)
+// the curve covers inputs from -2 to 2 (the shaper is fed at half level)
+function driveCurve(k) { const n = 4096, a = new Float32Array(n); for (let i = 0; i < n; i++) { const x = ((i / (n - 1)) * 2 - 1) * 2; a[i] = (Math.tanh(k * x) / k) * DRIVE_MAKEUP; } return a; }
 
 export class Mixer {
   constructor(engine, params) {
@@ -68,6 +71,7 @@ export class Mixer {
     let head = input;
     if (cl.hp) { s.hp = c.createBiquadFilter(); s.hp.type = 'highpass'; s.hp.frequency.value = cl.hp; s.hp.Q.value = 0; head = head.connect(s.hp); }
     if (cl.trim) { s.trim = c.createGain(); s.trim.gain.value = db(cl.trim); head = head.connect(s.trim); }
+    if (cl.drive) { s.half = c.createGain(); s.half.gain.value = 0.5; s.sat = c.createWaveShaper(); s.sat.curve = driveCurve(cl.drive); s.sat.oversample = '2x'; head = head.connect(s.half).connect(s.sat); }
     head.connect(s.gain).connect(s.pan_);
     s.pan_.connect(s.a).connect(this.roomIn);
     s.pan_.connect(s.b).connect(this.echoIn);
@@ -81,8 +85,8 @@ export class Mixer {
   }
   remove(id) {
     const s = this.strips.get(id); if (!s) return;
-    try { s.input.disconnect(s.hp || s.trim || s.gain); } catch (_) {}
-    for (const n of [s.hp, s.trim, s.gain, s.pan_, s.a, s.b]) if (n) n.disconnect();
+    try { s.input.disconnect(s.hp || s.trim || s.half || s.gain); } catch (_) {}
+    for (const n of [s.hp, s.trim, s.half, s.sat, s.gain, s.pan_, s.a, s.b]) if (n) n.disconnect();
     this.params.undefine(`MIX.${id}.`);
     this.strips.delete(id);
     this._apply();

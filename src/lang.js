@@ -45,6 +45,7 @@
 //   0 = a plain held note (no wobble: deep sub).  shape: sine (wub) · down (opens hard, closes slowly) · up (yoy) · square (gated).
 //   glide: seconds to slide from the note before.  key: 'F' (else the song's key(), else the source's own low note).
 // key('E') — SUB, BAND and wob() are tuned to this key from here on, so they sit with chords().
+// { follow: true } on seq() or wob(): the notes move with the chords (by the distance from the key to each chord's root).
 
 export const VERBS = [
   'seq', 'p', 'hit', 'chords', 'slices', 'wob', 'set', 'mix', 'source', 'rule', 'mutate', 'every', 'bar', 'song', 'left',
@@ -62,6 +63,7 @@ export function keyHz(name) {
   return 440 * Math.pow(2, (semi + (oct + 1) * 12 - 69) / 12);
 }
 const TUNED = new Set(['SUB', 'BAND']);
+const rootPc = (name) => { const m = /^\s*([A-Ga-g])([#b]?)/.exec(String(name)); return m ? (NOTE[m[1].toUpperCase()] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12) % 12 : 0; };
 export const WOB_SHAPES = ['sine', 'down', 'up', 'square'];
 
 export function compile(code) {
@@ -97,6 +99,7 @@ export function parsePattern(src) {
     if (!m) fail(`bad step "${t}"`);
     const head = m[1];
     const one = '.-~_'.includes(head) ? null : {
+      num: /\d/.test(head),   // a note number (follow: true moves it with the chords), not a plain hit
       vel: head === 'X' ? 1 : 0.75,
       pitch: /\d/.test(head) ? parseInt(head, 10) : 0,
       ratchet: m[2] ? Math.max(1, Math.min(16, +m[2])) : 1,
@@ -145,12 +148,14 @@ function euclidean(steps, pulses) {
 // returns { events, steps, rules }   (event.pos is in 16th steps from the cycle start)
 export function runCycle(fn, env) {
   const events = [], seqs = [], rules = [];
-  let cur = 0, chordEnd = 0, rampEnd = 0, songHz = 0, songLeft = 0;
+  let cur = 0, chordEnd = 0, rampEnd = 0, songHz = 0, songLeft = 0, songRoot = null;
+  const spans = [];   // where each chord sounds, for { follow: true }
+  const loops = [];   // chord and wob lines: repeated to fill the cycle, as seq lines are
   const up = (s) => String(s).toUpperCase();
   const api = {
     seq(target, pattern, opts = {}) { const t = up(target), o = { ...opts }; if (o.key != null) { o.hz = keyHz(o.key); delete o.key; } else if (songHz && TUNED.has(t)) o.hz = songHz; seqs.push({ target: t, steps: parsePattern(pattern), src: String(pattern), opts: o }); },
     // key('E'): SUB, BAND and wob() play in this key from here on (as the chords do), instead of the source's own pitch
-    key(name) { songHz = name == null || name === false ? 0 : keyHz(name); },
+    key(name) { songHz = name == null || name === false ? 0 : keyHz(name); songRoot = songHz ? rootPc(name) : null; },
     // slices('0 1 2 3 …', { bars, of, fit, voice }) — play the source as a chopped break: each number
     // is a 16th slice of the sample, played on that step (re-pitched to the tempo unless fit: false)
     slices(pattern, opts = {}) { const { voice = 'HIT', ...o } = opts; seqs.push({ target: up(voice), steps: parsePattern(pattern), src: String(pattern), opts: { ...o, sliced: true } }); },
@@ -164,6 +169,7 @@ export function runCycle(fn, env) {
       const per = Math.max(0.25, opts.bars || 1), rhythm = opts.rhythm ? parsePattern(opts.rhythm) : null;
       const { rhythm: _r, bars: _b, gate = rhythm ? 0.8 : 1, ...rest } = opts;
       let pos = cur;
+      const first = events.length;
       for (const c of list) {
         const span = c.n * per * 16;
         if (rhythm && rhythm.length) {
@@ -173,8 +179,10 @@ export function runCycle(fn, env) {
             events.push({ pos: pos + b + i * len, target: 'PAD', hl: c.hl, opts: { ...rest, chord: c.name, vel: tok.vel * (rest.vel ?? 1), pitch: tok.pitch + (rest.pitch || 0), steps: len * tok.ratchet ** -1 * gate * (rest.hold || 1) } });
           });
         } else events.push({ pos, target: 'PAD', hl: c.hl, opts: { vel: 0.8, ...rest, chord: c.name, steps: span * gate } });
+        spans.push({ from: pos, to: pos + span, root: rootPc(c.name) });
         pos += span;
       }
+      if (pos > cur) loops.push({ evs: events.slice(first), start: cur, period: pos - cur, spans: spans.slice(-list.length) });
       chordEnd = Math.max(chordEnd, pos);
     },
     wob(pattern, opts = {}) {
@@ -197,16 +205,19 @@ export function runCycle(fn, env) {
       const sh = WOB_SHAPES.indexOf(String(shape).toLowerCase());
       if (sh < 0) throw new Error(`wob: shape is one of ${WOB_SHAPES.join(' ')}`);
       let k = 0, last = null;
+      const first = events.length;
       toks.forEach((tk, i) => {
         if (tk.hold) { if (last) last.opts.steps += len; return; }
         if (tk.rest) { last = null; return; }
         const pitch = notes[k++ % notes.length] + (rest.pitch || 0);
         const o = { vel: 0.85, ...rest, wob: tk.cpb, shape: sh, pitch, steps: len };
         if (hz) o.hz = hz;
+        if (opts.follow) o.follow = true;
         if (glide > 0 && last && last.opts.pitch !== pitch) { o.from = last.opts.pitch; o.glide = Math.min(1, +glide); }   // slide in from the note before
         last = { pos: cur + i * len, target: 'SUB', hl: tk.hl, opts: o };
         events.push(last);
       });
+      loops.push({ evs: events.slice(first), start: cur, period: bars * 16 });
       chordEnd = Math.max(chordEnd, cur + bars * 16);
     },
     hit(target, opts = {}) { events.push({ pos: cur, target: up(target), opts }); },
@@ -304,7 +315,7 @@ export function runCycle(fn, env) {
           target: s.target, hl,
           opts: sl
             ? { ...s.opts, slice: tok.pitch, vel: (tok.vel === 1 ? 1 : 0.9) * (s.opts.vel ?? 1) * (r ? 0.85 : 1), pitch: s.opts.pitch || 0, steps: w / tok.ratchet }
-            : { ...s.opts, vel: tok.vel * (s.opts.vel ?? 1) * (r ? 0.85 : 1), pitch: tok.pitch + (s.opts.pitch || 0), steps: w / tok.ratchet },
+            : { ...s.opts, follow: !!(s.opts.follow && tok.num), vel: tok.vel * (s.opts.vel ?? 1) * (r ? 0.85 : 1), pitch: tok.pitch + (s.opts.pitch || 0), steps: w / tok.ratchet },
         });
       }
     };
@@ -322,6 +333,28 @@ export function runCycle(fn, env) {
       }
     }
   }
+  // a chord or wob line shorter than the cycle plays again until the cycle ends
+  for (const L of loops) {
+    for (let k = 1; L.start + k * L.period < bars * 16 - 1e-6; k++) {
+      const sh = k * L.period;
+      for (const e of L.evs) if (e.pos + sh < bars * 16 - 1e-6) events.push({ ...e, pos: e.pos + sh, opts: { ...e.opts } });
+      if (L.spans) for (const x of L.spans) spans.push({ from: x.from + sh, to: x.to + sh, root: x.root });
+    }
+  }
+  // follow: true — notes move with the chords: each is raised by the distance from the key (or the first
+  // chord) to the root of the chord sounding at that moment, taking the nearer way (down past a tritone)
+  if (spans.length) {
+    const ref = songRoot ?? spans[0].root, loop = spans[spans.length - 1].to - spans[0].from;
+    let prev = null;
+    for (const e of events.filter((x) => x.opts && x.opts.follow).sort((x, y) => x.pos - y.pos)) {
+      const at = spans[0].from + ((((e.pos - spans[0].from) % loop) + loop) % loop);
+      const sp = spans.find((x) => at >= x.from - 1e-6 && at < x.to - 1e-6) || spans[0];
+      let off = (((sp.root - ref) % 12) + 12) % 12; if (off > 6) off -= 12;
+      e.opts.pitch += off;
+      if (e.opts.wob != null) { if (e.opts.from != null && prev) e.opts.from = prev.opts.pitch; prev = e; }   // a glide starts from the note before, as moved
+    }
+  }
+  for (const e of events) if (e.opts && 'follow' in e.opts) delete e.opts.follow;
   events.sort((a, b) => a.pos - b.pos);
   return { events, steps: bars * 16, rules };
 }
