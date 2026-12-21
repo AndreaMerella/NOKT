@@ -37,6 +37,7 @@ const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 
 const engine = new Engine();
+if (PHONE) engine.bassHarmonics(0.5);   // a phone speaker cannot play the low end: add its harmonics
 const params = new Params();
 const clock = new Clock(engine);
 const graph = new PatchGraph($('#graph'), params);
