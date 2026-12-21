@@ -105,7 +105,15 @@ export function createVideo({ engine, editor, info }) {
     let envMax = 0;
     const env = [];   // rolling level, one value per frame (about 4 s on screen)
 
+    // a frame, drawn from a clean state each time: if anything in it fails, the next frame starts fresh
+    // (a failure halfway used to leave the canvas clipped to the code, and the rest of the picture stood still)
     function draw() {
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+      g.save();
+      try { frame(); } finally { g.restore(); }
+    }
+    const pill = (x, y, w, h, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); g.fill(); };
+    function frame() {
       const now = performance.now(), L = lay();
       // SIGNAL: the frame flashes a little lighter on each hit
       g.fillStyle = PAL.bg; g.fillRect(0, 0, W, H);
@@ -129,7 +137,7 @@ export function createVideo({ engine, editor, info }) {
         if (age >= 1 || gl.ln >= L.rowOf.length) { glows.splice(i, 1); continue; }
         const p = at(gl.ln, gl.col);
         g.globalAlpha = 0.85 * (1 - age); g.fillStyle = PAL.sig;
-        g.beginPath(); g.roundRect(p.x - 3, p.y + L.lh * 0.08, gl.len * L.cw + 6, L.lh * 0.84, 6); g.fill();
+        pill(p.x - 3, p.y + L.lh * 0.08, gl.len * L.cw + 6, L.lh * 0.84, 6);
       }
       g.globalAlpha = 1;
       g.drawImage(codeLayer(L, at), codeBox.x - 12, codeBox.y - 8);
@@ -158,19 +166,37 @@ export function createVideo({ engine, editor, info }) {
     // audio: a tap on the master output (the speakers keep their own path)
     const dest = engine.ctx.createMediaStreamDestination();
     engine.out.connect(dest);
-    const stream = new MediaStream([...cv.captureStream(FPS).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+    // frames are pushed one by one (requestFrame) where the browser can, so the clip gets exactly the frames drawn
+    const vs = cv.captureStream(0), vt = vs.getVideoTracks()[0];
+    const push = vt && typeof vt.requestFrame === 'function' ? () => vt.requestFrame() : null;
+    const stream = new MediaStream([...(push ? vs : cv.captureStream(FPS)).getVideoTracks(), ...dest.stream.getAudioTracks()]);
     const mime = pickMime();
     const mr = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: PHONE ? 6e6 : tall ? 8e6 : 10e6, audioBitsPerSecond: 256e3 });
     const chunks = []; mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     const t0 = performance.now();
-    let raf = 0, last = 0;
-    const loop = (t) => { raf = requestAnimationFrame(loop); if (t - last >= 1000 / FPS - 2) { last = t; try { draw(); } catch (_) {} } if ((t - t0) / 1000 > MAX_SECS) rec && rec.stop(); };
-    draw(); raf = requestAnimationFrame(loop);
+    // the clock: a worker's timer, because the browser stops animation frames (and slows the page's own timers)
+    // when the window is in the background or covered — the picture then froze while the sound went on
+    let last = 0, failed = 0;
+    const tick = () => {
+      const t = performance.now();
+      if (t - last < 1000 / FPS - 4) return;
+      last = t;
+      try { draw(); failed = 0; } catch (e) { if (++failed === 30) console.warn('video frame:', e); }
+      if (push) push();
+      if ((t - t0) / 1000 > MAX_SECS && rec) rec.stop();
+    };
+    let worker = null, iv = 0;
+    try {
+      worker = new Worker(URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${Math.floor(1000 / FPS / 2)})`], { type: 'text/javascript' })));
+      worker.onmessage = tick;
+    } catch (_) { iv = setInterval(tick, Math.floor(1000 / FPS / 2)); }   // no workers: the page's own timer
+    const stopClock = () => { if (worker) worker.terminate(); clearInterval(iv); };
+    draw(); if (push) push();
     mr.start(1000);
     let resolveStop;
     const done = new Promise((r) => (resolveStop = r));
     mr.onstop = () => {
-      cancelAnimationFrame(raf); editor.onGlow = null;
+      stopClock(); editor.onGlow = null;
       try { engine.out.disconnect(dest); } catch (_) {}
       const type = (mime || 'video/webm').split(';')[0];
       resolveStop({ blob: new Blob(chunks, { type }), ext: type.includes('mp4') ? 'mp4' : 'webm', secs: (performance.now() - t0) / 1000 });
