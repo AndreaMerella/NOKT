@@ -19,6 +19,7 @@ import { createKit } from './kit.js';
 import { compile, runCycle } from './lang.js';
 import { openLink, patchLink, LANG_VERSION } from './link.js';
 import { energyFader, gatesOf } from './ui/energy.js';
+import { levelMeter } from './ui/meter.js';
 import { Mutator, DEFAULT_RULES } from './mutate.js';
 import { Editor } from './ui/editor.js';
 import { INSTRUMENTS, byId } from './instruments/index.js';
@@ -51,6 +52,7 @@ loadRadioBank().then(() => { if (inst && inst.source && inst.source.kind === 'ra
 const pad = createPad(engine, params);
 const mixer = new Mixer(engine, params);   // channel strips + ROOM/ECHO returns + MASTER (mix() in the code)
 const padOut = mixer.strip('PAD', pad.output, 0);
+const meter = levelMeter({ ctx: engine.ctx, mixer, master: engine.out, limiter: engine.limiter });   // key L
 mixer.strip('RADIO', radio.out, 0).connect(engine.bus);   // radio() and say() voices: mix('RADIO', { level: -6 })
 const rot = {};
 const S = { fn: null, pending: null, cycle: null, rules: [], auto: true, warned: new Set(), density: 0.5, chaos: 1, late: [], energy: 1 };
@@ -1064,8 +1066,9 @@ document.addEventListener('keydown', (e) => {
   else if ((e.key === 'r' || e.key === 'R') && !e.shiftKey) randomBtn.click();
   else if (e.key === '?') openHelp();
   else if (e.key === 'b' || e.key === 'B') live.el.querySelector('.brk').click();
+  else if (e.key === 'l' || e.key === 'L') meter.toggle();
   else if (e.key === 'v' || e.key === 'V') setView(document.body.classList.contains('simple') ? 'FULL' : 'SIMPLE');
-  else if (e.key === 'Escape') guide.el.hidden = true;
+  else if (e.key === 'Escape') { guide.el.hidden = true; meter.close(); }
   else if (/^[a-c]$/i.test(e.key) && e.shiftKey) { const d = INSTRUMENTS[e.key.toUpperCase().charCodeAt(0) - 65]; if (d) loadInstrument(d.id); }
 });
 document.addEventListener('pointerdown', () => engine.resume(), { capture: true });
@@ -1073,7 +1076,7 @@ document.addEventListener('pointerdown', () => engine.resume(), { capture: true 
 // ───────── render loop (scope + instrument canvas + rec timer) ─────────
 const readCss = () => {
   const cs = getComputedStyle(document.documentElement), v = (n) => cs.getPropertyValue(n).trim();
-  return { fg: v('--fg'), dim: v('--dim'), line: v('--line'), wave: v('--wave'), sig: v('--sig'), sigA: v('--sig-a'), selA: v('--sel-a'), dimA: v('--dim-a'), mono: v('--mono'), glow: v('--glow-c') };
+  return { fg: v('--fg'), dim: v('--dim'), line: v('--line'), wave: v('--wave'), sig: v('--sig'), warn: v('--warn'), clip: v('--clip'), sigA: v('--sig-a'), selA: v('--sel-a'), dimA: v('--dim-a'), mono: v('--mono'), glow: v('--glow-c') };
 };
 let css = readCss();
 // colour scheme: lab console (default) · night receiver · tape room
@@ -1084,7 +1087,7 @@ $('#theme').addEventListener('click', () => {
   css = readCss(); log(`◐ ${THEME_NAMES[next]}`);
 });
 const scope = $('#scope'), sg = scope.getContext('2d'), td = new Uint8Array(engine.analyser.fftSize);
-let frameN = 0;
+let frameN = 0, hotT = 0, hot = '';
 function frame() {
   requestAnimationFrame(frame);
   // recording a video on a phone: the screen only redraws every third frame, the encoder gets the rest
@@ -1095,7 +1098,11 @@ function frame() {
   engine.analyser.getByteTimeDomainData(td);
   let peak = 0; for (const x of td) peak = Math.max(peak, Math.abs(x - 128));
   sg.clearRect(0, 0, W, H);
-  sg.strokeStyle = peak > 4 ? css.sig : css.dim; sg.lineWidth = dpr; sg.beginPath();
+  // running hot: the scope turns warn when the limiter works hard (or the output nears full scale), clip colour near the edge; held 0.6 s
+  const gr = engine.limiter.reduction || 0, now = performance.now();
+  const h = gr <= -8 || peak >= 126 ? 'clip' : gr <= -4 || peak >= 114 ? 'warn' : '';
+  if (h && (h === 'clip' || hot !== 'clip' || now - hotT > 600)) { hot = h; hotT = now; } else if (now - hotT > 600) hot = '';
+  sg.strokeStyle = hot ? css[hot] || css.sig : peak > 4 ? css.sig : css.dim; sg.lineWidth = dpr; sg.beginPath();
   sg.shadowColor = css.glow || 'transparent'; sg.shadowBlur = peak > 4 ? 4 * dpr : 0;
   for (let i = 0; i < td.length; i += 4) { const x = (i / td.length) * W, y = (td[i] / 255) * H; i ? sg.lineTo(x, y) : sg.moveTo(x, y); }
   sg.stroke(); sg.shadowBlur = 0;
