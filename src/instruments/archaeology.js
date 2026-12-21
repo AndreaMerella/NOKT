@@ -272,6 +272,80 @@ const SOURCES = {
       d[i] = lp * (0.25 + 1.1 * env) + low * 2.2;
     }
   },
+  // ---- more places ----
+  wind(r, d) { // open air: gusts, a whistle where the wind finds an edge, a low rumble
+    const f0 = 500 + r() * 500, f1 = 1100 + r() * 900, p0 = r() * TAU;
+    let a = 0, lo = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0, b0 = 0, b2 = 0, a1 = 0, a2 = 0;
+    for (let i = 0; i < d.length; i++) {
+      const t = i / SR, gust = 0.5 + 0.5 * Math.sin(TAU * 0.17 * t + p0) * Math.sin(TAU * 0.05 * t + 1.1), g2 = gust * gust;
+      const n = r() * 2 - 1; a += (0.02 + 0.12 * g2) * (n - a); lo += 0.002 * (n - lo);
+      if (i % 64 === 0) { const w = TAU * (f0 + (f1 - f0) * g2) / SR, al = Math.sin(w) / 28, a0 = 1 + al; b0 = al / a0; b2 = -al / a0; a1 = -2 * Math.cos(w) / a0; a2 = (1 - al) / a0; }
+      const y = b0 * n + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = n; y2 = y1; y1 = y;
+      d[i] = a * 0.9 * (0.3 + g2) + y * 0.5 * g2 + lo * 2.5;
+    }
+  },
+  night(r, d) { // a summer night: crickets in pulsed chirps, a couple of frogs, still air
+    let air = 0;
+    for (let i = 0; i < d.length; i++) { air += 0.03 * ((r() * 2 - 1) - air); d[i] = air * 0.35; }
+    const cr = 2 + Math.floor(r() * 2);
+    for (let c = 0; c < cr; c++) {
+      const f = 4200 + r() * 900, rate = 0.55 + r() * 0.5, pulses = 3 + Math.floor(r() * 3), pr = 28 + r() * 10, g = 0.05 + r() * 0.06, off = r(), cd = pulses / pr;
+      for (let i = 0; i < d.length; i++) {
+        const t = i / SR, tc = (((t * rate + off) % 1) / rate);
+        if (tc < cd) { const pp = (tc * pr) % 1; d[i] += Math.sin(TAU * f * t) * Math.sin(Math.PI * pp) ** 2 * g; }
+      }
+    }
+    const fr = 2 + Math.floor(r() * 3);
+    for (let k = 0; k < fr; k++) {
+      const at = Math.floor(r() * (d.length - SR * 0.7)), f = 180 + r() * 120, pr = 40 + r() * 20, L = Math.floor(SR * 0.25);
+      for (let rep = 0; rep < 2; rep++) {
+        const s0 = at + rep * Math.floor(SR * 0.4);
+        for (let j = 0; j < L && s0 + j < d.length; j++) { const t = j / SR; d[s0 + j] += Math.sin(TAU * f * t) * (0.5 + 0.5 * Math.sin(TAU * pr * t)) * Math.sin(Math.PI * j / L) * 0.25; }
+      }
+    }
+  },
+  city(r, d) { // a city from a window: traffic rumble and swish, a far siren going by, a horn
+    let lp = 0, lp2 = 0, hiss = 0;
+    for (let i = 0; i < d.length; i++) {
+      const n = r() * 2 - 1; lp += 0.004 * (n - lp); lp2 += 0.04 * (n - lp2); hiss += 0.5 * (n - hiss);
+      const pass = 0.6 + 0.4 * Math.sin(TAU * 0.11 * i / SR + 0.7);
+      d[i] = lp * 3.2 + (lp2 - lp) * 0.5 * pass + (n - hiss) * 0.03;
+    }
+    { const s0 = Math.floor(r() * SR * 1.5), L = Math.floor(SR * 2.2), fA = 700 + r() * 150; let ph = 0;
+      for (let j = 0; j < L && s0 + j < d.length; j++) {
+        const t = j / SR, f = fA * (1 + 0.18 * (0.5 + 0.5 * Math.sin(TAU * 0.9 * t))) * (1 - 0.03 * t / 2.2);
+        ph += TAU * f / SR; d[s0 + j] += (Math.sin(ph) + 0.3 * Math.sin(2 * ph)) * 0.05 * Math.sin(Math.PI * j / L);
+      } }
+    { const s0 = Math.floor(r() * (d.length - SR * 0.6)), f = 290 + r() * 60, L = Math.floor(SR * (0.25 + r() * 0.3)); let ph = 0;
+      for (let j = 0; j < L; j++) {
+        ph += TAU * f / SR; const env = Math.min(1, j / (SR * 0.02)) * Math.min(1, (L - j) / (SR * 0.06));
+        d[s0 + j] += (Math.sin(ph) + 0.4 * Math.sin(3 * ph)) * 0.07 * env;
+      } }
+  },
+  drips(r, d) { // a cave: water dripping in tuned drops that echo off the walls, cold air
+    let a = 0;
+    for (let i = 0; i < d.length; i++) { a += 0.002 * ((r() * 2 - 1) - a); d[i] = a * 1.5; }
+    const scale = [0, 3, 5, 7, 10, 12, 15], root = 64 + Math.floor(r() * 6), nd = 18 + Math.floor(r() * 14), w = new Float32Array(d.length);
+    for (let k = 0; k < nd; k++) {
+      const at = Math.floor(r() * (d.length - 6000)), m = root + scale[Math.floor(r() * scale.length)], f = 440 * Math.pow(2, (m - 69) / 12);
+      const g = 0.12 + r() * 0.25, dec = 900 + r() * 1800; let ph = 0;
+      for (let j = 0; j < 6000; j++) { ph += TAU * f * (1 + 0.25 * (1 - Math.exp(-j / 400))) / SR; w[at + j] += Math.sin(ph) * Math.exp(-j / dec) * g * Math.min(1, j / 20); }
+    }
+    const D1 = Math.floor(0.137 * SR), D2 = Math.floor(0.291 * SR);
+    for (let i = 0; i < d.length; i++) d[i] += w[i] + (i >= D1 ? w[i - D1] * 0.32 : 0) + (i >= D2 ? w[i - D2] * 0.18 : 0);
+  },
+  drone(r, d) { // a slow drone: a low root with its fifths, detuned saws, a filter that breathes
+    const root = 38 + Math.floor(r() * 8), ivs = [[0, 7, 12, 19], [0, 7, 10, 15], [0, 5, 12, 17]][Math.floor(r() * 3)], c = 4 + r() * 5, p0 = r() * TAU;
+    const osc = ivs.flatMap((x) => [-c, c].map((ct) => ({ f: 440 * Math.pow(2, (root + x - 69 + ct / 100) / 12), ph: r() })));
+    let lp = 0, lp2 = 0;
+    for (let i = 0; i < d.length; i++) {
+      const t = i / SR; let s = 0;
+      for (const o of osc) { o.ph = (o.ph + o.f / SR) % 1; s += o.ph * 2 - 1; }
+      const k = 0.02 + 0.03 * (0.5 + 0.5 * Math.sin(TAU * 0.09 * t + p0));
+      lp += k * (s / osc.length - lp); lp2 += k * (lp - lp2);
+      d[i] = lp2 * 1.2 * (0.8 + 0.2 * Math.sin(TAU * 0.13 * t)) * Math.min(1, i / (SR * 0.3));
+    }
+  },
   // ---- music: harmonic material to dig notes out of ----
   rhodes(r, d) { // two electric-piano chords, strummed, with tremolo
     const PROG = [[[53, 57, 60, 64], [52, 55, 59, 62]], [[50, 53, 57, 60, 64], [55, 59, 62, 65]], [[56, 60, 63, 67], [55, 58, 62, 65]], [[57, 60, 64, 67], [53, 57, 60, 64]]];
@@ -328,9 +402,11 @@ const SOURCES = {
 
 // source picker groups (UI)
 export { SOURCES, SLICE_SEC };
-export const GROUPS = [['PLACES', ['rain', 'forest', 'waves', 'fan', 'hum', 'radio']], ['MUSIC', ['chord', 'rhodes', 'choir', 'glass']], ['RHYTHM', ['break', 'jungle', 'glitch', 'metal']]];
+export const GROUPS = [['PLACES', ['rain', 'forest', 'waves', 'wind', 'night', 'city', 'drips', 'fan', 'hum', 'radio']], ['MUSIC', ['chord', 'drone', 'rhodes', 'choir', 'glass']], ['RHYTHM', ['break', 'jungle', 'glitch', 'metal']]];
 export const SRC_TIPS = {
   rain: 'rain on leaves and glass', forest: 'wind in trees + birdsong', waves: 'surf breaking on a shore', fan: 'an old desk fan', hum: 'mains hum + relay clicks', radio: 'intercepted radio: squelch, static, garbled voices, morse',
+  wind: 'open air: gusts and a whistle', night: 'a summer night: crickets and frogs', city: 'a city from a window: traffic, a far siren, a horn', drips: 'water dripping in a cave, tuned drops with echoes',
+  drone: 'a slow drone: root and fifths, a breathing filter',
   chord: 'a dark minor-9 synth chord', rhodes: 'two electric-piano chords', choir: 'a small vowel choir', glass: 'music-box bells',
   break: 'a swung breakbeat', jungle: 'a syncopated jungle break: ghost snares, rolls, ride (synthesised, amen-style)', glitch: 'digital failure, clicks, chirps', metal: 'FM clangs and bells',
 };

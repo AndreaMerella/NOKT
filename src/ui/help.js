@@ -26,7 +26,7 @@ export function welcome({ onPlay, onTour, onEnter }) {
 const STEPS = [
   ['.grp.view', '1 · TWO VIEWS', '<b>SIMPLE</b> = style, sound, four knobs, the patch and EXPORT LOOP — everything you need to make a loop. <b>FULL</b> adds the four voices, sample tools and the code. Switch any time (key <kbd>V</kbd>).'],
   ['#soundbar', '2 · PICK A STYLE', 'Each style has hand-made presets. <b>⚄ RANDOM</b> writes a brand-new piece in that style — press it (or the <kbd>R</kbd> key) until you hear something you love.'],
-  ['.srcbar.main', '3 · THE SOURCE', 'Everything you hear is carved from <b>one sound</b>: a place (rain, forest, waves…), an instrument (rhodes, choir…), a rhythm, <b>your own file</b> or <b>4 seconds of your microphone</b>. <b>↻ VARIATION</b> generates another take.'],
+  ['.srcbar.main', '3 · THE SOURCE', 'Everything you hear is carved from <b>one sound</b>: a place (rain, wind, night, city…), an instrument (rhodes, choir…), a rhythm, <b>your own file</b> or <b>4 seconds of your microphone</b>. <b>↻ VARIATION</b> generates another take.'],
   ['.macros', '4 · FOUR KNOBS + EXPORT LOOP', '<b>MOOD</b> dark ↔ bright · <b>DENSITY</b> sparse ↔ busy · <b>SPACE</b> dry ↔ huge · <b>CHAOS</b> calm ↔ broken. 50 = the preset as designed; double-click a knob to go back. <b>⤓ EXPORT LOOP</b> records 4–32 bars as a WAV that loops seamlessly — ready for any DAW.'],
   ['.liverow', '5 · LIVE + TAPES', '<b>+ A … + D</b> save moments as scenes; click one and it takes over <b>on the next bar</b>. <b>BREAK</b> drops the drums for a pause, <b>CHAIN</b> walks through your scenes by itself. Every recording lands in <b>TAPES</b>: <b>MIC</b> (the mix with you on it) and <b>VOICE</b> (you alone), <b>BOUNCE</b>, <b>LOOP</b>. ▶ listens, <b>⤓ WAV</b> saves the file, <b>⟲ SOURCE</b> turns it into a new instrument.'],
   ['.srcbar.tools', '6 · EDIT THE SAMPLE', 'Tools stack in the order you click them: <b>REV</b> backwards, <b>SLOW</b> half speed, <b>VAPOR</b> slowed warm wobbly tape, <b>WARM</b> softer and rounder, <b>SHUF</b> re-cut, <b>OCT</b> up an octave. <b>RESET</b> brings back the original.'],
@@ -199,7 +199,7 @@ Chords move smoothly by themselves (automatic voice-leading).</p>
 <tr><td><code>VERB.mix</code> <code>DLY.fb</code></td><td>reverb amount · how long echoes repeat</td></tr>
 </table>
 <p><code>source('rain', 3)</code> swaps the whole sound (3 = which variation). Add tools: <code>source('rhodes', 2, ['vapor', 'rev'])</code>.
-Sounds: rain forest waves fan hum radio · chord rhodes choir glass · break jungle glitch metal.</p></section>
+Sounds: rain forest waves wind night city drips fan hum radio · chord drone rhodes choir glass · break jungle glitch metal.</p></section>
 
 <section><h3>Mixing from the code</h3>
 <p><code>mix('BAND', { level: -6, pan: 0.3, room: 0.4, echo: 0.2 })</code> works the desk: level in dB (0 = as designed), pan −1…1, and how much goes to the <b>ROOM</b> reverb and the <b>ECHO</b>. <code>mute: true</code> · <code>solo: true</code>.</p>

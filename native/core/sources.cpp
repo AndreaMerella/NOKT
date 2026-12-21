@@ -148,6 +148,95 @@ void metal(Rng& r, Buf& d) {
   }
 }
 
+// ---- more places (mirrors archaeology.js) ----
+void wind(Rng& r, Buf& d) {
+  const double f0 = 500 + r() * 500, f1 = 1100 + r() * 900, p0 = r() * TAU;
+  double a = 0, lo = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0, b0 = 0, b2 = 0, a1 = 0, a2 = 0;
+  for (size_t i = 0; i < d.size(); i++) {
+    const double t = i / SR, gust = 0.5 + 0.5 * std::sin(TAU * 0.17 * t + p0) * std::sin(TAU * 0.05 * t + 1.1), g2 = gust * gust;
+    const double n = r() * 2 - 1; a += (0.02 + 0.12 * g2) * (n - a); lo += 0.002 * (n - lo);
+    if (i % 64 == 0) { const double w = TAU * (f0 + (f1 - f0) * g2) / SR, al = std::sin(w) / 28, a0 = 1 + al; b0 = al / a0; b2 = -al / a0; a1 = -2 * std::cos(w) / a0; a2 = (1 - al) / a0; }
+    const double y = b0 * n + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = n; y2 = y1; y1 = y;
+    d[i] = float(a * 0.9 * (0.3 + g2) + y * 0.5 * g2 + lo * 2.5);
+  }
+}
+
+void night(Rng& r, Buf& d) {
+  double air = 0;
+  for (size_t i = 0; i < d.size(); i++) { air += 0.03 * ((r() * 2 - 1) - air); d[i] = float(air * 0.35); }
+  const int cr = 2 + int(std::floor(r() * 2));
+  for (int c = 0; c < cr; c++) {
+    const double f = 4200 + r() * 900, rate = 0.55 + r() * 0.5; const int pulses = 3 + int(std::floor(r() * 3));
+    const double pr = 28 + r() * 10, g = 0.05 + r() * 0.06, off = r(), cd = pulses / pr;
+    for (size_t i = 0; i < d.size(); i++) {
+      const double t = i / SR, tc = std::fmod(t * rate + off, 1.0) / rate;
+      if (tc < cd) { const double pp = std::fmod(tc * pr, 1.0), e = std::sin(PI * pp); d[i] += float(std::sin(TAU * f * t) * e * e * g); }
+    }
+  }
+  const int fr = 2 + int(std::floor(r() * 3));
+  for (int k = 0; k < fr; k++) {
+    const long at0 = long(std::floor(r() * (d.size() - SR * 0.7))); const double f = 180 + r() * 120, pr = 40 + r() * 20; const long L = long(std::floor(SR * 0.25));
+    for (int rep = 0; rep < 2; rep++) {
+      const long s0 = at0 + rep * long(std::floor(SR * 0.4));
+      for (long j = 0; j < L && s0 + j < long(d.size()); j++) { const double t = j / SR; d[s0 + j] += float(std::sin(TAU * f * t) * (0.5 + 0.5 * std::sin(TAU * pr * t)) * std::sin(PI * j / double(L)) * 0.25); }
+    }
+  }
+}
+
+void city(Rng& r, Buf& d) {
+  double lp = 0, lp2 = 0, hiss = 0;
+  for (size_t i = 0; i < d.size(); i++) {
+    const double n = r() * 2 - 1; lp += 0.004 * (n - lp); lp2 += 0.04 * (n - lp2); hiss += 0.5 * (n - hiss);
+    const double pass = 0.6 + 0.4 * std::sin(TAU * 0.11 * i / SR + 0.7);
+    d[i] = float(lp * 3.2 + (lp2 - lp) * 0.5 * pass + (n - hiss) * 0.03);
+  }
+  {
+    const long s0 = long(std::floor(r() * SR * 1.5)), L = long(std::floor(SR * 2.2)); const double fA = 700 + r() * 150; double ph = 0;
+    for (long j = 0; j < L && s0 + j < long(d.size()); j++) {
+      const double t = j / SR, f = fA * (1 + 0.18 * (0.5 + 0.5 * std::sin(TAU * 0.9 * t))) * (1 - 0.03 * t / 2.2);
+      ph += TAU * f / SR; d[s0 + j] += float((std::sin(ph) + 0.3 * std::sin(2 * ph)) * 0.05 * std::sin(PI * j / double(L)));
+    }
+  }
+  {
+    const long s0 = long(std::floor(r() * (d.size() - SR * 0.6))); const double f = 290 + r() * 60; const long L = long(std::floor(SR * (0.25 + r() * 0.3))); double ph = 0;
+    for (long j = 0; j < L; j++) {
+      ph += TAU * f / SR; const double env = std::min(1.0, j / (SR * 0.02)) * std::min(1.0, (L - j) / (SR * 0.06));
+      d[s0 + j] += float((std::sin(ph) + 0.4 * std::sin(3 * ph)) * 0.07 * env);
+    }
+  }
+}
+
+void drips(Rng& r, Buf& d) {
+  double a = 0;
+  for (size_t i = 0; i < d.size(); i++) { a += 0.002 * ((r() * 2 - 1) - a); d[i] = float(a * 1.5); }
+  static const int scale[7] = {0, 3, 5, 7, 10, 12, 15};
+  const int root = 64 + int(std::floor(r() * 6)), nd = 18 + int(std::floor(r() * 14));
+  Buf w(d.size(), 0.f);
+  for (int k = 0; k < nd; k++) {
+    const long at0 = long(std::floor(r() * (d.size() - 6000))); const int m = root + scale[int(std::floor(r() * 7))];
+    const double f = 440 * std::pow(2.0, (m - 69) / 12.0), g = 0.12 + r() * 0.25, dec = 900 + r() * 1800; double ph = 0;
+    for (int j = 0; j < 6000; j++) { ph += TAU * f * (1 + 0.25 * (1 - std::exp(-j / 400.0))) / SR; w[at0 + j] += float(std::sin(ph) * std::exp(-j / dec) * g * std::min(1.0, j / 20.0)); }
+  }
+  const long D1 = long(std::floor(0.137 * SR)), D2 = long(std::floor(0.291 * SR));
+  for (long i = 0; i < long(d.size()); i++) d[i] += float(double(w[i]) + (i >= D1 ? w[i - D1] * 0.32 : 0) + (i >= D2 ? w[i - D2] * 0.18 : 0));
+}
+
+void drone(Rng& r, Buf& d) {
+  static const int IV[3][4] = {{0, 7, 12, 19}, {0, 7, 10, 15}, {0, 5, 12, 17}};
+  const int root = 38 + int(std::floor(r() * 8)); const int* iv = IV[int(std::floor(r() * 3))];
+  const double c = 4 + r() * 5, p0 = r() * TAU;
+  double f[8], ph[8]; int n = 0;
+  for (int k = 0; k < 4; k++) for (double ct : {-c, c}) { f[n] = 440 * std::pow(2.0, (root + iv[k] - 69 + ct / 100) / 12); ph[n] = r(); n++; }
+  double lp = 0, lp2 = 0;
+  for (size_t i = 0; i < d.size(); i++) {
+    const double t = i / SR; double s = 0;
+    for (int k = 0; k < n; k++) { ph[k] = std::fmod(ph[k] + f[k] / SR, 1.0); s += ph[k] * 2 - 1; }
+    const double kk = 0.02 + 0.03 * (0.5 + 0.5 * std::sin(TAU * 0.09 * t + p0));
+    lp += kk * (s / n - lp); lp2 += kk * (lp - lp2);
+    d[i] = float(lp2 * 1.2 * (0.8 + 0.2 * std::sin(TAU * 0.13 * t)) * std::min(1.0, i / (SR * 0.3)));
+  }
+}
+
 void rain(Rng& r, Buf& d) {
   double a = 0, b = 0, c2 = 0;
   for (size_t i = 0; i < d.size(); i++) {
@@ -335,7 +424,7 @@ void radio(Rng& r, Buf& d) {  // intercepted radio: static, squelch, garbled voi
 
 const std::map<std::string, SrcFn>& table() {
   static const std::map<std::string, SrcFn> t = {
-      {"rain", rain}, {"forest", forest}, {"waves", waves}, {"fan", fan}, {"hum", hum}, {"radio", radio}, {"chord", chord},
+      {"rain", rain}, {"forest", forest}, {"waves", waves}, {"wind", wind}, {"night", night}, {"city", city}, {"drips", drips}, {"drone", drone}, {"fan", fan}, {"hum", hum}, {"radio", radio}, {"chord", chord},
       {"rhodes", rhodes}, {"choir", choir}, {"glass", glass}, {"break", brk}, {"jungle", jungle}, {"glitch", glitch}, {"metal", metal}};
   return t;
 }
@@ -520,7 +609,7 @@ std::shared_ptr<Sample> finish(Buf d, double sr, std::shared_ptr<Sample> s) {
 }  // namespace
 
 const std::vector<std::string>& sourceKinds() {
-  static const std::vector<std::string> k = {"rain", "forest", "waves", "fan", "hum", "radio", "chord", "rhodes", "choir", "glass", "break", "jungle", "glitch", "metal"};
+  static const std::vector<std::string> k = {"rain", "forest", "waves", "wind", "night", "city", "drips", "fan", "hum", "radio", "chord", "drone", "rhodes", "choir", "glass", "break", "jungle", "glitch", "metal"};
   return k;
 }
 const std::vector<std::string>& toolNames() {
