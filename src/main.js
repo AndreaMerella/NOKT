@@ -52,7 +52,7 @@ loadRadioBank().then(() => { if (inst && inst.source && inst.source.kind === 'ra
 const pad = createPad(engine, params);
 const mixer = new Mixer(engine, params);   // channel strips + ROOM/ECHO returns + MASTER (mix() in the code)
 const padOut = mixer.strip('PAD', pad.output, 0);
-const meter = levelMeter({ ctx: engine.ctx, mixer, master: engine.out, limiter: engine.limiter });   // key L
+const meter = levelMeter({ ctx: engine.ctx, mixer, master: engine.out, limiter: engine.limiter, spy: $('#hot') });   // key L, or the blinking spy
 mixer.strip('RADIO', radio.out, 0).connect(engine.bus);   // radio() and say() voices: mix('RADIO', { level: -6 })
 const rot = {};
 const S = { fn: null, pending: null, cycle: null, rules: [], auto: true, warned: new Set(), density: 0.5, chaos: 1, late: [], energy: 1 };
@@ -1087,7 +1087,7 @@ $('#theme').addEventListener('click', () => {
   css = readCss(); log(`◐ ${THEME_NAMES[next]}`);
 });
 const scope = $('#scope'), sg = scope.getContext('2d'), td = new Uint8Array(engine.analyser.fftSize);
-let frameN = 0, hotT = 0, hot = '';
+let frameN = 0;
 function frame() {
   requestAnimationFrame(frame);
   // recording a video on a phone: the screen only redraws every third frame, the encoder gets the rest
@@ -1098,10 +1098,9 @@ function frame() {
   engine.analyser.getByteTimeDomainData(td);
   let peak = 0; for (const x of td) peak = Math.max(peak, Math.abs(x - 128));
   sg.clearRect(0, 0, W, H);
-  // running hot: the scope turns warn when the limiter works hard (or the output nears full scale), clip colour near the edge; held 0.6 s
-  const gr = engine.limiter.reduction || 0, now = performance.now();
-  const h = gr <= -8 || peak >= 126 ? 'clip' : gr <= -4 || peak >= 114 ? 'warn' : '';
-  if (h && (h === 'clip' || hot !== 'clip' || now - hotT > 600)) { hot = h; hotT = now; } else if (now - hotT > 600) hot = '';
+  // running hot: the scope turns warn when the limiter works hard (or the output nears full scale), clip colour near the edge;
+  // the meter's check() also lights the blinking spy when the master hits the edge or a drive stage is fed too hot
+  const hot = meter.check(peak);
   sg.strokeStyle = hot ? css[hot] || css.sig : peak > 4 ? css.sig : css.dim; sg.lineWidth = dpr; sg.beginPath();
   sg.shadowColor = css.glow || 'transparent'; sg.shadowBlur = peak > 4 ? 4 * dpr : 0;
   for (let i = 0; i < td.length; i += 4) { const x = (i / td.length) * W, y = (td[i] / 255) * H; i ? sg.lineTo(x, y) : sg.moveTo(x, y); }

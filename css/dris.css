@@ -542,3 +542,9 @@ body.midi-learn #midi { outline: none; }
 #meter [data-lvl="clip"] .mb i, #meter [data-lvl="clip"] .mb b { background: var(--clip); }
 #meter .mgr { display: block; margin-top: 3px; }
 #meter .mgr[data-lvl="warn"] { color: var(--warn); } #meter .mgr[data-lvl="clip"] { color: var(--clip); }
+/* the warning spy: a dot beside the scope, only there when something runs hot; click → LEVELS */
+#hot { width: 14px; height: 14px; padding: 0; margin-left: 6px; border: 0; background: none; cursor: pointer; align-self: center; display: inline-grid; place-items: center; }
+#hot[hidden] { display: none; }
+#hot::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--clip); box-shadow: 0 0 6px var(--clip); animation: spy 0.7s steps(2, jump-none) infinite alternate; }
+@keyframes spy { to { opacity: 0.25; box-shadow: none; } }
+@media (prefers-reduced-motion: reduce) { #hot::before { animation: none; } }
