@@ -3,12 +3,12 @@
 // tapped from the master output, so the music itself is untouched.
 import { tokenLines } from './editor.js';
 
-// looks: NIGHT is the instrument's own (dark, one signal colour); SIGNAL fills the frame with the signal
-// orange, the code in black and the playhead in white, and the background breathes with the hits — made to
-// stop a thumb in a feed; DAY is paper white with the orange playhead.
+// looks: NIGHT is the instrument's own (dark, one signal colour); SIGNAL is pure black and white with the
+// patterns in orange and the playhead in white, the most contrast a feed allows; DAY is paper white with the
+// orange playhead.
 export const LOOKS = {
   NIGHT: { bg: '#101214', fg: '#ece9e2', str: '#c9c4b8', dim: '#6a7077', line: '#22262b', tick: '#3a3f45', sig: '#ff4a00', meter: '#ff4a00', logo: 'light', pulse: null },
-  SIGNAL: { bg: '#ff4a00', fg: '#111114', str: '#2b0f00', dim: '#8a2a00', line: '#e04300', tick: '#b83600', sig: '#ffffff', meter: '#111114', logo: 'signal', pulse: '#ff7a3d' },
+  SIGNAL: { bg: '#000000', fg: '#ffffff', str: '#ff5a14', dim: '#5c5c5c', line: '#1c1c1c', tick: '#3a3a3a', sig: '#ffffff', ink: '#000000', meter: '#ff4a00', logo: 'light', pulse: null },
   DAY: { bg: '#f2f0eb', fg: '#15171a', str: '#3b3f45', dim: '#8a8f96', line: '#dcd8d0', tick: '#b9b5ad', sig: '#ff4a00', meter: '#ff4a00', logo: 'dark', pulse: null },
 };
 let PAL = LOOKS.NIGHT;
@@ -32,12 +32,10 @@ export function createVideo({ engine, editor, info }) {
   const logoFor = (kind) => {
     if (logos[kind]) return logos[kind];
     const im = (logos[kind] = new Image());
-    if (kind === 'signal') {   // the dark wordmark with a white eclipse: the orange one would vanish on the orange frame
-      fetch(LOGOS.dark).then((r) => r.text()).then((t) => { im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(t.replace(/#ff4a00/gi, '#ffffff')); }).catch(() => {});
-    } else im.src = LOGOS[kind];
+    im.src = LOGOS[kind];
     return im;
   };
-  Object.keys(LOGOS).concat('signal').forEach(logoFor);   // load them all up front, so the first frame has its logo
+  Object.keys(LOGOS).forEach(logoFor);   // load them all up front, so the first frame has its logo
   let rec = null;
 
   function start(shape = '9:16', look = 'NIGHT') {
@@ -115,7 +113,6 @@ export function createVideo({ engine, editor, info }) {
     const pill = (x, y, w, h, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); g.fill(); };
     function frame() {
       const now = performance.now(), L = lay();
-      // SIGNAL: the frame flashes a little lighter on each hit
       g.fillStyle = PAL.bg; g.fillRect(0, 0, W, H);
       if (PAL.pulse && env.length) { g.globalAlpha = Math.min(1, env[env.length - 1] * 0.9); g.fillStyle = PAL.pulse; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
       // header: the wordmark, what's playing, tempo
@@ -136,11 +133,22 @@ export function createVideo({ engine, editor, info }) {
         const gl = glows[i], age = (now - gl.t) / 420;
         if (age >= 1 || gl.ln >= L.rowOf.length) { glows.splice(i, 1); continue; }
         const p = at(gl.ln, gl.col);
-        g.globalAlpha = 0.85 * (1 - age); g.fillStyle = PAL.sig;
+        g.globalAlpha = (PAL.ink ? 1 : 0.85) * (1 - age); g.fillStyle = PAL.sig;
         pill(p.x - 3, p.y + L.lh * 0.08, gl.len * L.cw + 6, L.lh * 0.84, 6);
       }
       g.globalAlpha = 1;
       g.drawImage(codeLayer(L, at), codeBox.x - 12, codeBox.y - 8);
+      if (PAL.ink) {   // SIGNAL: the sounding step is written in black on its white chip, so it reads at a glance
+        const src = laidFor.split('\n');
+        g.fillStyle = PAL.ink;
+        for (const gl of glows) {
+          const age = (now - gl.t) / 420, text = (src[gl.ln] || '').slice(gl.col, gl.col + gl.len), p = at(gl.ln, gl.col);
+          if (!text.trim()) continue;
+          g.globalAlpha = 1 - age; g.font = `600 ${L.fs}px ${mono}`;
+          g.fillText(text, p.x, p.y + L.lh * 0.18);
+        }
+        g.globalAlpha = 1;
+      }
       g.restore();
       // the sound: a rolling level meter, so the rhythm reads at a glance
       engine.analyser.getByteTimeDomainData(td);
