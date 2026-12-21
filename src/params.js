@@ -45,6 +45,6 @@ export class Params {
     return this.set(key, clamp(v, lo, hi));
   }
   reset() { for (const p of this.map.values()) if (p.def != null) this.set(p.key, p.def); }
-  snapshot() { const o = {}; for (const [k, p] of this.map) o[k] = p.get(); return o; }
+  snapshot() { const o = {}; for (const [k, p] of this.map) if (!p.perform) o[k] = p.get(); return o; }   // perform: played live (ENERGY), not part of a patch
   restore(o) { for (const k in o || {}) if (this.has(k)) this.set(k, o[k]); }
 }

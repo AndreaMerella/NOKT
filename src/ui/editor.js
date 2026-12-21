@@ -1,6 +1,7 @@
 // Tight monospace editor: textarea over a highlight layer + line gutter.
 // Ctrl/Cmd+Enter evaluates, Tab indents, Ctrl/Cmd+/ toggles comments.
 import { VERBS } from '../lang.js';
+import { StepStrip } from './steps.js';
 
 const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const TOK = new RegExp(
@@ -26,7 +27,7 @@ function highlight(src) {
   src.replace(TOK, (m, com, str, verb, num, idx) => {
     out += esc(src.slice(last, idx));
     if (com) out += `<span class="t-com">${esc(m)}</span>`;
-    else if (str) out += `<span class="t-str">${esc(m).replace(/(?<=[\s'"|])([xX])(?=[\s*?|'"]|$)/g, '<b>$1</b>')}</span>`;
+    else if (str) out += `<span class="t-str">${esc(m).replace(/(?<=[\s'"|])([xXkKsShH]\d?)(?=[\s*?|'"]|$)/g, '<b>$1</b>')}</span>`;
     else if (verb) out += `<span class="t-verb">${m}</span>`;
     else out += `<span class="t-num">${m}</span>`;
     last = idx + m.length;
@@ -39,28 +40,29 @@ function highlight(src) {
 export const SIGS = {
   seq: "seq('WHO', 'pattern', { bars, vel, pitch }) · WHO: SUB HIT BAND GRAIN STUT · x X . x*3 x?0.5 x(3,8) [x x] <a b>",
   p: "p('WHO', 'pattern') · short for seq",
-  slices: "slices('0 1 2 3 …', { bars, of, fit, voice }) · numbers are 16th slices of the break; 12*4 rolls one",
+  slices: "slices('k . h . s . h k', { bars, of, fit, voice }) · k s h = the kick, snare, hat found in the source (k2 the next one) · numbers = 16th slices: 0 1 2 … 12*4 rolls one",
   wob: "wob('8 8 16 4t', { notes: '0 0 3 -2', shape, glide, cut, res, depth, grit, bars }) · wobbles per bar: 0 (none) 1 2 4 8 16 32, t = triplet · . silence · - hold · shape: sine down up square",
   song: "const part = song({ intro: 8, drop: 16, break: 8 }) · the part playing now, in bars from when the piece loaded; then it starts again",
   left: 'left() · bars left in the current song() part',
   key: "key('E') · the sub, the bass and the melody play in this key (match it to your chords)",
   chords: "chords('Am9 Fmaj7 - G', { style: 'pad', bars, rhythm: 'x . . x', bass: true }) · - holds a chord",
-  mix: "mix('WHO', { level, pan, mute, solo, room, echo }, { over: bars }) · [from, to] glides",
+  mix: "mix('WHO', { level, pan, mute, solo, room, echo }, { over: bars }) · [from, to] glides · echo: '0 . . 0.7' a value per step",
   source: "source('kind', variation, ['vapor', 'rev', …]) · rain forest waves fan hum radio chord rhodes choir glass break jungle glitch metal",
-  set: "set('NODE.param', value) · e.g. set('FILT.cut', 1200), set('HIT.rev', 1)",
+  set: "set('NODE.param', value) · set('FILT.cut', '400 . 2k 800', { glide: true }) a value per step (2k = 2000, . keeps it) · [from, to], { over: bars } glides",
   rule: "rule('nudge' | 'dig' | 'shift' | 'rewire', { every, target, voice, range, prob })",
   mutate: "mutate('rewire' | 'dig' | 'shift', { … }) · change the patch now",
   every: "every(n, () => { … }) · run what's inside every n bars",
   hit: "hit('WHO', { vel, pitch }) · one hit, at the cursor",
   radio: "radio(line | 'scene' | 'words', { vol, pitch, clean, as, robot, rev, stutter, chop, thru })",
   say: "say('any words', { as, vol, pitch, robot, radio: true })",
-  bpm: 'bpm(170) · the tempo',
+  bpm: "bpm(170) · the tempo · bpm('<170 170 170 85>') changes it as a pattern (halftime every 4th bar)",
   euclidean: 'euclidean(steps, hits) · e.g. euclidean(16, 5), use it as a pattern',
   choose: 'choose([a, b, c]) · one of them, at random each bar',
   prob: 'prob(0.3, () => { … }) · sometimes',
   sine: 'sine(bars, low, high) · a slow wave, e.g. sine(8, 400, 4000)',
   rand: 'rand(low, high) · a random number each bar',
   loop: 'loop(n, (i) => { … })',
+  energy: "energy() · the ENERGY fader now, 0 to 1 · on any line, { energy: 0.6 } plays it from 0.6 up, { energy: [0, 0.3] } only below 0.3",
 };
 
 export class Editor {
@@ -73,6 +75,10 @@ export class Editor {
     this.glowLayer = document.createElement('div'); this.glowLayer.className = 'glow-layer'; this.glowLayer.setAttribute('aria-hidden', 'true');
     this.glowIn = document.createElement('div'); this.glowLayer.append(this.glowIn);
     this.hl.before(this.glowLayer);
+    // lines that ENERGY has taken out: veiled, over the text (under the textarea, so typing is untouched)
+    this.dimLayer = document.createElement('div'); this.dimLayer.className = 'dim-layer'; this.dimLayer.setAttribute('aria-hidden', 'true');
+    this.dimIn = document.createElement('div'); this.dimLayer.append(this.dimIn);
+    this.hl.after(this.dimLayer);
     this.onEval = onEval;
     this.errLine = document.createElement('div'); this.errLine.className = 'err-line'; this.errLine.hidden = true; this.glowIn.append(this.errLine);
     this.ta.addEventListener('input', () => {
@@ -81,11 +87,12 @@ export class Editor {
       if (this.onType) this.onType(this.ta.value);
     });   // the 'click and type' hint has done its job
     this._dragNumbers();
-    this.ta.addEventListener('scroll', () => { this._sync(); this._hint(); });
+    this.ta.addEventListener('scroll', () => { this._sync(); this.steps.update(); this._hint(); });
     this.sig = document.createElement('div'); this.sig.className = 'sig-hint'; this.sig.hidden = true; this.sig.setAttribute('aria-hidden', 'true');
     this.ta.after(this.sig);
-    for (const ev of ['keyup', 'click', 'input']) this.ta.addEventListener(ev, () => this._hint());
-    this.ta.addEventListener('blur', () => { this.sig.hidden = true; });
+    this.steps = new StepStrip(this);
+    for (const ev of ['keyup', 'click', 'input']) this.ta.addEventListener(ev, () => { this.steps.update(); this._hint(); });
+    this.ta.addEventListener('blur', () => { this.sig.hidden = true; this.steps.hide(); });
     this.ta.addEventListener('keydown', (e) => this._key(e));
     this.refresh();
   }
@@ -97,6 +104,7 @@ export class Editor {
     ta.value = v.replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"');
     ta.setSelectionRange(a, b);
   }
+  charW() { const cs = getComputedStyle(this.ta); return this._chW || (this._chW = (() => { const c = document.createElement('canvas').getContext('2d'); c.font = `${cs.fontSize} ${cs.fontFamily}`; return c.measureText('0').width; })()); }
   get value() { return this.ta.value; }
   set value(v) { this.ta.value = v; this.refresh(); }
   refresh() {
@@ -105,10 +113,12 @@ export class Editor {
     const n = this.ta.value.split('\n').length;
     if (n !== this._n) { this._n = n; this.gutter.textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n'); }
     this._sync();
+    if (this.onRefresh) this.onRefresh(this.ta.value);
   }
   _sync() {
     this.hl.scrollTop = this.ta.scrollTop; this.hl.scrollLeft = this.ta.scrollLeft; this.gutter.scrollTop = this.ta.scrollTop;
     this.glowIn.style.transform = `translate(${-this.ta.scrollLeft}px, ${-this.ta.scrollTop}px)`;
+    if (this.dimIn) this.dimIn.style.transform = this.glowIn.style.transform;
   }
   // string literals in the code → where their content starts (rebuilt when the text changes)
   _literals() {
@@ -142,6 +152,7 @@ export class Editor {
     const spots = this.spotsOf(src, start, len);
     if (this.onGlow && !opts.screenOnly) for (const sp of spots) this.onGlow(sp);
     if (!vis) return;
+    this.steps.pulse(src, start);
     const lh = this._lh || (this._lh = parseFloat(getComputedStyle(this.hl).lineHeight) || 19);
     for (const { ln, col } of spots) {
       const g = document.createElement('i');
@@ -167,8 +178,18 @@ export class Editor {
     const ln = v.slice(0, at).split('\n').length - 1, lh = this._lh || (this._lh = parseFloat(getComputedStyle(this.hl).lineHeight) || 19);
     this.sig.textContent = text;
     const top = 10 + ln * lh - ta.scrollTop;
+    if (this.steps.visible && top <= lh * 1.2) { this.sig.hidden = true; return; }   // the step strip has the space under the line
     this.sig.style.top = `${top > lh * 1.2 ? top - lh - 4 : top + lh + 4}px`;
     this.sig.hidden = false;
+  }
+  // veil the lines that are out at this energy: gates = [{ line, lo, hi }]
+  dim(gates, energy) {
+    const lh = this._lh || (this._lh = parseFloat(getComputedStyle(this.hl).lineHeight) || 19);
+    const out = gates.filter((g) => !g.def && (energy < g.lo - 1e-6 || energy > g.hi + 1e-6)).map((g) => g.line);
+    const key = out.join(',');
+    if (key === this._dimKey) return; this._dimKey = key;
+    this.dimIn.textContent = '';
+    for (const ln of out) { const d = document.createElement('i'); d.style.top = `${ln * lh}px`; d.style.height = `${lh}px`; this.dimIn.append(d); }
   }
   // the line an error points at (0-based; -1 clears it)
   markError(ln) {
@@ -181,7 +202,7 @@ export class Editor {
     const ta = this.ta;
     const numberAt = (ev) => {
       const r = ta.getBoundingClientRect(), cs = getComputedStyle(ta);
-      const lh = parseFloat(cs.lineHeight) || 19, ch = this._chW || (this._chW = (() => { const c = document.createElement('canvas').getContext('2d'); c.font = `${cs.fontSize} ${cs.fontFamily}`; return c.measureText('0').width; })());
+      const lh = parseFloat(cs.lineHeight) || 19, ch = this.charW();
       const ln = Math.floor((ev.clientY - r.top - parseFloat(cs.paddingTop) + ta.scrollTop) / lh);
       const col = Math.floor((ev.clientX - r.left - parseFloat(cs.paddingLeft) + ta.scrollLeft) / ch);
       const lines = ta.value.split('\n'); if (ln < 0 || ln >= lines.length) return null;

@@ -17,6 +17,38 @@ ok('slices group', run("slices('[0 1] 2 . .')"), ['HIT@0.00 s0 p0', 'HIT@2.00 s1
 ok('old syntax 16', run("seq('HIT','x . . . | x . . . | x . . . | x . . .')").length, 4);
 ok('euclid array', run("seq('HIT', euclidean(8,3))").length, 3);
 ok('chords rhythm group', run("chords('Am', { rhythm: 'x [x x] . .' })").length, 2);
+const cls = runCycle(compile("slices('k . S s3 | h2 . [k k] .')"), { bar: 1, rot: {}, bpm: () => 120, setBpm() {}, log() {} }).events.map((e) => `${e.opts.cls}${e.opts.ci}${e.opts.vel === 1 ? '!' : ''}${e.opts.slice ?? ''}`);
+ok('slices by name', cls, ['k0', 's0!', 's2', 'h1', 'k0', 'k0']);
+let thrown = ''; try { run("seq('HIT','k . s .')"); } catch (e) { thrown = e.message; }
+ok('k s h only in slices', /slices/.test(thrown), true);
+const kn = (c, bar = 1) => runCycle(compile(c), { bar, rot: {}, bpm: () => 120, setBpm() {}, log() {} }).events.filter((e) => e.kind === 'set').map((e) => `${e.key}@${e.pos}=${+e.val.toFixed(2)}`);
+ok('knob pattern', kn("set('FILT.cut', '400 . 2k 800')"), ['FILT.cut@0=400', 'FILT.cut@8=2000', 'FILT.cut@12=800']);
+ok('knob mix', kn("mix('BAND', { echo: '0 . . 0.7' })"), ['MIX.BAND.ECHO@0=0', 'MIX.BAND.ECHO@12=0.7']);
+ok('tempo pattern', kn("bpm('<170 170 170 85>')", 4), ['TEMPO@0=85']);
+ok('knob fills the cycle', kn("seq('HIT','x . . .', { bars: 2 })\nset('DLY.fb', '0 0.8')").length, 4);
+ok('knob glide', kn("set('FILT.cut', '400 4000', { glide: true })").length, 32);
+thrown = ''; try { kn("set('FILT.cut', 'x .')"); } catch (e) { thrown = e.message; }
+ok('knob takes numbers', /numbers/.test(thrown), true);
+const en = (c, energy) => runCycle(compile(c), { bar: 1, rot: {}, bpm: () => 120, setBpm() {}, log() {}, energy }).events.map((e) => `${e.target || e.key}${e.lo != null ? `[${e.lo},${e.hi}]` : ''}`);
+ok('energy gate on seq', en("seq('HIT','x . . .', { energy: 0.6 })"), ['HIT[0.6,1]']);
+ok('energy range on chords', en("chords('Am', { energy: [0, 0.3] })"), ['PAD[0,0.3]']);
+ok('energy gate on knob', en("set('FILT.cut', '400 2k', { energy: 0.5 })"), ['FILT.cut[0.5,1]', 'FILT.cut[0.5,1]']);
+ok('energy() reads it', runCycle(compile("set('FILT.cut', 1000 * energy())"), { bar: 1, rot: {}, bpm: () => 120, setBpm() {}, log() {}, energy: 0.25 }).events[0].val, 250);
+ok('wob glide not mistaken for energy', runCycle(compile("wob('4 8', { energy: 0.5, glide: 0.1, notes: '0 3' })"), { bar: 1, rot: {}, bpm: () => 120, setBpm() {}, log() {} }).events[1].opts.from, 0);
+import('../src/ui/energy.js').then(({ gatesOf }) => ok('gates by name', gatesOf("const DRUMS = { energy: 0.45 }   // drums\nslices('k', { bars: 4, ...DRUMS })\nseq('SUB', kick, DRUMS)\nseq('HIT', 'x')").map((g) => `${g.line}:${g.lo}${g.def ? 'd' : ''}`), ['0:0.45d', '1:0.45', '2:0.45']));
+import('../src/ui/energy.js').then(({ gatesOf }) => ok('gates in the code', gatesOf("seq('HIT','x', { energy: 0.4 })\nchords('Am', { energy: [0, 0.3] })   // pads\n// { energy: 0.9 } a comment"), [{ line: 0, lo: 0.4, hi: 1 }, { line: 1, lo: 0, hi: 0.3 }]));
+import('../src/ui/steps.js').then(({ patternAt, cellsOf }) => {
+  const v = "seq('SUB', 'x . [x x] <0 7> | x(3,8)')\nslices('k . s .', { bars: 1 })";
+  ok('strip: pattern of seq', patternAt(v, 13)?.call, 'seq');
+  ok('strip: not the voice', patternAt(v, 6), null);
+  ok('strip: slices', patternAt(v, v.indexOf('k .') + 1)?.call, 'slices');
+  ok('strip: knob set', patternAt("set('FILT.cut', '400 . 2k .')", 18)?.call, 'knob');
+  ok('strip: knob mix', patternAt("mix('BAND', { echo: '0 . 0.7' })", 23)?.call, 'knob');
+  ok('strip: knob bpm', patternAt("bpm('<170 85>')", 7)?.call, 'knob');
+  ok('strip: not a param name', patternAt("set('FILT.cut', '400')", 7), null);
+  ok('strip: cells', cellsOf('x . [x x] <0 7> | x(3,8)').map((c) => c.text + (c.bar ? '|' : '')), ['x', '.', '[x x]', '<0 7>', 'x(3,8)|']);
+  if (failed) { console.log(failed + ' failed'); process.exit(1); }
+});
 for (const bad of ["x [x", "x ]", "x <>", "q"]) { try { parsePattern(bad); console.log('FAIL no error for', bad); failed++; } catch (e) { console.log('ok   error:', e.message); } }
 const hl = runCycle(compile("seq('HIT','x [x X]')"), { bar: 1, rot: {}, bpm: () => 120, setBpm() {}, log() {} }).events.map((e) => e.hl);
 ok('glow spans', hl, [['x [x X]', 0, 1], ['x [x X]', 3, 1], ['x [x X]', 5, 1]]);

@@ -11,6 +11,7 @@ import { rng, normalize, fft, HANN, clamp, driveCurve, encodeWav } from '../dsp.
 import { dragValue, h } from '../ui/drag.js';
 import { chains } from '../chains.js';
 import { bank, RADIO_SR } from '../radio.js';
+import { findHits } from '../hitfind.js';
 
 const SR = 44100, LEN_S = 4;
 const VOICES = ['HIT', 'SUB', 'BAND', 'GRAIN'];
@@ -323,6 +324,7 @@ const SOURCES = {
 };
 
 // source picker groups (UI)
+export { SOURCES, SLICE_SEC };
 export const GROUPS = [['PLACES', ['rain', 'forest', 'waves', 'fan', 'hum', 'radio']], ['MUSIC', ['chord', 'rhodes', 'choir', 'glass']], ['RHYTHM', ['break', 'jungle', 'glitch', 'metal']]];
 export const SRC_TIPS = {
   rain: 'rain on leaves and glass', forest: 'wind in trees + birdsong', waves: 'surf breaking on a shore', fan: 'an old desk fan', hum: 'mains hum + relay clicks', radio: 'intercepted radio: squelch, static, garbled voices, morse',
@@ -524,6 +526,7 @@ class Archaeology {
   setBuffer(buf) {
     this.buf = buf;
     this.an = analyze(buf);
+    this.hits = findHits(buf.getChannelData(0), buf.sampleRate, this.sliceFrac ? this.sliceFrac * buf.duration : buf.duration / 32);   // slices('k s h')
     const low = this.an.peaks.map((p) => p.f).filter((f) => f >= 38 && f <= 110).sort((a, b) => a - b)[0];
     this.subF = low || 55;
     this.wave = null; this.dirty = true;
@@ -543,11 +546,13 @@ class Archaeology {
     // where a slice starts: mirrored when the voice plays reversed, so it digs the same spot
     const at = (pos, len) => (R ? clamp(D - pos * D - len, 0, D * 0.999) : pos * D * 0.999);
     const g = c.createGain();
-    if (voice === 'HIT' && o.slice != null) {
+    if (voice === 'HIT' && (o.slice != null || o.cls)) {
       // slices(): the source as a chopped break — slice k on its step, re-pitched so a 16th of the
       // sample lasts a 16th of the song, gated at the step (or the slice end) with tiny fades
       const sl0 = this.sliceFrac ? this.sliceFrac * D : D / 32, N = o.of ? Math.max(1, Math.round(o.of)) : Math.max(1, Math.floor(D / sl0 + 1e-6));
-      const sl = o.of ? D / N : sl0, k = ((Math.round(o.slice) % N) + N) % N;
+      const sl = o.of ? D / N : sl0, hl = o.cls && this.hits ? this.hits[o.cls] : null;
+      const want = hl ? Math.round((hl[(o.ci || 0) % hl.length] * sl0) / sl) : o.cls ? 0 : o.slice;   // k s h: a hit found in the source
+      const k = ((Math.round(want) % N) + N) % N;
       const r = rate * (o.fit === false || !o.step16 ? 1 : sl / o.step16);
       const gate = Math.max(0.012, Math.min(o.dur || sl / r, sl / r));
       const s = src(r), hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = v.tone <= 400 ? v.tone : 20;   // a whole break: only a low cut, if you set one

@@ -18,6 +18,8 @@
 // slices('0 1 2 3 4 5 6 7 | …', { bars: 2 }) — a breakbeat sequencer: numbers are 16th slices of
 //   the source (break, jungle, or your own 1- or 2-bar loop from FILE), re-pitched to the tempo.
 //   '0 1 2 … 31' plays it straight; repeat, reorder or ratchet slices (12*4) to edit it.
+//   k s h play the kick, snare and hat NOKT finds in the source (any source, your own SAMPLE too):
+//   slices('k . h . s . h k | . k h . s . h .') · K S H accented · k2 s3 the 2nd, 3rd strongest.
 //   opts: bars, of (number of slices in the sample, default 32), fit (false = no re-pitch), voice.
 //
 // chords('Am9 Fmaj7 - G', { style: 'pad', bars: 1, rhythm: 'x . . x | ...' })
@@ -44,6 +46,13 @@
 //   notes: semitones, one per note, in turn.  cut (Hz, closed) · res · depth 0..1 (how far it opens) · grit 0..1 (drive).
 //   0 = a plain held note (no wobble: deep sub).  shape: sine (wub) · down (opens hard, closes slowly) · up (yoy) · square (gated).
 //   glide: seconds to slide from the note before.  key: 'F' (else the song's key(), else the source's own low note).
+// Knobs as patterns: set('FILT.cut', '400 . 2k 800') · mix('BAND', { echo: '0 . . 0.7' }) · bpm('<170 170 170 85>')
+//   each number sets the knob on its step and it stays there; . keeps it; [ ] < > work as in any pattern; 2k = 2000.
+//   { glide: true } slides from one value to the next; { bars: 2 } spreads the pattern over 2 bars.
+// ENERGY: one value from 0 to 1 that you play (the ENERGY fader, a MIDI knob, a plugin parameter).
+//   Any line can say when it plays: { energy: 0.6 } from 0.6 up · { energy: [0, 0.3] } only between 0 and 0.3.
+//   It is checked on every step, so lines come in and drop out the moment the fader crosses them.
+//   energy() reads the value (at the start of each pass), e.g. set('FILT.cut', 300 + energy() * 6000).
 // key('E') — SUB, BAND and wob() are tuned to this key from here on, so they sit with chords().
 // { follow: true } on seq() or wob(): the notes move with the chords (by the distance from the key to each chord's root).
 
@@ -51,7 +60,7 @@ export const VERBS = [
   'seq', 'p', 'hit', 'chords', 'slices', 'wob', 'set', 'mix', 'source', 'rule', 'mutate', 'every', 'bar', 'song', 'left',
   'noise', 'play', 'synth', 'tone', 'radio', 'say',
   'bpm', 'tempo', 'key', 'beat', 'wait', 'loop',
-  'rand', 'choose', 'prob', 'euclidean', 'sine', 'log',
+  'rand', 'choose', 'prob', 'euclidean', 'sine', 'log', 'energy',
 ];
 
 // key('F') · key('C#') · key('Bb') · key('E2'): the root in Hz at octave 1 (F1 = 43.65 Hz) unless an octave is given
@@ -82,7 +91,7 @@ export function mixKey(channel, field) {
 }
 
 const GHOST = new Set(['GRAIN', 'HIT', 'CRACK', 'PINK', 'SCAN']);
-const TOKEN = /^([+-]?\d+|[xXo]|[.\-~_])(?:\*(\d+))?(?:\?(\d*\.?\d+)?)?(?:\((\d+),(\d+)(?:,(-?\d+))?\))?$/;
+const TOKEN = /^([+-]?\d*\.?\d+k?|[xXo]|[kshKSH]\d?|[.\-~_])(?:\*(\d+))?(?:\?(\d*\.?\d+)?)?(?:\((\d+),(\d+)(?:,(-?\d+))?\))?$/;
 const patCache = new Map();
 // Pattern grammar (one string = one bar, or `bars` bars):
 //   step   x X . 7 -12, with *N ratchet, ?P probability, (k,n[,r]) euclidean: x(3,8) = 8 steps, 3 hits
@@ -97,11 +106,12 @@ export function parsePattern(src) {
   const atom = (t, at) => {
     const m = TOKEN.exec(t);
     if (!m) fail(`bad step "${t}"`);
-    const head = m[1];
+    const head = m[1], cls = /^[kshKSH]/.test(head) ? head[0].toLowerCase() : null;
     const one = '.-~_'.includes(head) ? null : {
-      num: /\d/.test(head),   // a note number (follow: true moves it with the chords), not a plain hit
-      vel: head === 'X' ? 1 : 0.75,
-      pitch: /\d/.test(head) ? parseInt(head, 10) : 0,
+      num: !cls && /\d/.test(head),   // a note number (follow: true moves it with the chords), not a plain hit
+      vel: /^[XKSH]/.test(head) ? 1 : 0.75,
+      pitch: !cls && /\d/.test(head) ? parseFloat(head) * (head.endsWith('k') ? 1000 : 1) : 0,   // 2k = 2000 (for knobs)
+      cls, ci: cls ? Math.max(0, (parseInt(head.slice(1), 10) || 1) - 1) : 0,   // k s h: a kick, snare or hat found in the source (k2 = the second strongest)
       ratchet: m[2] ? Math.max(1, Math.min(16, +m[2])) : 1,
       prob: t.includes('?') ? (m[3] != null ? +m[3] : 0.5) : 1,
       at,
@@ -152,6 +162,8 @@ export function runCycle(fn, env) {
   const spans = [];   // where each chord sounds, for { follow: true }
   const loops = [];   // chord and wob lines: repeated to fill the cycle, as seq lines are
   const up = (s) => String(s).toUpperCase();
+  // a knob played as a pattern: set('FILT.cut', '400 . 2k 800') — each number is that knob's value from that step
+  const knob = (key, pattern, opts = {}) => seqs.push({ knob: String(key), steps: parsePattern(pattern), src: String(pattern), opts });
   const api = {
     seq(target, pattern, opts = {}) { const t = up(target), o = { ...opts }; if (o.key != null) { o.hz = keyHz(o.key); delete o.key; } else if (songHz && TUNED.has(t)) o.hz = songHz; seqs.push({ target: t, steps: parsePattern(pattern), src: String(pattern), opts: o }); },
     // key('E'): SUB, BAND and wob() play in this key from here on (as the chords do), instead of the source's own pitch
@@ -223,6 +235,7 @@ export function runCycle(fn, env) {
     hit(target, opts = {}) { events.push({ pos: cur, target: up(target), opts }); },
     // set('FILT.cut', 800) · set('FILT.cut', [300, 4000], { over: 4 }) glides there across 4 bars
     set(key, val, opts = {}) {
+      if (typeof val === 'string') return knob(key, val, opts);
       if (Array.isArray(val) && val.length === 2) {
         const over = Math.max(1 / 16, opts.over || 1) * 16, a = +val[0], b = +val[1], n = Math.max(1, Math.round(over));
         for (let i = 0; i <= n; i++) events.push({ pos: cur + Math.min(over - 0.01, (i * over) / n), kind: 'set', key: String(key), val: a + (b - a) * (i / n) });
@@ -233,6 +246,7 @@ export function runCycle(fn, env) {
       const over = Math.max(1 / 16, opts.over || 1) * 16;   // in steps
       for (const [field, raw] of Object.entries(settings)) {
         const key = mixKey(channel, field);
+        if (typeof raw === 'string') { knob(key, raw, opts); continue; }
         const num = (v) => (typeof v === 'boolean' ? (v ? 1 : 0) : +v);
         if (Array.isArray(raw) && raw.length === 2) {         // glide [from, to] across `over`
           const a = num(raw[0]), b = num(raw[1]), n = Math.max(1, Math.round(over));
@@ -278,7 +292,7 @@ export function runCycle(fn, env) {
     play(name) { events.push({ pos: cur, target: 'KIT', opts: { kind: 'drum', name } }); },
     synth(type, note, vel = 1) { events.push({ pos: cur, target: 'KIT', opts: { kind: 'synth', type, note, vel } }); },
     tone(freq, dur = 0.3) { events.push({ pos: cur, target: 'KIT', opts: { kind: 'tone', freq, dur } }); },
-    bpm(n) { env.setBpm(n); },
+    bpm(n, opts = {}) { if (typeof n === 'string') knob('TEMPO', n, opts); else env.setBpm(n); },   // bpm('<170 170 170 85>'): the tempo as a pattern
     beat(b) { cur += b * 4; },
     wait(s) { cur += s * (env.bpm() / 60) * 4; },
     loop(n, f) { for (let i = 0; i < n; i++) f(i); },
@@ -289,6 +303,29 @@ export function runCycle(fn, env) {
     sine(period = 8, lo = 0, hi = 1) { return lo + (hi - lo) * (0.5 + 0.5 * Math.sin((env.bar / period) * Math.PI * 2)); },
     log(...a) { env.log(a.join(' ')); },
   };
+  api.energy = () => (env.energy == null ? 1 : +env.energy);
+  // { energy: 0.6 } or { energy: [lo, hi] } on any line: its events carry the range, and the player skips them
+  // while the ENERGY value is outside it (checked on every step, so a line comes in the moment the fader crosses)
+  const gateOf = (g) => {
+    const r = Array.isArray(g) ? [+g[0], g.length > 1 ? +g[1] : 1] : [+g, 1];
+    if (!r.every(Number.isFinite)) throw new Error('energy: give where the line comes in, 0 to 1 — { energy: 0.6 } or { energy: [0, 0.3] }');
+    return r;
+  };
+  for (const v of ['seq', 'slices', 'chords', 'wob', 'hit', 'set', 'mix', 'radio', 'say', 'noise']) {
+    const f = api[v];
+    api[v] = (...args) => {
+      let at = -1; args.forEach((a, i) => { if (a && typeof a === 'object' && !Array.isArray(a) && 'energy' in a) at = i; });
+      if (at < 0) return f(...args);
+      const { energy: g, ...rest } = args[at], [lo, hi] = gateOf(g);
+      args[at] = rest;
+      const e0 = events.length, s0 = seqs.length, l0 = loops.length;
+      const out = f(...args);
+      for (let i = e0; i < events.length; i++) { events[i].lo = lo; events[i].hi = hi; }
+      for (let i = s0; i < seqs.length; i++) seqs[i].gate = [lo, hi];
+      for (let i = l0; i < loops.length; i++) for (const e of loops[i].evs) { e.lo = lo; e.hi = hi; }
+      return out;
+    };
+  }
   api.p = api.seq; api.tempo = api.bpm;
   fn(...VERBS.map((v) => (v === 'bar' ? env.bar : api[v])));
 
@@ -296,8 +333,40 @@ export function runCycle(fn, env) {
   let bars = Math.max(1, Math.ceil(Math.max(cur, chordEnd, rampEnd - 1e-6) / 16 - 1e-9));
   for (const s of seqs) bars = Math.max(bars, s.opts.bars || 1);
   for (const e of events) if (e.kind !== 'set') bars = Math.max(bars, Math.floor(e.pos / 16 + 1e-9) + 1); // a line placed right at the end still sounds
+  // a knob line: each number sets the knob on its step and it stays there; . keeps the value before
+  // { glide: true } slides from each value to the next instead (in even steps; by ratio for wide ranges such as a cutoff)
+  const knobLine = (s) => {
+    const per = s.opts.bars || 1, span = per * 16, len = span / s.steps.length, pts = [];
+    const put = (tok, pos, w, round) => {
+      if (!tok) return;
+      if (tok.alt) return put(tok.alt[((round % tok.alt.length) + tok.alt.length) % tok.alt.length], pos, w, Math.floor(round / tok.alt.length));
+      if (tok.sub) { tok.sub.forEach((t, k) => put(t, pos + (k * w) / tok.sub.length, w / tok.sub.length, round)); return; }
+      if (!tok.num) throw new Error(`a knob pattern takes numbers (400 2k 0.5), . to keep the value — not "${s.src.substr(tok.at[0], tok.at[1])}"`);
+      if (Math.random() >= tok.prob) return;
+      for (let r = 0; r < tok.ratchet; r++) pts.push({ pos: pos + (r * w) / tok.ratchet, val: tok.pitch, hl: [s.src, tok.at[0], tok.at[1]] });
+    };
+    for (let b = 0; b < bars; b += per) {
+      const round = Math.floor(((env.bar || 1) - 1 + b) / per);
+      s.steps.forEach((tok, i) => put(tok, b * 16 + i * len, len, round));
+    }
+    pts.sort((a, b) => a.pos - b.pos);
+    pts.forEach((p, i) => {
+      const gate = s.gate ? { lo: s.gate[0], hi: s.gate[1] } : {};
+      events.push({ pos: p.pos, kind: 'set', key: s.knob, val: p.val, hl: p.hl, ...gate });
+      if (!s.opts.glide) return;
+      const q = pts[i + 1] || (pts.length > 1 ? { pos: pts[0].pos + bars * 16, val: pts[0].val } : null);
+      if (!q || q.val === p.val) return;
+      const ratio = p.val > 0 && q.val > 0 && Math.max(p.val, q.val) / Math.min(p.val, q.val) > 4, n = Math.max(1, Math.round((q.pos - p.pos) * 2));
+      for (let k = 1; k < n; k++) {
+        const f = k / n, at = p.pos + (q.pos - p.pos) * f;
+        if (at >= bars * 16 - 1e-6) break;
+        events.push({ pos: at, kind: 'set', key: s.knob, val: ratio ? p.val * Math.pow(q.val / p.val, f) : p.val + (q.val - p.val) * f, ...gate });
+      }
+    });
+  };
   for (const s of seqs) {
     const n = s.steps.length; if (!n) continue;
+    if (s.knob) { knobLine(s); continue; }
     const span = (s.opts.bars || 1) * 16, len = span / n;
     const rot = ((env.rot[s.target] || 0) % n + n) % n;
     const dens = env.density ?? 0.5, ghost = GHOST.has(s.target), sl = s.opts.sliced;
@@ -306,15 +375,16 @@ export function runCycle(fn, env) {
       if (!tok) return;
       if (tok.alt) return emit(tok.alt[((round % tok.alt.length) + tok.alt.length) % tok.alt.length], pos, w, Math.floor(round / tok.alt.length));
       if (tok.sub) { const m = tok.sub.length; tok.sub.forEach((t, k) => emit(t, pos + (k * w) / m, w / m, round)); return; }
+      if (tok.cls && !sl) throw new Error(`"${tok.cls}" plays a ${({ k: 'kick', s: 'snare', h: 'hat' })[tok.cls]} found in the source: use it in slices('k . s .'), or x for a plain hit`);
       if (Math.random() >= tok.prob) return;
       if (dens < 0.45 && tok.vel < 1 && Math.random() < (0.5 - dens) * 2) return;
       const hl = tok.at ? [s.src, tok.at[0], tok.at[1]] : undefined;
       for (let r = 0; r < tok.ratchet; r++) {
         events.push({
           pos: pos + (r * w) / tok.ratchet,
-          target: s.target, hl,
+          target: s.target, hl, ...(s.gate ? { lo: s.gate[0], hi: s.gate[1] } : {}),
           opts: sl
-            ? { ...s.opts, slice: tok.pitch, vel: (tok.vel === 1 ? 1 : 0.9) * (s.opts.vel ?? 1) * (r ? 0.85 : 1), pitch: s.opts.pitch || 0, steps: w / tok.ratchet }
+            ? { ...s.opts, ...(tok.cls ? { cls: tok.cls, ci: tok.ci } : { slice: tok.pitch }), vel: (tok.vel === 1 ? 1 : 0.9) * (s.opts.vel ?? 1) * (r ? 0.85 : 1), pitch: s.opts.pitch || 0, steps: w / tok.ratchet }
             : { ...s.opts, follow: !!(s.opts.follow && tok.num), vel: tok.vel * (s.opts.vel ?? 1) * (r ? 0.85 : 1), pitch: tok.pitch + (s.opts.pitch || 0), steps: w / tok.ratchet },
         });
       }
@@ -326,14 +396,14 @@ export function runCycle(fn, env) {
         // DENSITY macro: above the middle adds soft ghost hits to texture voices, below it thins unaccented hits
         if (!tok) {
           if (sl) continue;
-          if (ghost && dens > 0.55 && Math.random() < (dens - 0.5) * 0.7) events.push({ pos: b * 16 + i * len, target: s.target, opts: { ...s.opts, vel: 0.4 * (s.opts.vel ?? 1), pitch: s.opts.pitch || 0, steps: len } });
+          if (ghost && dens > 0.55 && Math.random() < (dens - 0.5) * 0.7) events.push({ pos: b * 16 + i * len, target: s.target, ...(s.gate ? { lo: s.gate[0], hi: s.gate[1] } : {}), opts: { ...s.opts, vel: 0.4 * (s.opts.vel ?? 1), pitch: s.opts.pitch || 0, steps: len } });
           continue;
         }
         emit(tok, b * 16 + i * len, len, round);
       }
     }
   }
-  // a chord or wob line shorter than the cycle plays again until the cycle ends
+  // a chord or wob line shorter than the cycle plays again until the cycle ends (knob lines are done above)
   for (const L of loops) {
     for (let k = 1; L.start + k * L.period < bars * 16 - 1e-6; k++) {
       const sh = k * L.period;

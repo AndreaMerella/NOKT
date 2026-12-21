@@ -9,8 +9,8 @@ import { PRESETS, GENRES, randomPatch } from '../../src/presets.js';
 
 const H = () => globalThis.__host;
 let cur = null, pend = null, fresh = false, fns = [], songStart = null;   // songStart: song() counts from the patch load
-const env = (bar, bpm, density, rot, dry, isFresh) => ({
-  bar, rot, density, fresh: !dry && isFresh, since: songStart == null ? 0 : bar - songStart,
+const env = (bar, bpm, density, rot, dry, isFresh, energy = 1) => ({
+  bar, rot, density, energy, fresh: !dry && isFresh, since: songStart == null ? 0 : bar - songStart,
   bpm: () => bpm,
   checkChord: (n) => H().checkChord(String(n)),
   setBpm: dry || !isFresh ? () => {} : (n) => H().setBpm(+n),
@@ -31,17 +31,17 @@ globalThis.DRIS = {
     try { runCycle(compile(code), env(bar, bpm, 0.5, {}, true)); return ''; } catch (e) { return String(e && e.message || e); }
   },
   // one cycle, as main.js newCycle(): returns JSON { events, steps, rules, swapped, error }
-  cycle(bar, bpm, density, rotJson) {
+  cycle(bar, bpm, density, rotJson, energy = 1) {
     const rot = JSON.parse(rotJson || '{}');
     if (songStart == null || bar < songStart) songStart = bar;   // a restart or a host jumping back starts the song again
     const swapping = !!pend, f = pend || cur, isFresh = swapping || fresh;
     fresh = false;
     let res = null, error = '', swapped = false;
     if (f) {
-      try { res = runCycle(f, env(bar, bpm, density, rot, false, isFresh)); }
+      try { res = runCycle(f, env(bar, bpm, density, rot, false, isFresh, energy)); }
       catch (e) {
         error = `bar ${bar}: ${e && e.message || e}`;
-        if (swapping && cur) { try { res = runCycle(cur, env(bar, bpm, density, rot, false, false)); } catch (_) {} }
+        if (swapping && cur) { try { res = runCycle(cur, env(bar, bpm, density, rot, false, false, energy)); } catch (_) {} }
         if (swapping) pend = null;
       }
       if (swapping && res && pend) { cur = pend; pend = null; swapped = true; }

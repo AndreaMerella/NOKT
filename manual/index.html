@@ -235,9 +235,37 @@
     <tr><td><code>x(5,16,2)</code></td><td>the same, rotated by two steps</td></tr>
     <tr><td><code>[x x]</code></td><td>two hits squeezed into one step</td></tr>
     <tr><td><code>&lt;0 7 -5&gt;</code></td><td>a different value each bar, in turn</td></tr>
+    <tr><td><code>k s h</code></td><td>in <code>slices()</code>: the kick, snare and hat found in the source; <code>K S H</code> accented, <code>k2</code> the second-strongest kick</td></tr>
     <tr><td><code>// …</code></td><td>a note for humans; NOKT ignores it</td></tr>
   </tbody>
 </table>
+
+<h3>Steps you can click</h3>
+<p>Put the cursor inside a pattern and its steps appear under the line, one cell per step. Click a cell to put a hit there or take it away, drag across cells to paint several, and <kbd>Shift</kbd>+click to accent one. The buttons on the left choose what a click writes: <code>x</code> or <code>X</code> in <code>seq()</code>; <code>k</code>, <code>s</code>, <code>h</code> or <code>#</code> in <code>slices()</code>, where <code>#</code> is the step's own slice of the break. <span class="ui">×2</span> splits every step in two, for a finer grid with the same groove; <span class="ui">½</span> joins them back when every second step is empty. Each click changes the code itself and plays from the next bar, and <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd> takes it back.</p>
+
+<h3>Energy: play the track with one hand</h3>
+<p>The <span class="ui">ENERGY</span> fader on the code pane is one value from 0 to 1 that you perform. Any line can say where it comes in: <code>{ energy: 0.6 }</code> plays it from 0.6 up, and <code>{ energy: [0, 0.3] }</code> only between 0 and 0.3. Write the whole track once, with its intro, its drop and its breakdown on the same page, then play it by moving one fader. Lines come in and drop out on the next step after the fader crosses them, and the lines that are out are dimmed in the code. The marks on the fader show where the lines of your code come in.</p>
+<pre class="code"><code>seq('SUB', 'X . . . | . . . . | . . X . | . . . .')                  // always
+slices('k . h . s . h k | . k h . s . h .', { energy: 0.4 })    // the break, from 0.4
+chords('Am9 Fmaj7', { energy: [0, 0.5] })                        // pads only while it's low
+wob('4 8 - 16', { energy: 0.8 })                                  // the wobble at the top
+set('FILT.cut', 300 + energy() * 6000)                            // energy() reads the fader</code></pre>
+<p>Drag the fader, scroll on it, or click it and use the arrow keys; a double-click sends it back to full. <span class="ui">MIDI LEARN</span> can put it on a knob or a fader of your controller. The code can move it too: <code>set('ENERGY', '0 . . . | 0.5 . . . | 1 . . .')</code> builds it up on its own. In the plugin, ENERGY is a parameter you can automate from the host. <code>energy()</code> is read at the start of each pass of the code, while the <code>{ energy }</code> of a line is checked on every step.</p>
+<p>A range can be named once and used on many lines. The built-in songs do this: an <code>ENERGY</code> block at the top names three layers, <code>TOP</code> (melody, stabs, risers, from 0.7), <code>DRUMS</code> (from 0.45) and <code>BASS</code> (from 0.25), and each line says which layer it belongs to, as in <code>slices(groove, { bars: 4, ...DRUMS })</code>. At full energy a song plays as written; pull the fader down and the layers leave from the top, while the pads and the voices stay. Change the three numbers to change where they come in.</p>
+
+<h3>Knobs as patterns</h3>
+<p>Any knob can follow a pattern, the same way the drums do. Each number sets the knob on its step, and it stays there until the next number; a dot keeps it. <code>2k</code> is 2000. <code>&lt; &gt;</code>, <code>[ ]</code> and <code>{ bars: 2 }</code> work as in any pattern, and <code>{ glide: true }</code> slides from each value to the next instead of jumping.</p>
+<pre class="code"><code>set('FILT.cut', '400 . 2k . | 800 . . . | 6k . . . | 300 . . .', { glide: true })   // the filter moves with the beat
+mix('BAND', { echo: '0 . . 0.7' })    // an echo throw on the last beat
+bpm('&lt;170 170 170 85&gt;')               // halftime every 4th bar</code></pre>
+<p>In the step strip, a knob pattern shows its values: drag one up or down to change it (<kbd>Shift</kbd> for finer steps), click an empty step to copy the value before it there, and click a value to empty it. In a plugin, a tempo pattern only applies when NOKT keeps its own tempo; when the host sets the tempo, it is ignored.</p>
+
+<h3>Drums by name</h3>
+<p>NOKT listens to the source and finds its kicks, snares and hats: in a break, in a field recording, in your own <span class="ui">SAMPLE</span> or a beatbox. In <code>slices()</code>, <code>k</code>, <code>s</code> and <code>h</code> play them by name, so one pattern works on any sound you load. Each letter takes the strongest one found; a number picks the next ones (<code>k2</code>, <code>s3</code>), and a capital letter accents it.</p>
+<pre class="code"><code>source('jungle', 3)
+slices('k . h . s . h k | . k h . s . h .')   // the same groove on any source
+slices('K . h2 h | s . k . | . k h . | s . s3 h', { vel: 0.9 })</code></pre>
+<p>When a sound has no clear hits (a hum, a pad), each letter takes the slice that comes closest, so something always plays.</p>
 
 <h3>Who plays</h3>
 <dl class="defs compact">
@@ -315,14 +343,16 @@ The code is JavaScript run once per pass, with these verbs:
 - bpm(n) · key(&#x27;E&#x27;) · source(kind, seed, [fx])
 - seq(voice, pattern, { bars, vel, key }): voices are SUB (kick or sub bass; X = kick, numbers = bass notes in semitones),
   HIT (a drum hit cut from the source), GRAIN (texture or hats), BAND (a melody; numbers = semitones above the key), STUT (a stutter)
-- slices(pattern, { bars, vel }): the source as a chopped break; each number is a 16th slice (with a break source, 0 = kick, 4 = snare, 2 = hat)
+- slices(pattern, { bars, vel }): the source as a chopped break; k s h play the kick, snare and hat NOKT finds in the source
+  (K S H accented, k2 the second one); a number plays that 16th slice of the source instead
 - chords(&#x27;Am9 Fmaj7 - G&#x27;, { style: &#x27;pad&#x27;|&#x27;keys&#x27;|&#x27;stab&#x27;|&#x27;glass&#x27;|&#x27;choir&#x27;, bars, rhythm, bass: true, vel }): &#x27;-&#x27; holds the chord
 - wob(pattern, { notes, shape: &#x27;sine&#x27;|&#x27;down&#x27;|&#x27;up&#x27;|&#x27;square&#x27;, glide, cut, res, depth, grit, bars }): a wobble bass;
   each number is wobbles per bar (0 = a plain held sub), &#x27;-&#x27; holds, &#x27;.&#x27; is silence
 - radio(scene, { stutter, chop, rev, pitch, vol }): an intercepted voice; scenes are &#x27;nightjar&#x27;, &#x27;numbers&#x27; and &#x27;tower&#x27;
-- set(&#x27;PARAM&#x27;, value) or set(&#x27;PARAM&#x27;, [from, to], { over: bars}) · mix(voice, { level (dB), echo, room }, { over })
+- set(&#x27;PARAM&#x27;, value) or set(&#x27;PARAM&#x27;, [from, to], { over: bars}) or set(&#x27;PARAM&#x27;, &#x27;400 . 2k 800&#x27;, { glide }) (a value per step) · mix(voice, { level (dB), echo, room }, { over })
 - every(n, () =&gt; ...) · choose([...]) · euclidean(steps, hits) · rule(&#x27;shift&#x27;|&#x27;dig&#x27;|&#x27;nudge&#x27;, {...})
 - song({ part: bars, ... }) returns the current part&#x27;s name; left() returns the bars left in it
+- { energy: 0.6 } on any line: it plays only when the ENERGY fader is at 0.6 or above ({ energy: [0, 0.3] } only below 0.3)
 Patterns: one string = one bar of 16 steps, &#x27;|&#x27; separates beats, &#x27;.&#x27; is a rest, &#x27;x&#x27; a hit, &#x27;x*3&#x27; a roll, &#x27;x?0.5&#x27; a 50% chance.
 Rules: every line is 4 bars or shorter; every part is a multiple of 4 bars; songs are 48–96 bars long, with an intro,
 at least two contrasting main parts, a break without drums and an outro; set the key with key() to match the chords.

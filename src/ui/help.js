@@ -81,6 +81,7 @@ export const RECIPES = [
   ['Triplet hats (12 steps = triplets)', `seq('GRAIN', 'x x x | x x x | x x x | x x*3 x')`],
   ['A jungle break, slice by slice (source: jungle, break, or your own 2-bar loop)', `source('jungle', 3)
 slices('0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31', { bars: 2 })`],
+  ['Drums by name: the kick, snare and hat found in any source', `slices('k . h . s . h k | . k h . s . h .')`],
   ['Edit the break: repeat the snare and roll it', `slices('0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 23 8 9 12 13 12 12*2 12*3 12*4', { bars: 2 })`],
   ['A breakcore roll at the end of the bar', `seq('GRAIN', '. . . . | . . . . | . . . . | x*8 . x*4 .')`],
   ['Hits that only sometimes happen', `seq('HIT', 'x?0.3 . x?0.5 . | x?0.3 . . x?0.6 | . x?0.4 . . | x?0.5 . x?0.3 .')`],
@@ -90,6 +91,14 @@ slices('0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 23 24 25 26
   ['A melody that changes every bar', `seq('BAND', choose(['0 . 3 . | 7 . . . | . . . . | . . . .', '7 . 5 . | 3 . . . | 0 . . . | . . . .', '12 . . 10 | . . 7 . | . . . . | . . . .']))`],
   ['Arrange it as a song: an intro, a drop, a break', `const part = song({ intro: 8, drop: 16, break: 8 })\nif (part !== 'intro') seq('SUB', 'X . . . | . . . . | X . . . | . . . .')\nif (part === 'break' && left() === 4) radio('numbers')`],
   ['Open a filter over 4 bars', `set('FILT.cut', [300, 6000], { over: 4 })`],
+  ['A filter that moves with the beat: a value on each step', `set('FILT.cut', '400 . 2k . | 800 . . . | 6k . . . | 300 . . .', { glide: true })`],
+  ['An echo throw on the last beat', `mix('BAND', { echo: '0 . . 0.7' })`],
+  ['Halftime every 4th bar', `bpm('<170 170 170 85>')`],
+  ['ENERGY: the break comes in as you push the fader up', `seq('SUB', 'X . . . | . . . . | . . X . | . . . .')
+slices('k . h . s . h k | . k h . s . h .', { energy: 0.4 })   // from 0.4 up
+chords('Am9 Fmaj7', { energy: [0, 0.5] })                       // only while it's low
+wob('4 8 - 16', { energy: 0.8 })                                 // the top
+set('FILT.cut', 300 + energy() * 6000)`],
   ['Put the bass in the key of the chords', `key('E'); chords('Em - Fmaj7 -', { style: 'pad', bars: 2 })`],
   ['A deep sub that slides between notes (no wobble)', `wob('0 - - - | - - - . | . . 0 - | - - 0 -', { notes: '0 0 -2 0', glide: 0.12 })`],
   ['A halftime beat cut from the break: snare on 3', `slices('. . . . | . . . . | 4 . . . | . . . .')`],
@@ -143,7 +152,11 @@ That line plays SUB on beat 1 and beat 3.</p>
 <tr><td><code>7</code></td><td>play 7 semitones higher</td><td><code>-12</code></td><td>an octave lower</td></tr>
 <tr><td><code>x(3,8)</code></td><td>3 hits spread over 8 steps</td><td><code>[x x]</code></td><td>two hits squeezed into one step</td></tr>
 <tr><td><code>&lt;0 7 -5&gt;</code></td><td>one of them each bar, in turn</td><td><code>x(5,16,2)</code></td><td>the same spread, turned by 2</td></tr>
+<tr><td><code>k s h</code></td><td>in <code>slices()</code>: the kick, snare, hat found in the source</td><td><code>k2</code></td><td>the second-strongest kick</td></tr>
 </table>
+<p><b>Click the steps:</b> put the cursor inside a pattern and its steps appear under the line. Click to add or remove a hit, drag to paint, <kbd>Shift</kbd>+click to accent.</p>
+<p><b>ENERGY:</b> the fader on the code pane. Add <code>{ energy: 0.6 }</code> to a line and it plays from 0.6 up; <code>{ energy: [0, 0.3] }</code> plays only below 0.3. Write the whole track once, then perform it with one hand.</p>
+<p><b>Knobs as patterns:</b> <code>set('FILT.cut', '400 . 2k 800')</code> sets the knob on each step (<code>.</code> keeps it, <code>2k</code> = 2000); <code>{ glide: true }</code> slides between them. It works in <code>mix()</code> and <code>bpm()</code> too. In the step strip, drag a value up or down.</p>
 <p><b>12 steps = triplets</b> (swingy, rolling): <code>'x x x | x x x | x x x | x x x'</code>.
 Any other count is stretched across the bar — 10 steps against 16 makes a polyrhythm.
 <code>{ bars: 2 }</code> stretches a pattern over 2 bars. <code>euclidean(16, 5)</code> spreads 5 hits as evenly as possible over 16 steps.</p></section>
@@ -270,7 +283,7 @@ export function explain(line) {
   if (/^wob\(/.test(l)) return 'wob: a wobble bass on SUB — each number is a held note whose filter opens and closes that many times per bar (8 = eighths, 4t = quarter triplets), restarting on every note (0 = a plain sub, no wobble); . is silence, - holds the note';
   if (/song\(/.test(l)) return 'song: names the part playing now (intro, drop…), counted in bars from when the piece was loaded; after the last part it starts again from the top';
   if (/^key\(/.test(l)) return 'key: from here on the sub, the bass and the melody play in this key, so they agree with the chords';
-  if (/^slices\(/.test(l)) return 'slices: plays the source as a chopped break — each number is one 16th of the sample, so 0 1 2 … 31 is the break straight and anything else is an edit (12*4 = roll slice 12)';
+  if (/^slices\(/.test(l)) return 'slices: plays the source as a chopped break — k s h are the kick, snare and hat found in it; each number is one 16th of the sample, so 0 1 2 … 31 is the break straight (12*4 = roll slice 12)';
   if (/^const \w+\s*=/.test(l)) return 'names a value (a pattern, a helper) so the lines below can use it';
   if (/^say\(/.test(l)) return 'say: speaks your words with a live voice (as: a character name keeps the same voice)';
   if (/^radio\(/.test(l)) return 'radio: puts a spoken line on air — squelch, static, a voice through a radio band (radio() = the next line)';

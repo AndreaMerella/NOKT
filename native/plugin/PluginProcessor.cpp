@@ -19,6 +19,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout DrisProcessor::layout() {
     ps.push_back(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{kMacroNames[m], 1}, juce::String(kMacroNames[m]) + " (" + tips[m] + ")",
                                                              juce::NormalisableRange<float>(0.f, 1.f), 0.5f));
   ps.push_back(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"BREAK", 1}, "BREAK (drums out)", false));
+  ps.push_back(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"ENERGY", 1}, "ENERGY (lines come in as it rises)", juce::NormalisableRange<float>(0.f, 1.f), 1.f));
   ps.push_back(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"SCENE", 1}, "SCENE (launch on the next bar)", juce::StringArray{"-", "A", "B", "C", "D"}, 0));
   ps.push_back(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"CHAIN", 1}, "CHAIN (walk the scenes every N bars)", juce::StringArray{"OFF", "8 BARS", "16 BARS"}, 0));
   return {ps.begin(), ps.end()};
@@ -30,6 +31,7 @@ DrisProcessor::DrisProcessor()
       apvts(*this, nullptr, "DRIS", layout()) {
   for (int m = 0; m < M_COUNT; m++) apvts.addParameterListener(kMacroNames[m], this);
   apvts.addParameterListener("BREAK", this);
+  apvts.addParameterListener("ENERGY", this);
   apvts.addParameterListener("SCENE", this);
   apvts.addParameterListener("CHAIN", this);
   for (auto& a : ccMap_) a = -1;
@@ -48,12 +50,14 @@ DrisProcessor::~DrisProcessor() {
   renderPool_.removeAllJobs(true, 4000);
   for (int m = 0; m < M_COUNT; m++) apvts.removeParameterListener(kMacroNames[m], this);
   apvts.removeParameterListener("BREAK", this);
+  apvts.removeParameterListener("ENERGY", this);
   apvts.removeParameterListener("SCENE", this);
   apvts.removeParameterListener("CHAIN", this);
 }
 
 void DrisProcessor::parameterChanged(const juce::String& id, float v) {
   if (id == "BREAK") { engine.setBreak(v >= 0.5f); return; }
+  if (id == "ENERGY") { engine.energy = juce::jlimit(0.f, 1.f, v); return; }
   if (id == "SCENE") {  // v is the choice index here
     const int i = int(v + 0.5f) - 1;
     if (i >= 0 && i < 4 && i != engine.sceneCur.load() && i != engine.sceneQueued.load() && engine.sceneFilled[i].load()) engine.launchScene(i);
@@ -173,6 +177,10 @@ void DrisProcessor::timerCallback() {
   if (auto* p = apvts.getParameter("SCENE")) {
     const int q = engine.sceneQueued.load(), c = q >= 0 ? q : engine.sceneCur.load();
     if (int(p->convertFrom0to1(p->getValue()) + 0.5f) != c + 1) p->setValueNotifyingHost(p->convertTo0to1(float(c + 1)));
+  }
+  if (const uint32_t ee = engine.energyEpoch.load(); ee != energySeen_) {   // the code moved ENERGY: show it on the host's parameter
+    energySeen_ = ee;
+    if (auto* p = apvts.getParameter("ENERGY"); p && std::abs(p->getValue() - engine.energy.load()) > 1e-3f) p->setValueNotifyingHost(engine.energy.load());
   }
   const uint32_t ep = engine.macroEpoch.load();
   if (ep == epochSeen_) return;

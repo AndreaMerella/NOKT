@@ -18,6 +18,7 @@ import { createVideo, PHONE } from './ui/video.js';
 import { createKit } from './kit.js';
 import { compile, runCycle } from './lang.js';
 import { openLink, patchLink, LANG_VERSION } from './link.js';
+import { energyFader, gatesOf } from './ui/energy.js';
 import { Mutator, DEFAULT_RULES } from './mutate.js';
 import { Editor } from './ui/editor.js';
 import { INSTRUMENTS, byId } from './instruments/index.js';
@@ -52,7 +53,10 @@ const mixer = new Mixer(engine, params);   // channel strips + ROOM/ECHO returns
 const padOut = mixer.strip('PAD', pad.output, 0);
 mixer.strip('RADIO', radio.out, 0).connect(engine.bus);   // radio() and say() voices: mix('RADIO', { level: -6 })
 const rot = {};
-const S = { fn: null, pending: null, cycle: null, rules: [], auto: true, warned: new Set(), density: 0.5, chaos: 1, late: [] };
+const S = { fn: null, pending: null, cycle: null, rules: [], auto: true, warned: new Set(), density: 0.5, chaos: 1, late: [], energy: 1 };
+// ENERGY: one value you play (the fader on the code pane, a MIDI knob, set('ENERGY', …) in code); lines with
+// { energy: 0.6 } play only from there up, checked on every step
+params.define('ENERGY', { get: () => S.energy, set: (v) => { S.energy = v; }, min: 0, max: 1, def: 1, perform: true });
 let inst = null, instDef = null;
 
 // ───────── console ─────────
@@ -140,7 +144,7 @@ async function loadInstrument(id, { code } = {}) {
 // the BPM field / presets / sync own the tempo.
 const env = (bar, dry, fresh) => ({
   bar, rot, fresh: !dry && fresh, since: bar - (S.songStart ?? bar),
-  density: S.density,
+  density: S.density, energy: S.energy,
   bpm: () => clock.bpm,
   checkChord: (n) => pad.check(n),
   setBpm: dry || !fresh ? () => {} : (n) => { if (clock.mode !== 'FOLLOWER' && Math.abs(n - clock.bpm) > 0.01) clock.setBpm(n); },
@@ -202,6 +206,12 @@ const setLive = (on) => { S.live = on; liveBtn.classList.toggle('on', on); liveB
 setLive(localStorage.getItem('dris:live') !== '0');
 liveBtn.onclick = () => { setLive(!S.live); log(S.live ? '● LIVE TYPING: the code plays a moment after you stop typing' : '○ LIVE TYPING off: ▶ RUN or Ctrl/Cmd+Enter plays the code'); };
 $('#run-code').onclick = () => { evaluate(editor.value); };
+// ENERGY: the fader on the code pane; marks where the lines come in, veils the lines that are out
+const energy = energyFader($('#energy'), params, { onChange: (v) => editor.dim(gatesOf(editor.value), v) });
+editor.onRefresh = (code) => { energy.marks(code); editor.dim(gatesOf(code), S.energy); };
+editor.onRefresh(editor.value);
+// the step strip under a pattern: each click plays from the next bar (while it plays)
+editor.onStep = (code) => { clearTimeout(liveTimer); if (clock.playing && code !== S.code) evaluate(code, { quiet: true, auto: true }); };
 let liveTimer = 0;
 editor.onType = (code) => {
   clearTimeout(liveTimer);
@@ -237,12 +247,14 @@ function newCycle(bar, step) {
 }
 
 function dispatch(ev, t, dur) {
+  if (ev.lo != null && (S.energy < ev.lo - 1e-6 || S.energy > ev.hi + 1e-6)) return;   // { energy: … }: this line is out at this energy
   if (ev.hl && !S.brk) {
     // the screen lights up when you hear the step; a VIDEO clip takes its sound straight from the engine,
     // so its glow follows the engine's clock instead (no speaker delay inside the clip)
     engine.atHeard(t, () => editor.glow(ev.hl[0], ev.hl[1], ev.hl[2], { screenOnly: true }));
     if (video.active) engine.at(t, () => editor.glowClip(ev.hl[0], ev.hl[1], ev.hl[2]));
   }
+  if (ev.kind === 'set' && ev.key === 'TEMPO') return engine.at(t, () => { if (clock.mode !== 'FOLLOWER' && Math.abs(ev.val - clock.bpm) > 0.01) clock.setBpm(Math.max(20, Math.min(300, ev.val))); });   // bpm('170 . 85 .')
   if (ev.kind === 'set') return engine.at(t, () => { try { params.set(ev.key, ev.val); } catch (e) { warnOnce(e.message); } });
   if (ev.kind === 'mutate') return engine.at(t, () => mutator.apply(ev.rule));
   if (ev.kind === 'source') return engine.at(t, () => {

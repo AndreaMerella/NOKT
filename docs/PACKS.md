@@ -75,14 +75,16 @@ The code is JavaScript run once per pass, with these verbs:
 - bpm(n) · key('E') · source(kind, seed, [fx])
 - seq(voice, pattern, { bars, vel, key }): voices are SUB (kick or sub bass; X = kick, numbers = bass notes in semitones),
   HIT (a drum hit cut from the source), GRAIN (texture or hats), BAND (a melody; numbers = semitones above the key), STUT (a stutter)
-- slices(pattern, { bars, vel }): the source as a chopped break; each number is a 16th slice (with a break source, 0 = kick, 4 = snare, 2 = hat)
+- slices(pattern, { bars, vel }): the source as a chopped break; k s h play the kick, snare and hat NOKT finds in the source
+  (K S H accented, k2 the second one); a number plays that 16th slice of the source instead
 - chords('Am9 Fmaj7 - G', { style: 'pad'|'keys'|'stab'|'glass'|'choir', bars, rhythm, bass: true, vel }): '-' holds the chord
 - wob(pattern, { notes, shape: 'sine'|'down'|'up'|'square', glide, cut, res, depth, grit, bars }): a wobble bass;
   each number is wobbles per bar (0 = a plain held sub), '-' holds, '.' is silence
 - radio(scene, { stutter, chop, rev, pitch, vol }): an intercepted voice; scenes are 'nightjar', 'numbers' and 'tower'
-- set('PARAM', value) or set('PARAM', [from, to], { over: bars}) · mix(voice, { level (dB), echo, room }, { over })
+- set('PARAM', value) or set('PARAM', [from, to], { over: bars}) or set('PARAM', '400 . 2k 800', { glide }) (a value per step) · mix(voice, { level (dB), echo, room }, { over })
 - every(n, () => ...) · choose([...]) · euclidean(steps, hits) · rule('shift'|'dig'|'nudge', {...})
 - song({ part: bars, ... }) returns the current part's name; left() returns the bars left in it
+- { energy: 0.6 } on any line: it plays only when the ENERGY fader is at 0.6 or above ({ energy: [0, 0.3] } only below 0.3)
 Patterns: one string = one bar of 16 steps, '|' separates beats, '.' is a rest, 'x' a hit, 'x*3' a roll, 'x?0.5' a 50% chance.
 Rules: every line is 4 bars or shorter; every part is a multiple of 4 bars; songs are 48–96 bars long, with an intro,
 at least two contrasting main parts, a break without drums and an outro; set the key with key() to match the chords.

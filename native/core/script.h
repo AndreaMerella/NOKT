@@ -33,7 +33,7 @@ class Script {
   // compile + dry run; "" on success. now = replace at once (transport stopped)
   std::string load(const std::string& code, int bar, double bpm, bool now, bool fresh = true);
   std::string check(const std::string& code, int bar, double bpm);
-  std::string cycle(int bar, double bpm, double density, const std::string& rotJson);  // JSON
+  std::string cycle(int bar, double bpm, double density, const std::string& rotJson, double energy = 1);  // JSON
   std::string rule(int fnId, int bar);
   std::string presets();
   std::string genres();
