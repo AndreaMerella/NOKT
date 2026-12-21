@@ -76,7 +76,7 @@ class DrisProcessor : public juce::AudioProcessor, private juce::AudioProcessorV
   void parameterChanged(const juce::String& id, float v) override;
   void timerCallback() override;
   void applyWholeState(const dris::Json& j);
-  uint32_t epochSeen_ = 0;
+  uint32_t epochSeen_ = 0, energySeen_ = 0;
   juce::TimeSliceThread recThread_{"DRIS rec"};
   std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter> recWriter_;
   juce::CriticalSection recLock_;

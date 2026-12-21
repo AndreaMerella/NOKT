@@ -21,7 +21,7 @@ using namespace dris;
 
 static void usage() {
   puts("dris-render [--list] [--preset NAME|N] [--random GENRE] [--patch FILE.dris] [--code FILE]\n"
-       "            [--sample FILE.wav] [--bars N] [--sr RATE] [--bits 16|24|32] [--macro NAME=0..1] [--set PARAM=VALUE]\n"
+       "            [--sample FILE.wav] [--bars N] [--sr RATE] [--bits 16|24|32] [--macro NAME=0..1] [--set PARAM=VALUE] (ENERGY=0..1 too)\n"
        "            [--bpm N] [--seed N] [--all] [--stats] [--switch NAME] [-o OUT.wav]");
 }
 static std::string readFile(const std::string& p) { std::ifstream f(p); std::stringstream s; s << f.rdbuf(); return s.str(); }
@@ -54,7 +54,7 @@ static Stats renderOne(Engine& e, const Json& patch, int bars, double sr, const 
   if (bpmOverride > 0) e.setBpm(bpmOverride);
   if (!code.empty()) { const std::string err = e.evaluate(code); if (!err.empty()) fprintf(stderr, "✗ %s\n", err.c_str()); }
   for (auto& [m, v] : macros) e.applyMacro(m, v);
-  for (auto& [k, v] : gSets) if (!e.setParam(k, v)) fprintf(stderr, "unknown param %s\n", k.c_str());
+  for (auto& [k, v] : gSets) if (k == "ENERGY" || k == "energy") e.energy = float(v); else if (!e.setParam(k, v)) fprintf(stderr, "unknown param %s\n", k.c_str());
   e.start();
   const double secs = bars * 16 * (60.0 / e.bpm.load() / 4);
   const size_t n = size_t(secs * sr);

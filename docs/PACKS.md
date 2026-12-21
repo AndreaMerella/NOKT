@@ -84,6 +84,7 @@ The code is JavaScript run once per pass, with these verbs:
 - set('PARAM', value) or set('PARAM', [from, to], { over: bars}) or set('PARAM', '400 . 2k 800', { glide }) (a value per step) · mix(voice, { level (dB), echo, room }, { over })
 - every(n, () => ...) · choose([...]) · euclidean(steps, hits) · rule('shift'|'dig'|'nudge', {...})
 - song({ part: bars, ... }) returns the current part's name; left() returns the bars left in it
+- { energy: 0.6 } on any line: it plays only when the ENERGY fader is at 0.6 or above ({ energy: [0, 0.3] } only below 0.3)
 Patterns: one string = one bar of 16 steps, '|' separates beats, '.' is a rest, 'x' a hit, 'x*3' a roll, 'x?0.5' a 50% chance.
 Rules: every line is 4 bars or shorter; every part is a multiple of 4 bars; songs are 48–96 bars long, with an intro,
 at least two contrasting main parts, a break without drums and an outro; set the key with key() to match the chords.

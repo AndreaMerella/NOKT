@@ -94,6 +94,11 @@ slices('0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 23 24 25 26
   ['A filter that moves with the beat: a value on each step', `set('FILT.cut', '400 . 2k . | 800 . . . | 6k . . . | 300 . . .', { glide: true })`],
   ['An echo throw on the last beat', `mix('BAND', { echo: '0 . . 0.7' })`],
   ['Halftime every 4th bar', `bpm('<170 170 170 85>')`],
+  ['ENERGY: the break comes in as you push the fader up', `seq('SUB', 'X . . . | . . . . | . . X . | . . . .')
+slices('k . h . s . h k | . k h . s . h .', { energy: 0.4 })   // from 0.4 up
+chords('Am9 Fmaj7', { energy: [0, 0.5] })                       // only while it's low
+wob('4 8 - 16', { energy: 0.8 })                                 // the top
+set('FILT.cut', 300 + energy() * 6000)`],
   ['Put the bass in the key of the chords', `key('E'); chords('Em - Fmaj7 -', { style: 'pad', bars: 2 })`],
   ['A deep sub that slides between notes (no wobble)', `wob('0 - - - | - - - . | . . 0 - | - - 0 -', { notes: '0 0 -2 0', glide: 0.12 })`],
   ['A halftime beat cut from the break: snare on 3', `slices('. . . . | . . . . | 4 . . . | . . . .')`],
@@ -150,6 +155,7 @@ That line plays SUB on beat 1 and beat 3.</p>
 <tr><td><code>k s h</code></td><td>in <code>slices()</code>: the kick, snare, hat found in the source</td><td><code>k2</code></td><td>the second-strongest kick</td></tr>
 </table>
 <p><b>Click the steps:</b> put the cursor inside a pattern and its steps appear under the line. Click to add or remove a hit, drag to paint, <kbd>Shift</kbd>+click to accent.</p>
+<p><b>ENERGY:</b> the fader on the code pane. Add <code>{ energy: 0.6 }</code> to a line and it plays from 0.6 up; <code>{ energy: [0, 0.3] }</code> plays only below 0.3. Write the whole track once, then perform it with one hand.</p>
 <p><b>Knobs as patterns:</b> <code>set('FILT.cut', '400 . 2k 800')</code> sets the knob on each step (<code>.</code> keeps it, <code>2k</code> = 2000); <code>{ glide: true }</code> slides between them. It works in <code>mix()</code> and <code>bpm()</code> too. In the step strip, drag a value up or down.</p>
 <p><b>12 steps = triplets</b> (swingy, rolling): <code>'x x x | x x x | x x x | x x x'</code>.
 Any other count is stretched across the bar — 10 steps against 16 makes a polyrhythm.

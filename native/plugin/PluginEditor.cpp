@@ -315,6 +315,12 @@ DrisEditor::DrisEditor(DrisProcessor& p) : AudioProcessorEditor(p), proc(p) {
   renderBars.addItem("4 bars", 4); renderBars.addItem("8 bars", 8); renderBars.addItem("16 bars", 16); renderBars.addItem("32 bars", 32);
   renderBars.setSelectedId(8, juce::dontSendNotification);
   addAndMakeVisible(renderBars);
+  energy.setTooltip(U("ENERGY — play the track with one hand: lines written with { energy: 0.6 } come in from there up, { energy: [0, 0.3] } only below. Automate it from the host or map it to a MIDI knob"));
+  energy.setTextValueSuffix("  ENERGY");
+  energy.setNumDecimalPlacesToDisplay(2);
+  energy.setDoubleClickReturnValue(true, 1.0);
+  energyAtt = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(proc.apvts, "ENERGY", energy);
+  addAndMakeVisible(energy);
   render.setTooltip(U("EXPORT LOOP — a seamless loop of exactly N bars of the current sound, as a 24-bit WAV in Music/NOKT. Doesn't stop the music."));
   render.onClick = [this] {
     const int bars = renderBars.getSelectedId();
@@ -899,7 +905,8 @@ void DrisEditor::resized() {
     p.removeFromTop(10);
     row = p.removeFromTop(34);
     render.setBounds(row.removeFromLeft(150)); row.removeFromLeft(6);
-    renderBars.setBounds(row.removeFromLeft(110));
+    renderBars.setBounds(row.removeFromLeft(110)); row.removeFromLeft(12);
+    energy.setBounds(row.removeFromLeft(juce::jmax(120, row.getWidth())));
   }
   tabArea = body.removeFromTop(28);
   {

@@ -98,8 +98,8 @@ std::string Script::check(const std::string& code, int bar, double bpm) {
   const std::string a = jsQuote(code) + "," + std::to_string(bar) + "," + std::to_string(bpm);
   return call("check", a.c_str());
 }
-std::string Script::cycle(int bar, double bpm, double density, const std::string& rot) {
-  const std::string a = std::to_string(bar) + "," + std::to_string(bpm) + "," + std::to_string(density) + "," + jsQuote(rot);
+std::string Script::cycle(int bar, double bpm, double density, const std::string& rot, double energy) {
+  const std::string a = std::to_string(bar) + "," + std::to_string(bpm) + "," + std::to_string(density) + "," + jsQuote(rot) + "," + std::to_string(energy);
   return call("cycle", a.c_str());
 }
 std::string Script::rule(int id, int bar) { const std::string a = std::to_string(id) + "," + std::to_string(bar); return call("rule", a.c_str()); }
