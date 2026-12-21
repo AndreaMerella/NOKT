@@ -527,6 +527,7 @@ class Archaeology {
     this.outputs = {};
     for (const v of VOICES) { this.outputs[v] = c.createGain(); }
     this.flash = {}; this.sel = 'HIT';
+    this.pinned = new Set();   // voices you placed on the waveform: digs (rules, AUTO-MUTATE) leave them there
     this.source = { kind: 'hum', seed: 7, name: 'HUM #7', fx: [] };
     this.v = {
       HIT: { pos: 0.1, len: 0.09, tone: 900, pitch: 0, vol: 1, rev: 0 },
@@ -750,7 +751,9 @@ class Archaeology {
 
   // mutation hook: dig somewhere new in the source
   dig(voice) {
-    voice = (voice && VOICES.includes(voice.toUpperCase()) ? voice.toUpperCase() : VOICES[Math.floor(Math.random() * 4)]);
+    const free = VOICES.filter((v) => !this.pinned.has(v));
+    voice = voice && VOICES.includes(voice.toUpperCase()) ? voice.toUpperCase() : free[Math.floor(Math.random() * free.length)];
+    if (!voice || this.pinned.has(voice)) return null;   // you placed it: it stays
     const a = this.an;
     let pos;
     if (voice === 'HIT' && a.onsets.length) pos = a.onsets[Math.floor(Math.random() * a.onsets.length)];
@@ -759,6 +762,9 @@ class Archaeology {
     if (voice === 'BAND') this.params.set('BAND.peak', Math.floor(Math.random() * 8));
     return `dig ${voice} @${pos.toFixed(3)}`;
   }
+  // you placed a voice by hand: keep it there (until the next preset)
+  pin(v) { if (!this.pinned.has(v)) { this.pinned.add(v); this.host.log(`◆ ${v} stays where you put it: digs skip it until the next preset`); } this.dirty = true; }
+  unpin() { this.pinned.clear(); this.dirty = true; }
 
   // ● SAMPLE: record from the input (press again to stop, max 30 s). The recording becomes the
   // SOURCE — the four voices carve it — and a WAV copy lands in TAPES.
@@ -881,7 +887,7 @@ class Archaeology {
       const x = posFrom(e);
       const near = VOICES.map((v) => [v, Math.abs(this.v[v].pos - x)]).sort((a, b) => a[1] - b[1])[0];
       if (near[1] * this.wv.clientWidth < 10) this.select(near[0]);
-      P.set(`${this.sel}.pos`, x);
+      P.set(`${this.sel}.pos`, x); this.pin(this.sel);
       this.wv.setPointerCapture(e.pointerId);
       const mv = (ev) => P.set(`${this.sel}.pos`, posFrom(ev));
       const up = () => { this.wv.removeEventListener('pointermove', mv); this.wv.removeEventListener('pointerup', up); this.e.resume(); this.trigger(this.sel, this.c.currentTime + 0.005); };
@@ -891,7 +897,7 @@ class Archaeology {
       const x = (e.clientX - this.sp.getBoundingClientRect().left) / this.sp.clientWidth;
       const f = 40 * Math.pow(400, x);
       const best = this.an.peaks.map((p, i) => [i, Math.abs(Math.log2(p.f / f))]).sort((a, b) => a[1] - b[1])[0][0];
-      P.set('BAND.peak', best); this.select('BAND'); this.e.resume(); this.trigger('BAND', this.c.currentTime + 0.005);
+      P.set('BAND.peak', best); this.pin('BAND'); this.select('BAND'); this.e.resume(); this.trigger('BAND', this.c.currentTime + 0.005);
     });
     const drop = root.closest('.strip') || root;
     this._dragover = (e) => { e.preventDefault(); drop.classList.add('drop'); };
@@ -948,9 +954,9 @@ class Archaeology {
       const lit = now - (this.flash[v] || 0) < 160, sel = this.sel === v;
       g.fillStyle = lit ? css.sigA : sel ? css.selA : css.dimA;
       if (v === 'GRAIN') g.fillRect(x - span / 2, 0, Math.max(2, span), H); else g.fillRect(x, 0, Math.max(2, span), H);
-      g.fillStyle = lit || sel ? css.sig : css.dim;
-      g.fillRect(x, 0, Math.max(1, dpr), H);
-      g.fillText(v[0], x + 3 * dpr, (11 + i * 0) * dpr);
+      g.fillStyle = lit || sel || this.pinned.has(v) ? css.sig : css.dim;
+      g.fillRect(x, 0, Math.max(1, dpr) * (this.pinned.has(v) ? 3 : 1), H);
+      g.fillText(this.pinned.has(v) ? v[0] + ' ◆' : v[0], x + 4 * dpr, 11 * dpr);
     });
     // spectrum + peaks
     const s = this.sp.getContext('2d'), SW = this.sp.width, SH = this.sp.height, sp = this.an.spec;
