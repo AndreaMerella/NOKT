@@ -3,12 +3,12 @@
 // tapped from the master output, so the music itself is untouched.
 import { tokenLines } from './editor.js';
 
-// looks: NIGHT is the instrument's own (dark, one signal colour); SIGNAL is pure black and white with the
-// patterns in orange and the playhead in white, the most contrast a feed allows; DAY is paper white with the
-// orange playhead.
+// looks: NIGHT is the instrument's own (dark, one signal colour); SIGNAL is all NOKT orange on black, the
+// patterns lighter, the sounding step black on white, and the black warms a little with each hit; DAY is
+// paper white with the orange playhead.
 export const LOOKS = {
   NIGHT: { bg: '#101214', fg: '#ece9e2', str: '#c9c4b8', dim: '#6a7077', line: '#22262b', tick: '#3a3f45', sig: '#ff4a00', meter: '#ff4a00', logo: 'light', pulse: null },
-  SIGNAL: { bg: '#000000', fg: '#ffffff', str: '#ff5a14', dim: '#5c5c5c', line: '#1c1c1c', tick: '#3a3a3a', sig: '#ffffff', ink: '#000000', meter: '#ff4a00', logo: 'light', pulse: null },
+  SIGNAL: { bg: '#000000', fg: '#ff4a00', str: '#ffa070', dim: '#a8400f', line: '#2a0e00', tick: '#5a1c00', sig: '#ffffff', ink: '#000000', meter: '#ff4a00', logo: 'light', pulse: '#3a1000' },
   DAY: { bg: '#f2f0eb', fg: '#15171a', str: '#3b3f45', dim: '#8a8f96', line: '#dcd8d0', tick: '#b9b5ad', sig: '#ff4a00', meter: '#ff4a00', logo: 'dark', pulse: null },
 };
 let PAL = LOOKS.NIGHT;

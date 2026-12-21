@@ -597,10 +597,10 @@ videoBtn.onclick = (e) => {
     l.append(i); return l;
   };
   menu.onclick = (ev) => ev.stopPropagation();   // typing in the fields keeps the menu open
-  // the look of the clip: NIGHT (as the instrument), SIGNAL (black and white, patterns in orange), DAY (paper white)
+  // the look of the clip: NIGHT (as the instrument), SIGNAL (orange on black, glows with the hits), DAY (paper white)
   const looks = document.createElement('div'); looks.className = 'vid-looks'; looks.setAttribute('role', 'radiogroup'); looks.setAttribute('aria-label', 'Look');
   const lookNow = () => localStorage.getItem('dris:vidlook') || 'NIGHT';
-  for (const [k, tip] of [['NIGHT', 'dark, as the instrument'], ['SIGNAL', 'black and white, the most contrast'], ['DAY', 'paper white']]) {
+  for (const [k, tip] of [['NIGHT', 'dark, as the instrument'], ['SIGNAL', 'orange on black, glows with the hits'], ['DAY', 'paper white']]) {
     const b = document.createElement('button'); b.className = `btn mini look-${k.toLowerCase()}`; b.textContent = k; b.title = tip;
     b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(lookNow() === k));
     b.onclick = () => { localStorage.setItem('dris:vidlook', k); looks.querySelectorAll('.btn').forEach((x) => x.setAttribute('aria-checked', String(x === b))); };
