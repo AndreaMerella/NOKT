@@ -523,11 +523,15 @@ async function stopMic() {
 const IN_THRU = ['OUT', 'FOLD', 'CRUSH', 'CHOP', 'FILT', 'DLY', 'VERB'];
 const inPrefs = () => { try { return JSON.parse(localStorage.getItem('dris:in') || '{}'); } catch (_) { return {}; } };
 const setIn = (k, v) => { const p = inPrefs(); p[k] = v; localStorage.setItem('dris:in', JSON.stringify(p)); };
+// hear yourself live? Only when you said HEADPHONES (a LINE source — a guitar, a mixer — is heard unless you say no)
+const hearsIn = (P) => (P.hear === undefined ? !!P.line : !!P.hear);
 async function startMic() {
   const P = inPrefs(), thru = IN_THRU.includes(P.thru) ? P.thru : 'OUT';
   try {
     const radio = !P.line && inst && inst.source && inst.source.kind === 'radio';
-    await engine.micOn({ radio, deviceId: P.dev || '', line: !!P.line, to: thru === 'OUT' ? null : fx[thru].input, monitor: !PHONE || !!P.line });   // phones: a mic is not played back (it echoes); LINE (an instrument, headphones) is micBtn.classList.add('on', 'rec'); showRadio();
+    const hear = hearsIn(P);   // played back only when you said you wear headphones: from speakers a mic howls
+    await engine.micOn({ radio, deviceId: P.dev || '', line: !!P.line, to: thru === 'OUT' ? null : fx[thru].input, monitor: hear, phone: PHONE });
+    micBtn.classList.add('on', 'rec'); showRadio();
     const t0 = performance.now(), mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
     let k = 0;
     // feedback guard: the input pinned near full scale for most of half a second is the speakers howling
@@ -536,15 +540,18 @@ async function startMic() {
     micTick = setInterval(() => {
       const lv = engine.micLevel();
       micBtn.style.setProperty('--lvl', Math.min(1, lv * 2.2).toFixed(2));   // the button fills with your level
-      hot.push(lv > 0.9); if (hot.length > 6) hot.shift();
-      if (engine.micHeard && hot.filter(Boolean).length >= 5) {
+      hot.push(lv > 0.8); if (hot.length > 6) hot.shift();
+      if (engine.micHeard && hot.filter(Boolean).length >= 4) {
         engine.micMonitor(false);
         log('! feedback: the mic is no longer played back (it is still recording). Use headphones to hear yourself live', 'warn');
       }
       if (k++ % 5 === 0) micBtn.textContent = `REC ${mmss((performance.now() - t0) / 1000)} · STOP`;
     }, 100);
     micBtn.textContent = 'REC 0:00 · STOP'; document.body.classList.add('recording');
-    log(`● AUDIO IN — ${engine.micInfo.label}${P.line ? ' · LINE' : ''}${thru !== 'OUT' ? ' → ' + thru : ''}${radio ? ' · RADIO VOICE' : ''} — ${PHONE && !P.line ? 'recording (not played back on a phone: from the speaker it echoes; it is in the take)' : (P.line ? 'live in the mix and recording (LINE: use headphones)' : 'live in the mix and recording — with speakers, use headphones to avoid feedback')}. Press ● REC · STOP to finish: the take lands in TAPES.`, 'ok');
+    const late = engine.micInfo.lateMs;
+    log(`● AUDIO IN — ${engine.micInfo.label}${P.line ? ' · LINE' : ''}${hear && thru !== 'OUT' ? ' → ' + thru : ''}${radio ? ' · RADIO VOICE' : ''} — ${hear
+      ? `live in your headphones (about ${late} ms late${late > 80 ? ': wireless headphones add most of that, wired ones are near instant' : ''}) and recording`
+      : 'recording, not played back (safe with speakers: no feedback). To hear yourself live, put on headphones and pick HEAR · HEADPHONES'}. Press ● REC · STOP to finish: the take lands in TAPES.`, 'ok');
   } catch (e) {
     micIdle();
     log('✗ AUDIO IN: ' + (e.name === 'NotAllowedError' ? 'microphone blocked — allow it in the browser (lock icon in the address bar)' : e.name === 'NotFoundError' ? 'no input found' : e.message), 'err');
@@ -579,8 +586,9 @@ micBtn.onclick = async (e) => {
   dl.append(sel);
   const go = el('button', 'btn sig', '● START'); go.onclick = () => { closeInMenu(); startMic(); };
   menu.append(dl,
-    seg('TYPE', [[false, 'VOICE', 'a mic near your speakers: echo is cancelled so it does not feed back'], [true, 'LINE', 'a guitar, a record player, a mixer: the signal is left untouched and in stereo — use headphones']], !!P.line, (v) => setIn('line', v)),
-    seg('THROUGH', IN_THRU.map((n) => [n, n, n === 'OUT' ? 'straight to the master' : `into ${n}, then on through its cables in the patch`]), IN_THRU.includes(P.thru) ? P.thru : 'OUT', (v) => setIn('thru', v)),
+    seg('TYPE', [[false, 'VOICE', 'a mic: the music that leaks into it is cancelled from the voice take'], [true, 'LINE', 'a guitar, a record player, a mixer: the signal is left untouched and in stereo — use headphones']], !!P.line, (v) => setIn('line', v)),
+    seg('HEAR', [[false, 'NO', 'record only, nothing played back: safe with speakers'], [true, 'HEADPHONES', 'hear yourself live, dry — only with headphones on, from speakers it howls']], hearsIn(P), (v) => setIn('hear', v)),
+    seg('THROUGH', IN_THRU.map((n) => [n, n, n === 'OUT' ? 'straight to the master' : `into ${n}, then on through its cables in the patch (when you hear yourself)`]), IN_THRU.includes(P.thru) ? P.thru : 'OUT', (v) => setIn('thru', v)),
     go);
   menu.style.left = `${Math.max(8, Math.min(innerWidth - 300, r.left + scrollX))}px`; menu.style.top = `${r.bottom + scrollY + 6}px`;
   document.body.append(menu);
@@ -1228,6 +1236,7 @@ $('#theme').addEventListener('click', () => {
 });
 const scope = $('#scope'), sg = scope.getContext('2d'), td = new Uint8Array(engine.analyser.fftSize);
 let frameN = 0;
+const audioState = $('#audio-state'), setText = (el, t) => { if (el.textContent !== t) el.textContent = t; };
 function frame() {
   requestAnimationFrame(frame);
   // recording a video on a phone: the screen only redraws every third frame, the encoder gets the rest
@@ -1245,8 +1254,9 @@ function frame() {
   sg.shadowColor = css.glow || 'transparent'; sg.shadowBlur = peak > 4 ? 4 * dpr : 0;
   for (let i = 0; i < td.length; i += 4) { const x = (i / td.length) * W, y = (td[i] / 255) * H; i ? sg.lineTo(x, y) : sg.moveTo(x, y); }
   sg.stroke(); sg.shadowBlur = 0;
-  if (rec) bounceBtn.textContent = `● REC ${((performance.now() - rec) / 1000).toFixed(1)}s`;
-  $('#audio-state').textContent = engine.ctx.state === 'running' ? `${Math.round(engine.ctx.sampleRate / 100) / 10}kHz` : 'AUDIO ASLEEP · CLICK';
+  // text only on change: every write is a DOM change, and a DOM observer re-marks the MIDI controls
+  if (rec) setText(bounceBtn, `● REC ${((performance.now() - rec) / 1000).toFixed(1)}s`);
+  setText(audioState, engine.ctx.state === 'running' ? `${Math.round(engine.ctx.sampleRate / 100) / 10}kHz` : 'AUDIO ASLEEP · CLICK');
 }
 
 // ───────── boot ─────────

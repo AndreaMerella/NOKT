@@ -125,7 +125,7 @@
 <h3 id="sources">Sources</h3>
 <p>Everything in NOKT comes from one sound. The four voices cut it into a kick, a hit, a melody and a texture; the chords and the drum kit play over it. Change the source and the whole piece changes colour while the score stays the same.</p>
 <div id="gen-sources" class="gen"></div>
-<p><span class="ui">↻ VARIATION</span> makes a new take of the same kind of sound. <span class="ui">⇪ FILE</span> loads your own audio: a field recording, a loop, a voice note. <span class="ui">● SAMPLE</span> records up to 30 seconds from your input (the one chosen in <span class="ui">AUDIO IN</span>) and uses that as the source: the voices chop it up. <span class="ui">AUDIO IN</span> is different: it plays your input live, over the music, like another instrument in the mix.</p>
+<p><span class="ui">↻ VARIATION</span> makes a new take of the same kind of sound. <span class="ui">⇪ FILE</span> loads your own audio: a field recording, a loop, a voice note. <span class="ui">● SAMPLE</span> records up to 30 seconds from your input (the one chosen in <span class="ui">AUDIO IN</span>) and uses that as the source: the voices chop it up. <span class="ui">AUDIO IN</span> is different: it records your input over the music, and with headphones you hear it live, like another instrument in the mix.</p>
 
 <h3>Sample tools</h3>
 <p>In the FULL view, <span class="ui">EDIT SAMPLE</span> reshapes the source. Tools stack, and they are re-applied to the original each time, so nothing is lost.</p>
@@ -176,10 +176,11 @@
   <dt><span class="ui">EXPORT LOOP</span></dt>
   <dd>Waits for the next bar line, records exactly 4, 8, 16 or 32 bars and saves a WAV that loops without a click. If NOKT was stopped, it plays one bar first, so the reverb and echoes are already sounding when the loop starts.</dd>
   <dt><span class="ui">AUDIO IN</span></dt>
-  <dd>Plays a microphone, or anything plugged into your audio interface (a guitar, a record player, a mixer), live over the music, and records it. Pressing it opens three choices:
+  <dd>Records a microphone, or anything plugged into your audio interface (a guitar, a record player, a mixer), over the music, and with headphones plays it live. Pressing it opens four choices:
     <ul>
       <li><span class="ui">INPUT</span>: which input to use. The browser names your inputs once you have allowed one.</li>
-      <li><span class="ui">VOICE</span> is for a mic. On a computer it cancels the echo of your speakers; on a phone your voice is recorded but not played back, because from the phone speaker it comes back late. <span class="ui">LINE</span> leaves the signal untouched and in stereo, for instruments and records, and is played back live on a phone too: plug a guitar or bass into an audio interface (its instrument input), choose the interface here, and use headphones. If the input starts to howl, NOKT stops playing it back and keeps recording.</li>
+      <li><span class="ui">VOICE</span> is for a mic: the music that leaks into it from your speakers is cancelled from the take. <span class="ui">LINE</span> leaves the signal untouched and in stereo, for instruments and records: plug a guitar or bass into an audio interface (its instrument input) and choose the interface here.</li>
+      <li><span class="ui">HEAR</span>: <span class="ui">NO</span> (the default for a mic) records you without playing you back, so speakers cannot feed back. <span class="ui">HEADPHONES</span> plays you back live and dry, with no reverb on your voice; wired headphones are near instant, Bluetooth ones put you a fifth of a second late. If the input starts to howl, NOKT stops playing it back and keeps recording.</li>
       <li><span class="ui">THROUGH</span>: straight to the master, or into one effect of the patch (a guitar into <span class="ui">FILT</span> wobbles with its rate; into <span class="ui">DLY</span> it echoes in time), then on through that effect's cables.</li>
     </ul>
     Press again to stop; the take lands in <span class="ui">TAPES</span>. While the mic is on, <span class="ui">RADIO VOICE</span> appears next to it: it sends your voice out like an intercepted transmission.</dd>

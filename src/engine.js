@@ -160,16 +160,19 @@ export class Engine {
   // line: a guitar, a record player, a mixer through your audio interface — nothing touches the signal
   // (no echo cancelling, stereo kept, no rumble filter), so use headphones. to: an effect's input node,
   // so the input goes through the patch from there (null = straight to the master).
-  // monitor: hear the input live. Off on phones: from the speaker your voice comes back late and echoes
-  // (it is still in both takes).
-  async micOn({ radio = false, deviceId = '', line = false, to = null, monitor = true } = {}) {
+  // monitor: hear the input live — only with headphones. Off by default: from speakers your voice comes
+  // back into the mic late and howls (it is in both takes either way).
+  async micOn({ radio = false, deviceId = '', line = false, to = null, monitor = false, phone = false } = {}) {
     if (this.mic) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('this browser cannot open the microphone (it needs https or localhost)');
     const audio = line
       ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 }, latency: { ideal: 0 } }
       // not played back (phones): no voice processing either. On an iPhone it turns the music down, and
       // closing the mic does not bring it back; with nothing played back there is no echo to cancel
-      : { echoCancellation: monitor, noiseSuppression: false, autoGainControl: false };
+      // VOICE heard live = headphones on: no echo to cancel, and cancelling it adds delay.
+      // VOICE not heard (speakers): cancel the music that leaks into the mic, so the voice take is clean
+      // (not on phones: there it turns the music down, and closing the mic does not bring it back)
+      : { echoCancellation: !monitor && !phone, noiseSuppression: false, autoGainControl: false, latency: { ideal: 0 } };
     if (deviceId) audio.deviceId = { exact: deviceId };
     let stream;
     await audioSession(this.ctx, true);
@@ -193,7 +196,6 @@ export class Engine {
     const hBP = c.createBiquadFilter(); hBP.type = 'bandpass'; hBP.frequency.value = 1600; hBP.Q.value = 0.6;
     const hG = c.createGain();
     const g = c.createGain(); g.gain.value = 0.9;
-    const room = c.createGain(); room.gain.value = 0.5;   // a bit of the SPACE room, so the voice sits in the music
     src.connect(hp);
     hp.connect(clean).connect(g);
     hp.connect(rHP).connect(rLP).connect(rSh).connect(rade).connect(g);
@@ -201,7 +203,7 @@ export class Engine {
     let sum = null;
     const mon = c.createGain();   // what is heard; micMonitor(false) cuts it (feedback) and the takes go on
     if (!monitor) { sum = c.createGain(); this.out.connect(sum); g.connect(sum); }   // not heard: mixed in for the take only
-    else { g.connect(mon); if (to) mon.connect(to); else { mon.connect(this.glue); mon.connect(room).connect(this.spaceSend); } }   // through the patch, or after DRIFT into glue + limiter → heard and in BOUNCE
+    else { mon.gain.value = 0.8; g.connect(mon); if (to) mon.connect(to); else mon.connect(this.glue); }   // dry (no room: in headphones a reverb on your own voice sounds late), through the patch or into glue + limiter → heard and in BOUNCE
     // record while MIC IN is on: your voice alone, and the whole mix (music + you), as WAV in the
     // audio thread — no browser codecs, so the takes are exact and play everywhere
     const voice = this.capture(g), mix = this.capture(sum || this.out);
@@ -214,8 +216,11 @@ export class Engine {
     const an = c.createAnalyser(); an.fftSize = 512; hp.connect(an);
     const buf = new Float32Array(an.fftSize);
     const level = () => { an.getFloatTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v)); return m; };
-    this.micInfo = { line, label: (stream.getAudioTracks()[0] || {}).label || 'default input' };
-    this.mic = { stream, nodes: [src, hp, clean, rHP, rLP, rSh, rade, hiss, hBP, hG, g, mon, room, an], sum, mon, monitor, clean, rade, hG, rec, chunks, voice, mix, level, t0: performance.now() };
+    const tr = stream.getAudioTracks()[0] || { getSettings: () => ({}) }, st = tr.getSettings ? tr.getSettings() : {};
+    // how late you hear yourself: the input buffer + the audio engine + the output (Bluetooth adds 150–250 ms here)
+    const lateMs = Math.round(1000 * ((+st.latency || 0.01) + (c.baseLatency || 0) + (c.outputLatency || 0)));
+    this.micInfo = { line, label: tr.label || 'default input', lateMs };
+    this.mic = { stream, nodes: [src, hp, clean, rHP, rLP, rSh, rade, hiss, hBP, hG, g, mon, an], sum, mon, monitor, clean, rade, hG, rec, chunks, voice, mix, level, t0: performance.now() };
     this.setMicRadio(radio);
   }
   setMicRadio(on) {
@@ -247,7 +252,7 @@ export class Engine {
   }
   micLevel() { return this.mic ? this.mic.level() : 0; }
   // hear the input live, or not (the takes go on either way)
-  micMonitor(on) { const m = this.mic; if (!m) return; m.mon.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.01); m.muted = !on; }
+  micMonitor(on) { const m = this.mic; if (!m) return; m.mon.gain.setTargetAtTime(on ? 0.8 : 0, this.ctx.currentTime, 0.01); m.muted = !on; }
   get micHeard() { return !!(this.mic && this.mic.monitor && !this.mic.muted); }
   get micLive() { return !!this.mic; }
 
