@@ -10,7 +10,7 @@ namespace dris {
 Fast& rnd() { static thread_local Fast f; return f; }
 
 const char* const kMacroNames[M_COUNT] = {"MOOD", "DENSITY", "SPACE", "CHAOS"};
-static const char* const kNodeNames[N_COUNT] = {"HIT", "SUB", "BAND", "GRAIN", "PAD", "FOLD", "CRUSH", "STUT", "CHOP", "FILT", "DLY", "VERB", "OUT"};
+static const char* const kNodeNames[N_COUNT] = {"HIT", "SUB", "BAND", "GRAIN", "PAD", "MONO", "FOLD", "CRUSH", "STUT", "CHOP", "FILT", "DLY", "VERB", "OUT"};
 const char* nodeName(int id) { return id >= 0 && id < N_COUNT ? kNodeNames[id] : "?"; }
 int nodeIndex(const std::string& n) { for (int i = 0; i < N_COUNT; i++) if (n == kNodeNames[i]) return i; return -1; }
 static bool hasInput(int id) { return id >= N_FX0; }
@@ -34,7 +34,7 @@ Engine::Engine(bool asyncSources) : async_(asyncSources) {
   rnd().seed(uint64_t(reinterpret_cast<uintptr_t>(this)) ^ 0x5DEECE66Dull);
 
   arch_.define(params_);
-  pad_.define(params_);
+  pad_.define(params_); mono_.define(params_);
   auto& P = params_;
   P.define("FOLD.AMT", &fold_.fold, 0, 1, 0.25f, 0, false, [this](float v) { fold_.foldS.to(v, 0.01, sr_); });
   P.define("FOLD.MIX", &fold_.mix, 0, 1, 0.6f, 0, false, [this](float v) { fold_.mixS.to(v, 0.01, sr_); });
@@ -96,7 +96,7 @@ Script& Engine::ui() {
 
 void Engine::prepare(double sr, int maxBlock) {
   sr_ = sr; maxBlock_ = std::max(32, std::min(maxBlock, 1024));
-  arch_.prepare(sr); pad_.prepare(sr);
+  arch_.prepare(sr); pad_.prepare(sr); mono_.prepare(sr);
   for (auto* f : fx_) f->prepare(sr, maxBlock_);
   master_.prepare(sr, maxBlock_);
   mix_.prepare(sr, maxBlock_);
@@ -138,7 +138,7 @@ void Engine::halt() {
   running_ = false; playing = false; cycle_.reset();
   if (heldPatch_.type == Json::OBJ) { Json p = std::move(heldPatch_); heldPatch_ = Json(); SampleRef s = heldSmp_; heldSmp_ = nullptr; applyPatchNow(p, s); }
   sceneState_ = 0;   // stopped mid-change: the new preset is loaded and the level comes back
-  stut_.gate(now_, now_); chop_.reset(); pad_.hush(now_); radio_.reset();
+  stut_.gate(now_, now_); chop_.reset(); pad_.hush(now_); mono_.hush(); radio_.reset();
   audioJs_->stop();
 }
 
@@ -176,6 +176,7 @@ void Engine::process(float* L, float* R, int n, const HostTime* host) {
     arch_.render(t0, m, voiceBus_);
     for (int v = 0; v < V_COUNT; v++) std::memcpy(busR_[v].data(), busL_[v].data(), m * 4);  // mono voices → both sides
     pad_.render(t0, m, busL_[N_PAD].data(), busR_[N_PAD].data());
+    mono_.render(t0, m, busL_[N_MONO].data(), busR_[N_MONO].data());
     { float* l[kStrips]; float* r[kStrips]; for (int c = 0; c < kStrips; c++) { l[c] = busL_[c].data(); r[c] = busR_[c].data(); } mix_.strips(l, r, m); }
     // graph: in topological order, each node's input is the sum of its sources' outputs
       for (int id : order_) {
@@ -215,7 +216,7 @@ void Engine::sceneFade(float* L, float* R, int n, int64_t t0) {
   }
   if (sceneState_ == 2 && heldPatch_.type == Json::OBJ) {   // silent now: swap, and start the new preset on a downbeat
     Json p = std::move(heldPatch_); heldPatch_ = Json(); SampleRef s = heldSmp_; heldSmp_ = nullptr;
-    pad_.hush(now_); radio_.reset(); arch_.hush();
+    pad_.hush(now_); mono_.hush(); radio_.reset(); arch_.hush();
     applyPatchNow(p, s);
     if (!hostSync) stepPos_ = std::ceil(stepPos_ / 16 - 1e-9) * 16;
   }
@@ -333,6 +334,12 @@ void Engine::dispatch(const Event& ev, int64_t at, double dur) {
     try { pad_.trigger(at, p, drift_); flash[N_PAD]++; } catch (const std::exception& e) { warnOnce(e.what()); }
     return;
   }
+  if (tg == "MONO") {
+    Mono::Opts p; p.sound = o.str("sound"); p.dur = d; p.hz = o.num("hz", 0); p.vel = float(o.num("vel", 0.85)); p.pitch = float(o.num("pitch", 0));
+    for (int k = 0; k < 11; k++) if (o.has(Mono::kKeys[k])) { p.has[k] = true; p.v[k] = float(o.num(Mono::kKeys[k], 0)); }
+    try { mono_.trigger(at, p, drift_); flash[N_MONO]++; } catch (const std::exception& e) { warnOnce(e.what()); }
+    return;
+  }
   if (tg == "RADIO") {
     std::string err; const int i = radio_.trigger(at, o, err, dur * sr_);
     if (i < 0) warnOnce(err); else log(std::string("\xF0\x9F\x93\xBB ") + radioText(i));
@@ -376,7 +383,7 @@ void Engine::applyRule(const Rule& r, int b) {
     else {
       static const char* skip[] = {".POS", ".PITCH", ".HOLD", ".DIV", ".PEAK", ".SR", ".MODE", ".SIZE", ".DAMP", ".REV", ".VOL", ".OCT", ".STYLE", ".ATTACK", ".RELEASE", ".BITS"};
       for (auto& k : params_.keys()) {
-        bool ok = k.compare(0, 4, "MIX.") != 0;   // mutation never touches your mix
+        bool ok = k.compare(0, 4, "MIX.") != 0 && k.compare(0, 5, "MONO.") != 0;   // mutation never touches your mix or your synth
         for (auto* s : skip) { const size_t n = strlen(s); if (k.size() >= n && k.compare(k.size() - n, n, s) == 0) ok = false; }
         if (ok) keys.push_back(k);
       }
@@ -571,6 +578,8 @@ void Engine::applyPatchNow(const Json& p, SampleRef prebuilt) {
   if (auto* g = p.get("graph")) for (auto& c : g->a) if (c.a.size() == 2) connect(nodeIndex(c.a[0].s), nodeIndex(c.a[1].s));
   bool padOut = false; for (int b = 0; b < N_COUNT; b++) padOut |= edge_[N_PAD][b];
   if (!padOut) connect(N_PAD, N_FX0 + FX_VERB);
+  bool monoOut = false; for (int b = 0; b < N_COUNT; b++) monoOut |= edge_[N_MONO][b];
+  if (!monoOut) connect(N_MONO, N_OUT);   // the synth: dry unless the patch says otherwise
   rot_.clear();
   if (auto* r = p.get("rot")) for (auto& kv : r->o) rot_[kv.first] = int(kv.second.n);
   if (!hostSync) setBpm(p.num("bpm", 138));

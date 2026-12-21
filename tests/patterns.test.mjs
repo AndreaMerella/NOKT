@@ -35,6 +35,13 @@ ok('energy range on chords', en("chords('Am', { energy: [0, 0.3] })"), ['PAD[0,0
 ok('energy gate on knob', en("set('FILT.cut', '400 2k', { energy: 0.5 })"), ['FILT.cut[0.5,1]', 'FILT.cut[0.5,1]']);
 ok('energy() reads it', runCycle(compile("set('FILT.cut', 1000 * energy())"), { bar: 1, rot: {}, bpm: () => 120, setBpm() {}, log() {}, energy: 0.25 }).events[0].val, 250);
 ok('wob glide not mistaken for energy', runCycle(compile("wob('4 8', { energy: 0.5, glide: 0.1, notes: '0 3' })"), { bar: 1, rot: {}, bpm: () => 120, setBpm() {}, log() {} }).events[1].opts.from, 0);
+const st = (c) => runCycle(compile(c), { bar: 1, rot: {}, bpm: () => 120, setBpm() {}, log() {} }).events.map((e) => `${e.target}@${e.pos} p${e.opts.pitch} x${e.opts.steps}`);
+ok('mono: _ holds the note on', st("seq('MONO', '0 _ _ 3')"), ['MONO@0 p0 x12', 'MONO@12 p3 x4']);
+ok('mono: _ after a rest is a rest', st("seq('MONO', '. _ 5 .')"), ['MONO@8 p5 x4']);
+ok('mono: _ in a group', st("seq('MONO', '[0 _ 7] . . .')"), ['MONO@0 p0 x2.6666666666666665', 'MONO@2.6666666666666665 p7 x1.3333333333333333']);
+ok('mono follows key()', runCycle(compile("key('A')\nseq('MONO', '0')"), { bar: 1, rot: {}, bpm: () => 120, setBpm() {}, log() {} }).events[0].opts.hz.toFixed(2), '55.00');
+ok('_ in a knob keeps the value', kn("set('MONO.tone', '1 _ 2 .')"), ['MONO.tone@0=1', 'MONO.tone@8=2']);
+ok('_ in a chord rhythm is a rest', run("chords('Am', { rhythm: 'x _ x .' })").length, 2);
 import('../src/ui/energy.js').then(({ gatesOf }) => ok('gates by name', gatesOf("const DRUMS = { energy: 0.45 }   // drums\nslices('k', { bars: 4, ...DRUMS })\nseq('SUB', kick, DRUMS)\nseq('HIT', 'x')").map((g) => `${g.line}:${g.lo}${g.def ? 'd' : ''}`), ['0:0.45d', '1:0.45', '2:0.45']));
 import('../src/ui/energy.js').then(({ gatesOf }) => ok('gates in the code', gatesOf("seq('HIT','x', { energy: 0.4 })\nchords('Am', { energy: [0, 0.3] })   // pads\n// { energy: 0.9 } a comment"), [{ line: 0, lo: 0.4, hi: 1 }, { line: 1, lo: 0, hi: 0.3 }]));
 import('../src/ui/steps.js').then(({ patternAt, cellsOf }) => {

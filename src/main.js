@@ -9,6 +9,7 @@ import { PRESETS, GENRES, randomPatch, hasRandom, SONGS, PACKS } from './presets
 import { readPack } from './songs.js';
 import { songLibrary } from './ui/library.js';
 import { createPad, STYLES } from './pad.js';
+import { createMono, SOUND_NAMES } from './mono.js';
 import { welcome, tour, codeGuide, explain, helpCard } from './ui/help.js';
 import { createSimple } from './ui/simple.js';
 import { createLive } from './ui/live.js';
@@ -52,6 +53,8 @@ loadRadioBank().then(() => { if (inst && inst.source && inst.source.kind === 'ra
 const pad = createPad(engine, params);
 const mixer = new Mixer(engine, params);   // channel strips + ROOM/ECHO returns + MASTER (mix() in the code)
 const padOut = mixer.strip('PAD', pad.output, 0);
+const mono = createMono(engine, params);   // MONO: the analog-style synth, seq('MONO', …, { sound: 'bass' })
+const monoOut = mixer.strip('MONO', mono.output, 0);
 const meter = levelMeter({ ctx: engine.ctx, mixer, master: engine.out, limiter: engine.limiter, spy: $('#hot') });   // key L, or the blinking spy
 mixer.strip('RADIO', radio.out, 0).connect(engine.bus);   // radio() and say() voices: mix('RADIO', { level: -6 })
 const rot = {};
@@ -99,6 +102,11 @@ const PAD_NODE = {
     { key: 'PAD.attack', label: 'fade', fmt: (v) => v.toFixed(2) + 's' }, { key: 'PAD.vol', label: 'vol', fmt: (v) => Math.round(v * 100) + '%' }],
 };
 
+const MONO_NODE = {
+  id: 'MONO', kind: 'src', output: monoOut, label: 'MONO · synth', tip: `MONO — the analog-style synth, one note at a time: seq('MONO', '0 . 3 .', { sound: 'bass' }) · sounds: ${SOUND_NAMES.join(' ')}`,
+  params: [{ key: 'MONO.tone', label: 'tone', fmt: (v) => (v > 0 ? '+' : '') + v.toFixed(1) }, { key: 'MONO.vol', label: 'vol', fmt: (v) => Math.round(v * 100) + '%' }],
+};
+
 // ───────── editor ─────────
 const editor = new Editor($('#editor'), { onEval: evaluate });
 editor.onBack = () => goBack();
@@ -116,7 +124,7 @@ INSTRUMENTS.forEach((d, i) => {
 async function loadInstrument(id, { code } = {}) {
   const prevDefault = inst && inst.code;
   if (inst) { inst.voices.forEach((v) => { graph.removeNode(v); mixer.remove(v); }); inst.dispose(); }
-  graph.removeNode('KIT'); graph.removeNode('PAD');
+  graph.removeNode('KIT'); graph.removeNode('PAD'); graph.removeNode('MONO');
   for (const k in rot) delete rot[k];
   instDef = byId(id);
   inst = instDef.create(host);
@@ -126,6 +134,7 @@ async function loadInstrument(id, { code } = {}) {
     graph.addNode({ id: v, kind: 'src', output: out, label: v, tip: VOICE_TIPS[v] || v });
   });
   graph.addNode(PAD_NODE);
+  graph.addNode(MONO_NODE);
   graph.addNode({ id: 'KIT', kind: 'src', output: kit.output, label: 'KIT · classic', tip: 'KIT — the classic DrisLab drums: play(\'kick\'), synth(…), noise(…)' });
   graph.load(inst.cables);
   const body = $('#inst-body'); body.innerHTML = '';
@@ -281,10 +290,11 @@ function dispatch(ev, t, dur) {
     return;
   }
   if (tg === 'PAD') { try { pad.trigger(t, opts); host.flash('PAD', t); } catch (e) { warnOnce(e.message); } return; }
+  if (tg === 'MONO') { try { mono.trigger(t, opts); host.flash('MONO', t); } catch (e) { warnOnce(e.message); } return; }
   if (tg === 'STUT') { fx.STUT.gate(t, opts.dur); host.flash('STUT', t); return; }
   if (S.brk && BREAK_MUTE.test(tg)) return; // BREAK: the drums sit out
   if (inst.voices.includes(tg)) return inst.trigger(tg, t, opts);
-  warnOnce(`no voice "${tg}" on ${instDef.name} — try ${inst.voices.join(' ')} STUT KIT RADIO`);
+  warnOnce(`no voice "${tg}" on ${instDef.name} — try ${inst.voices.join(' ')} STUT KIT RADIO MONO PAD`);
 }
 
 // the eclipse in the logo is the instrument's heartbeat: still when stopped, one soft glow on the first
@@ -636,6 +646,7 @@ async function restore(p) {
   params.restore(p.params);
   graph.load(p.graph);
   if (![...graph.cables.values()].some((c) => c.from === 'PAD')) graph.connect('PAD', 'VERB', { quiet: true }), graph.render(); // older patches: give the chords a way out
+  if (![...graph.cables.values()].some((c) => c.from === 'MONO')) graph.connect('MONO', 'OUT', { quiet: true }), graph.render(); // …and the synth, straight out
   Object.assign(rot, p.rot || {});
   if (clock.mode !== 'FOLLOWER') clock.setBpm(p.bpm || 138);
   S.fresh = false; // the patch's saved tempo wins over bpm() in its code
@@ -1026,6 +1037,7 @@ function applyScene(sc, i, time) {
     params.restore(sc.params);
     graph.load(sc.graph);
     if (![...graph.cables.values()].some((c) => c.from === 'PAD')) graph.connect('PAD', 'VERB', { quiet: true }), graph.render();
+    if (![...graph.cables.values()].some((c) => c.from === 'MONO')) graph.connect('MONO', 'OUT', { quiet: true }), graph.render();
     for (const k in rot) delete rot[k]; Object.assign(rot, sc.rot || {});
     editor.value = sc.code || '';
     try { S.fn = compile(editor.value); } catch (e) { log('✗ ' + e.message, 'err'); }

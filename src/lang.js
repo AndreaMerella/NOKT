@@ -53,7 +53,8 @@
 //   Any line can say when it plays: { energy: 0.6 } from 0.6 up · { energy: [0, 0.3] } only between 0 and 0.3.
 //   It is checked on every step, so lines come in and drop out the moment the fader crosses them.
 //   energy() reads the value (at the start of each pass), e.g. set('FILT.cut', 300 + energy() * 6000).
-// key('E') — SUB, BAND and wob() are tuned to this key from here on, so they sit with chords().
+// seq('MONO', '0 _ 3 . | 7 _ 5 .', { sound: 'acid' }) — the analog-style synth (src/mono.js); _ holds the note on.
+// key('E') — SUB, BAND, MONO and wob() are tuned to this key from here on, so they sit with chords().
 // { follow: true } on seq() or wob(): the notes move with the chords (by the distance from the key to each chord's root).
 
 export const VERBS = [
@@ -71,7 +72,7 @@ export function keyHz(name) {
   const semi = NOTE[m[1].toUpperCase()] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0), oct = m[3] != null ? +m[3] : 1;
   return 440 * Math.pow(2, (semi + (oct + 1) * 12 - 69) / 12);
 }
-const TUNED = new Set(['SUB', 'BAND']);
+const TUNED = new Set(['SUB', 'BAND', 'MONO']);
 const rootPc = (name) => { const m = /^\s*([A-Ga-g])([#b]?)/.exec(String(name)); return m ? (NOTE[m[1].toUpperCase()] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12) % 12 : 0; };
 export const WOB_SHAPES = ['sine', 'down', 'up', 'square'];
 
@@ -97,6 +98,7 @@ const patCache = new Map();
 //   step   x X . 7 -12, with *N ratchet, ?P probability, (k,n[,r]) euclidean: x(3,8) = 8 steps, 3 hits
 //   [a b]  several steps squeezed into one          <a b c>  one of them per bar, in turn
 // A step is null (rest), an atom { vel, pitch, ratchet, prob, at:[start,len] }, { sub: [...] } or { alt: [...] }.
+const TIE = Object.freeze({ tie: true });
 export function parsePattern(src) {
   if (Array.isArray(src)) src = src.map((v) => (v ? 'x' : '.')).join(' ');   // euclidean() arrays
   src = String(src);
@@ -107,7 +109,8 @@ export function parsePattern(src) {
     const m = TOKEN.exec(t);
     if (!m) fail(`bad step "${t}"`);
     const head = m[1], cls = /^[kshKSH]/.test(head) ? head[0].toLowerCase() : null;
-    const one = '.-~_'.includes(head) ? null : {
+    if (head === '_') return [TIE];   // _ holds the note before it on (a rest everywhere a note has no length)
+    const one = '.-~'.includes(head) ? null : {
       num: !cls && /\d/.test(head),   // a note number (follow: true moves it with the chords), not a plain hit
       vel: /^[XKSH]/.test(head) ? 1 : 0.75,
       pitch: !cls && /\d/.test(head) ? parseFloat(head) * (head.endsWith('k') ? 1000 : 1) : 0,   // 2k = 2000 (for knobs)
@@ -187,7 +190,7 @@ export function runCycle(fn, env) {
         if (rhythm && rhythm.length) {
           const len = 16 / rhythm.length;
           for (let b = 0; b < span; b += 16) rhythm.forEach((tk, i) => { const tok = tk && (tk.alt ? tk.alt[0] : tk.sub ? tk.sub[0] : tk);
-            if (!tok || b + i * len >= span || Math.random() >= tok.prob) return;
+            if (!tok || tok.tie || b + i * len >= span || Math.random() >= tok.prob) return;
             events.push({ pos: pos + b + i * len, target: 'PAD', hl: c.hl, opts: { ...rest, chord: c.name, vel: tok.vel * (rest.vel ?? 1), pitch: tok.pitch + (rest.pitch || 0), steps: len * tok.ratchet ** -1 * gate * (rest.hold || 1) } });
           });
         } else events.push({ pos, target: 'PAD', hl: c.hl, opts: { vel: 0.8, ...rest, chord: c.name, steps: span * gate } });
@@ -341,6 +344,7 @@ export function runCycle(fn, env) {
       if (!tok) return;
       if (tok.alt) return put(tok.alt[((round % tok.alt.length) + tok.alt.length) % tok.alt.length], pos, w, Math.floor(round / tok.alt.length));
       if (tok.sub) { tok.sub.forEach((t, k) => put(t, pos + (k * w) / tok.sub.length, w / tok.sub.length, round)); return; }
+      if (tok.tie) return;   // _ keeps the value, like .
       if (!tok.num) throw new Error(`a knob pattern takes numbers (400 2k 0.5), . to keep the value — not "${s.src.substr(tok.at[0], tok.at[1])}"`);
       if (Math.random() >= tok.prob) return;
       for (let r = 0; r < tok.ratchet; r++) pts.push({ pos: pos + (r * w) / tok.ratchet, val: tok.pitch, hl: [s.src, tok.at[0], tok.at[1]] });
@@ -370,17 +374,19 @@ export function runCycle(fn, env) {
     const span = (s.opts.bars || 1) * 16, len = span / n;
     const rot = ((env.rot[s.target] || 0) % n + n) % n;
     const dens = env.density ?? 0.5, ghost = GHOST.has(s.target), sl = s.opts.sliced;
+    let held = null;   // the last note of this line, which a _ lengthens
     // one step (atom, [group] or <alternation>) over [pos, pos+w)
     const emit = (tok, pos, w, round) => {
       if (!tok) return;
       if (tok.alt) return emit(tok.alt[((round % tok.alt.length) + tok.alt.length) % tok.alt.length], pos, w, Math.floor(round / tok.alt.length));
       if (tok.sub) { const m = tok.sub.length; tok.sub.forEach((t, k) => emit(t, pos + (k * w) / m, w / m, round)); return; }
+      if (tok.tie) { if (held && held.pos + held.opts.steps >= pos - 1e-6) held.opts.steps += w; return; }   // _ : the note before goes on
       if (tok.cls && !sl) throw new Error(`"${tok.cls}" plays a ${({ k: 'kick', s: 'snare', h: 'hat' })[tok.cls]} found in the source: use it in slices('k . s .'), or x for a plain hit`);
       if (Math.random() >= tok.prob) return;
       if (dens < 0.45 && tok.vel < 1 && Math.random() < (0.5 - dens) * 2) return;
       const hl = tok.at ? [s.src, tok.at[0], tok.at[1]] : undefined;
       for (let r = 0; r < tok.ratchet; r++) {
-        events.push({
+        events.push(held = {
           pos: pos + (r * w) / tok.ratchet,
           target: s.target, hl, ...(s.gate ? { lo: s.gate[0], hi: s.gate[1] } : {}),
           opts: sl

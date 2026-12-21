@@ -38,7 +38,7 @@ function highlight(src) {
 
 // what goes inside each call: shown above the line while the cursor is in its brackets
 export const SIGS = {
-  seq: "seq('WHO', 'pattern', { bars, vel, pitch }) · WHO: SUB HIT BAND GRAIN STUT · x X . x*3 x?0.5 x(3,8) [x x] <a b>",
+  seq: "seq('WHO', 'pattern', { bars, vel, pitch }) · WHO: SUB HIT BAND GRAIN MONO STUT · x X . x*3 x?0.5 x(3,8) [x x] <a b> · _ holds (MONO) · MONO: { sound: bass lead acid brass pluck sub, oct, cut, res, env, decay, glide, sub, drive, det }",
   p: "p('WHO', 'pattern') · short for seq",
   slices: "slices('k . h . s . h k', { bars, of, fit, voice }) · k s h = the kick, snare, hat found in the source (k2 the next one) · numbers = 16th slices: 0 1 2 … 12*4 rolls one",
   wob: "wob('8 8 16 4t', { notes: '0 0 3 -2', shape, glide, cut, res, depth, grit, bars }) · wobbles per bar: 0 (none) 1 2 4 8 16 32, t = triplet · . silence · - hold · shape: sine down up square",

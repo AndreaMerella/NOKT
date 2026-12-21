@@ -6,7 +6,7 @@
 
 namespace dris {
 
-const char* const kStripNames[kStrips] = {"HIT", "SUB", "BAND", "GRAIN", "PAD"};
+const char* const kStripNames[kStrips] = {"HIT", "SUB", "BAND", "GRAIN", "PAD", "MONO"};
 
 void Mixer::define(Params& P) {
   auto re = [this](float) { retarget(); };
@@ -14,7 +14,7 @@ void Mixer::define(Params& P) {
     const std::string k = std::string("MIX.") + kStripNames[i] + ".";
     auto& s = ch[size_t(i)];
     P.define(k + "LEVEL", &s.vol, -60, 6, 0, 0, false, re);
-    static const float kPan[kStrips] = {-0.35f, 0.f, -0.2f, 0.45f, 0.f};  // as the web app spreads its voices
+    static const float kPan[kStrips] = {-0.35f, 0.f, -0.2f, 0.45f, 0.f, 0.f};  // as the web app spreads its voices
     P.define(k + "PAN", &s.pan, -1, 1, kPan[i], 0, false, re);
     P.define(k + "MUTE", &s.mute, 0, 1, 0, 1, false, re);
     P.define(k + "SOLO", &s.solo, 0, 1, 0, 1, false, re);
@@ -31,7 +31,7 @@ void Mixer::define(Params& P) {
 // The mix by role, before any fader (same as CLEAN in src/mixer.js): only SUB owns the low end,
 // the others are high-passed below what they need, and SUB sits 3 dB back. {hp Hz (0 = none), trim dB, drive}
 // drive: tanh(k·x)/k then +1 dB — unity when quiet, rounds the peaks and adds harmonics (drums and sub)
-static const float kClean[kStrips][3] = {{50, 0, 1.4f}, {0, -3, 1.3f}, {150, 0, 0}, {220, 0, 0}, {35, 0, 0}};  // HIT SUB BAND GRAIN PAD
+static const float kClean[kStrips][3] = {{50, 0, 1.4f}, {0, -3, 1.3f}, {150, 0, 0}, {220, 0, 0}, {35, 0, 0}, {30, 0, 0}};  // HIT SUB BAND GRAIN PAD MONO
 static constexpr float kDriveMakeup = 1.12f;
 
 void Mixer::prepare(double sr, int maxBlock) {

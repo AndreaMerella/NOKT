@@ -9,7 +9,7 @@ const db = (d) => (d <= -59.5 ? 0 : Math.pow(10, d / 20));
 // The mix by role, before any fader: only SUB owns the low end, so the others are high-passed
 // below what they need (no mud, more headroom), and SUB sits 3 dB back so the rest can be heard.
 // Mirrored in native/core/mixer.cpp (kClean) so the plugin sounds the same.
-export const CLEAN = { HIT: { hp: 50, drive: 1.4 }, SUB: { trim: -3, drive: 1.3 }, BAND: { hp: 150 }, GRAIN: { hp: 220 }, PAD: { hp: 35 } };
+export const CLEAN = { HIT: { hp: 50, drive: 1.4 }, SUB: { trim: -3, drive: 1.3 }, BAND: { hp: 150 }, GRAIN: { hp: 220 }, PAD: { hp: 35 }, MONO: { hp: 30 } };
 export const DRIVE_MAKEUP = 1.12;   // +1 dB after the drive (mirrored in native mixer.cpp)
 // the curve covers inputs from -2 to 2 (the shaper is fed at half level)
 function driveCurve(k) { const n = 4096, a = new Float32Array(n); for (let i = 0; i < n; i++) { const x = ((i / (n - 1)) * 2 - 1) * 2; a[i] = (Math.tanh(k * x) / k) * DRIVE_MAKEUP; } return a; }

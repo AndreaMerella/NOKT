@@ -80,6 +80,8 @@ The code is JavaScript run once per pass, with these verbs:
 - chords('Am9 Fmaj7 - G', { style: 'pad'|'keys'|'stab'|'glass'|'choir', bars, rhythm, bass: true, vel }): '-' holds the chord
 - wob(pattern, { notes, shape: 'sine'|'down'|'up'|'square', glide, cut, res, depth, grit, bars }): a wobble bass;
   each number is wobbles per bar (0 = a plain held sub), '-' holds, '.' is silence
+- seq('MONO', pattern, { sound: 'bass'|'lead'|'acid'|'brass'|'pluck'|'sub', oct, cut, res, env, decay, glide, sub, drive, det }):
+  an analog-style synth, one note at a time; numbers are semitones from the key, '_' holds the note on
 - radio(scene, { stutter, chop, rev, pitch, vol }): an intercepted voice; scenes are 'nightjar', 'numbers' and 'tower'
 - set('PARAM', value) or set('PARAM', [from, to], { over: bars}) or set('PARAM', '400 . 2k 800', { glide }) (a value per step) · mix(voice, { level (dB), echo, room }, { over })
 - every(n, () => ...) · choose([...]) · euclidean(steps, hits) · rule('shift'|'dig'|'nudge', {...})
