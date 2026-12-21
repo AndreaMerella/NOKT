@@ -339,6 +339,7 @@ void Engine::dispatch(const Event& ev, int64_t at, double dur) {
     TrigOpts t; t.vel = o.has("vel") ? float(o.num("vel", 0.85)) : -1; t.pitch = float(o.num("pitch", 0)); t.dur = d;
     t.hz = o.num("hz", 0);
     if (o.has("wob")) { t.wobNote = true; t.wob = o.num("wob", 0); t.wshape = int(o.num("shape", 0)); if (o.has("from")) { t.slide = true; t.from = float(o.num("from", 0)); t.glide = o.num("glide", 0.06); } t.step16 = dur; t.wcut = float(o.num("cut", 160)); t.wres = float(o.num("res", 6)); t.wdepth = float(o.num("depth", 0.75)); t.wgrit = float(o.num("grit", 0.5)); }
+    if (o.has("cls")) { const std::string c = o.str("cls", ""); t.cls = c == "k" ? 0 : c == "s" ? 1 : c == "h" ? 2 : -1; t.ci = int(o.num("ci", 0)); t.of = int(o.num("of", 0)); t.fit = !(o.has("fit") && !o.truthy("fit")); t.step16 = dur; }
     if (o.has("slice")) { t.slice = int(std::lround(o.num("slice", 0))); t.of = int(o.num("of", 0)); t.fit = !(o.has("fit") && !o.truthy("fit")); t.step16 = dur; }
     arch_.trigger(v, at, t, drift_); flash[v]++;
     return;

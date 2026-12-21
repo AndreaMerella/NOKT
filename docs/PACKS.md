@@ -75,7 +75,8 @@ The code is JavaScript run once per pass, with these verbs:
 - bpm(n) · key('E') · source(kind, seed, [fx])
 - seq(voice, pattern, { bars, vel, key }): voices are SUB (kick or sub bass; X = kick, numbers = bass notes in semitones),
   HIT (a drum hit cut from the source), GRAIN (texture or hats), BAND (a melody; numbers = semitones above the key), STUT (a stutter)
-- slices(pattern, { bars, vel }): the source as a chopped break; each number is a 16th slice (with a break source, 0 = kick, 4 = snare, 2 = hat)
+- slices(pattern, { bars, vel }): the source as a chopped break; k s h play the kick, snare and hat NOKT finds in the source
+  (K S H accented, k2 the second one); a number plays that 16th slice of the source instead
 - chords('Am9 Fmaj7 - G', { style: 'pad'|'keys'|'stab'|'glass'|'choir', bars, rhythm, bass: true, vel }): '-' holds the chord
 - wob(pattern, { notes, shape: 'sine'|'down'|'up'|'square', glide, cut, res, depth, grit, bars }): a wobble bass;
   each number is wobbles per bar (0 = a plain held sub), '-' holds, '.' is silence

@@ -201,6 +201,8 @@ const setLive = (on) => { S.live = on; liveBtn.classList.toggle('on', on); liveB
 setLive(localStorage.getItem('dris:live') !== '0');
 liveBtn.onclick = () => { setLive(!S.live); log(S.live ? '● LIVE TYPING: the code plays a moment after you stop typing' : '○ LIVE TYPING off: ▶ RUN or Ctrl/Cmd+Enter plays the code'); };
 $('#run-code').onclick = () => { evaluate(editor.value); };
+// the step strip under a pattern: each click plays from the next bar (while it plays)
+editor.onStep = (code) => { clearTimeout(liveTimer); if (clock.playing && code !== S.code) evaluate(code, { quiet: true, auto: true }); };
 let liveTimer = 0;
 editor.onType = (code) => {
   clearTimeout(liveTimer);

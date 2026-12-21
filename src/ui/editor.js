@@ -1,6 +1,7 @@
 // Tight monospace editor: textarea over a highlight layer + line gutter.
 // Ctrl/Cmd+Enter evaluates, Tab indents, Ctrl/Cmd+/ toggles comments.
 import { VERBS } from '../lang.js';
+import { StepStrip } from './steps.js';
 
 const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const TOK = new RegExp(
@@ -26,7 +27,7 @@ function highlight(src) {
   src.replace(TOK, (m, com, str, verb, num, idx) => {
     out += esc(src.slice(last, idx));
     if (com) out += `<span class="t-com">${esc(m)}</span>`;
-    else if (str) out += `<span class="t-str">${esc(m).replace(/(?<=[\s'"|])([xX])(?=[\s*?|'"]|$)/g, '<b>$1</b>')}</span>`;
+    else if (str) out += `<span class="t-str">${esc(m).replace(/(?<=[\s'"|])([xXkKsShH]\d?)(?=[\s*?|'"]|$)/g, '<b>$1</b>')}</span>`;
     else if (verb) out += `<span class="t-verb">${m}</span>`;
     else out += `<span class="t-num">${m}</span>`;
     last = idx + m.length;
@@ -39,7 +40,7 @@ function highlight(src) {
 export const SIGS = {
   seq: "seq('WHO', 'pattern', { bars, vel, pitch }) · WHO: SUB HIT BAND GRAIN STUT · x X . x*3 x?0.5 x(3,8) [x x] <a b>",
   p: "p('WHO', 'pattern') · short for seq",
-  slices: "slices('0 1 2 3 …', { bars, of, fit, voice }) · numbers are 16th slices of the break; 12*4 rolls one",
+  slices: "slices('k . h . s . h k', { bars, of, fit, voice }) · k s h = the kick, snare, hat found in the source (k2 the next one) · numbers = 16th slices: 0 1 2 … 12*4 rolls one",
   wob: "wob('8 8 16 4t', { notes: '0 0 3 -2', shape, glide, cut, res, depth, grit, bars }) · wobbles per bar: 0 (none) 1 2 4 8 16 32, t = triplet · . silence · - hold · shape: sine down up square",
   song: "const part = song({ intro: 8, drop: 16, break: 8 }) · the part playing now, in bars from when the piece loaded; then it starts again",
   left: 'left() · bars left in the current song() part',
@@ -81,11 +82,12 @@ export class Editor {
       if (this.onType) this.onType(this.ta.value);
     });   // the 'click and type' hint has done its job
     this._dragNumbers();
-    this.ta.addEventListener('scroll', () => { this._sync(); this._hint(); });
+    this.ta.addEventListener('scroll', () => { this._sync(); this.steps.update(); this._hint(); });
     this.sig = document.createElement('div'); this.sig.className = 'sig-hint'; this.sig.hidden = true; this.sig.setAttribute('aria-hidden', 'true');
     this.ta.after(this.sig);
-    for (const ev of ['keyup', 'click', 'input']) this.ta.addEventListener(ev, () => this._hint());
-    this.ta.addEventListener('blur', () => { this.sig.hidden = true; });
+    this.steps = new StepStrip(this);
+    for (const ev of ['keyup', 'click', 'input']) this.ta.addEventListener(ev, () => { this.steps.update(); this._hint(); });
+    this.ta.addEventListener('blur', () => { this.sig.hidden = true; this.steps.hide(); });
     this.ta.addEventListener('keydown', (e) => this._key(e));
     this.refresh();
   }
@@ -97,6 +99,7 @@ export class Editor {
     ta.value = v.replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"');
     ta.setSelectionRange(a, b);
   }
+  charW() { const cs = getComputedStyle(this.ta); return this._chW || (this._chW = (() => { const c = document.createElement('canvas').getContext('2d'); c.font = `${cs.fontSize} ${cs.fontFamily}`; return c.measureText('0').width; })()); }
   get value() { return this.ta.value; }
   set value(v) { this.ta.value = v; this.refresh(); }
   refresh() {
@@ -142,6 +145,7 @@ export class Editor {
     const spots = this.spotsOf(src, start, len);
     if (this.onGlow && !opts.screenOnly) for (const sp of spots) this.onGlow(sp);
     if (!vis) return;
+    this.steps.pulse(src, start);
     const lh = this._lh || (this._lh = parseFloat(getComputedStyle(this.hl).lineHeight) || 19);
     for (const { ln, col } of spots) {
       const g = document.createElement('i');
@@ -167,6 +171,7 @@ export class Editor {
     const ln = v.slice(0, at).split('\n').length - 1, lh = this._lh || (this._lh = parseFloat(getComputedStyle(this.hl).lineHeight) || 19);
     this.sig.textContent = text;
     const top = 10 + ln * lh - ta.scrollTop;
+    if (this.steps.visible && top <= lh * 1.2) { this.sig.hidden = true; return; }   // the step strip has the space under the line
     this.sig.style.top = `${top > lh * 1.2 ? top - lh - 4 : top + lh + 4}px`;
     this.sig.hidden = false;
   }
@@ -181,7 +186,7 @@ export class Editor {
     const ta = this.ta;
     const numberAt = (ev) => {
       const r = ta.getBoundingClientRect(), cs = getComputedStyle(ta);
-      const lh = parseFloat(cs.lineHeight) || 19, ch = this._chW || (this._chW = (() => { const c = document.createElement('canvas').getContext('2d'); c.font = `${cs.fontSize} ${cs.fontFamily}`; return c.measureText('0').width; })());
+      const lh = parseFloat(cs.lineHeight) || 19, ch = this.charW();
       const ln = Math.floor((ev.clientY - r.top - parseFloat(cs.paddingTop) + ta.scrollTop) / lh);
       const col = Math.floor((ev.clientX - r.left - parseFloat(cs.paddingLeft) + ta.scrollLeft) / ch);
       const lines = ta.value.split('\n'); if (ln < 0 || ln >= lines.length) return null;

@@ -327,3 +327,24 @@ html[data-theme] .editor:focus-within .type-hint, html[data-theme] .editor.typed
 .vid-menu .vid-looks { display: flex; gap: 4px; }
 .vid-menu .vid-looks .btn { flex: 1; justify-content: center; }
 .vid-menu .vid-looks .btn[aria-checked="true"] { border-color: var(--sig); color: var(--sig); }
+
+/* the step strip: the steps of the pattern the cursor is in, under its line */
+.step-strip { position: absolute; z-index: 4; display: flex; align-items: center; gap: 8px; padding: 4px 6px; max-width: calc(100% - 12px); overflow-x: auto;
+  background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--r); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16); font: 11px/1 var(--mono); user-select: none; }
+.step-strip .pens { display: flex; gap: 2px; flex: none; }
+.step-strip .pens button { min-width: 20px; height: 20px; padding: 0 4px; font: inherit; color: var(--dim); background: transparent; border: 1px solid var(--line-2); border-radius: 2px; cursor: pointer; }
+.step-strip .pens button:hover:not(:disabled) { color: var(--fg); }
+.step-strip .pens button.on { color: var(--on-sig); background: var(--sig); border-color: var(--sig); }
+.step-strip .pens button:disabled { opacity: 0.35; cursor: default; }
+.step-strip .pens button:focus-visible { outline: 1px solid var(--sig); outline-offset: 1px; }
+.step-strip .cells { display: flex; gap: 2px; flex: none; }
+.step-strip .cell { width: 18px; height: 20px; display: grid; place-items: center; border-radius: 2px; background: var(--dim-a); color: var(--fg-2); cursor: pointer; font-size: 10px; }
+.step-strip .cell.beat { background: var(--sel-a); }
+.step-strip .cell.bar { margin-left: 5px; }
+.step-strip .cell:hover { box-shadow: inset 0 0 0 1px var(--line-2); }
+.step-strip .cell.hit { background: color-mix(in srgb, var(--fg-2) 26%, transparent); color: var(--fg); }
+.step-strip .cell.acc { background: var(--sig-a); color: var(--sig); box-shadow: inset 0 0 0 1px var(--sig); }
+.step-strip .cell.group { background: var(--dim-a); color: var(--dim); font-size: 9px; }
+.step-strip .cell.now { animation: stepnow 0.3s ease-out; }
+@keyframes stepnow { from { background: var(--glow-c); } }
+@media (prefers-reduced-motion: reduce) { .step-strip .cell.now { animation-duration: 0.12s; } }

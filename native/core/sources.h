@@ -20,6 +20,7 @@ struct Sample {
   Analysis an;
   float subF = 55;            // the source's own low fundamental (SUB voice)
   double sliceFrac = 0;       // a rhythm source's 16th as a fraction of the buffer (0 = cut into 32), for slices()
+  std::vector<int> hits[3];   // slices('k s h'): the slices that sound like a kick, a snare, a hat, strongest first
   std::string kind, name;
   int seed = 1;
   std::vector<std::string> fx;

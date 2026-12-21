@@ -235,9 +235,20 @@
     <tr><td><code>x(5,16,2)</code></td><td>the same, rotated by two steps</td></tr>
     <tr><td><code>[x x]</code></td><td>two hits squeezed into one step</td></tr>
     <tr><td><code>&lt;0 7 -5&gt;</code></td><td>a different value each bar, in turn</td></tr>
+    <tr><td><code>k s h</code></td><td>in <code>slices()</code>: the kick, snare and hat found in the source; <code>K S H</code> accented, <code>k2</code> the second-strongest kick</td></tr>
     <tr><td><code>// …</code></td><td>a note for humans; NOKT ignores it</td></tr>
   </tbody>
 </table>
+
+<h3>Steps you can click</h3>
+<p>Put the cursor inside a pattern and its steps appear under the line, one cell per step. Click a cell to put a hit there or take it away, drag across cells to paint several, and <kbd>Shift</kbd>+click to accent one. The buttons on the left choose what a click writes: <code>x</code> or <code>X</code> in <code>seq()</code>; <code>k</code>, <code>s</code>, <code>h</code> or <code>#</code> in <code>slices()</code>, where <code>#</code> is the step's own slice of the break. <span class="ui">×2</span> splits every step in two, for a finer grid with the same groove; <span class="ui">½</span> joins them back when every second step is empty. Each click changes the code itself and plays from the next bar, and <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd> takes it back.</p>
+
+<h3>Drums by name</h3>
+<p>NOKT listens to the source and finds its kicks, snares and hats: in a break, in a field recording, in your own <span class="ui">SAMPLE</span> or a beatbox. In <code>slices()</code>, <code>k</code>, <code>s</code> and <code>h</code> play them by name, so one pattern works on any sound you load. Each letter takes the strongest one found; a number picks the next ones (<code>k2</code>, <code>s3</code>), and a capital letter accents it.</p>
+<pre class="code"><code>source('jungle', 3)
+slices('k . h . s . h k | . k h . s . h .')   // the same groove on any source
+slices('K . h2 h | s . k . | . k h . | s . s3 h', { vel: 0.9 })</code></pre>
+<p>When a sound has no clear hits (a hum, a pad), each letter takes the slice that comes closest, so something always plays.</p>
 
 <h3>Who plays</h3>
 <dl class="defs compact">
@@ -315,7 +326,8 @@ The code is JavaScript run once per pass, with these verbs:
 - bpm(n) · key(&#x27;E&#x27;) · source(kind, seed, [fx])
 - seq(voice, pattern, { bars, vel, key }): voices are SUB (kick or sub bass; X = kick, numbers = bass notes in semitones),
   HIT (a drum hit cut from the source), GRAIN (texture or hats), BAND (a melody; numbers = semitones above the key), STUT (a stutter)
-- slices(pattern, { bars, vel }): the source as a chopped break; each number is a 16th slice (with a break source, 0 = kick, 4 = snare, 2 = hat)
+- slices(pattern, { bars, vel }): the source as a chopped break; k s h play the kick, snare and hat NOKT finds in the source
+  (K S H accented, k2 the second one); a number plays that 16th slice of the source instead
 - chords(&#x27;Am9 Fmaj7 - G&#x27;, { style: &#x27;pad&#x27;|&#x27;keys&#x27;|&#x27;stab&#x27;|&#x27;glass&#x27;|&#x27;choir&#x27;, bars, rhythm, bass: true, vel }): &#x27;-&#x27; holds the chord
 - wob(pattern, { notes, shape: &#x27;sine&#x27;|&#x27;down&#x27;|&#x27;up&#x27;|&#x27;square&#x27;, glide, cut, res, depth, grit, bars }): a wobble bass;
   each number is wobbles per bar (0 = a plain held sub), &#x27;-&#x27; holds, &#x27;.&#x27; is silence

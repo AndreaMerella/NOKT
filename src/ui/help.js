@@ -81,6 +81,7 @@ export const RECIPES = [
   ['Triplet hats (12 steps = triplets)', `seq('GRAIN', 'x x x | x x x | x x x | x x*3 x')`],
   ['A jungle break, slice by slice (source: jungle, break, or your own 2-bar loop)', `source('jungle', 3)
 slices('0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31', { bars: 2 })`],
+  ['Drums by name: the kick, snare and hat found in any source', `slices('k . h . s . h k | . k h . s . h .')`],
   ['Edit the break: repeat the snare and roll it', `slices('0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 23 8 9 12 13 12 12*2 12*3 12*4', { bars: 2 })`],
   ['A breakcore roll at the end of the bar', `seq('GRAIN', '. . . . | . . . . | . . . . | x*8 . x*4 .')`],
   ['Hits that only sometimes happen', `seq('HIT', 'x?0.3 . x?0.5 . | x?0.3 . . x?0.6 | . x?0.4 . . | x?0.5 . x?0.3 .')`],
@@ -270,7 +271,7 @@ export function explain(line) {
   if (/^wob\(/.test(l)) return 'wob: a wobble bass on SUB — each number is a held note whose filter opens and closes that many times per bar (8 = eighths, 4t = quarter triplets), restarting on every note (0 = a plain sub, no wobble); . is silence, - holds the note';
   if (/song\(/.test(l)) return 'song: names the part playing now (intro, drop…), counted in bars from when the piece was loaded; after the last part it starts again from the top';
   if (/^key\(/.test(l)) return 'key: from here on the sub, the bass and the melody play in this key, so they agree with the chords';
-  if (/^slices\(/.test(l)) return 'slices: plays the source as a chopped break — each number is one 16th of the sample, so 0 1 2 … 31 is the break straight and anything else is an edit (12*4 = roll slice 12)';
+  if (/^slices\(/.test(l)) return 'slices: plays the source as a chopped break — k s h are the kick, snare and hat found in it; each number is one 16th of the sample, so 0 1 2 … 31 is the break straight (12*4 = roll slice 12)';
   if (/^const \w+\s*=/.test(l)) return 'names a value (a pattern, a helper) so the lines below can use it';
   if (/^say\(/.test(l)) return 'say: speaks your words with a live voice (as: a character name keeps the same voice)';
   if (/^radio\(/.test(l)) return 'radio: puts a spoken line on air — squelch, static, a voice through a radio band (radio() = the next line)';
