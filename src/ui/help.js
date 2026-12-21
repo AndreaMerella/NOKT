@@ -144,7 +144,9 @@ That line plays SUB on beat 1 and beat 3.</p>
 <tr><td><code>7</code></td><td>play 7 semitones higher</td><td><code>-12</code></td><td>an octave lower</td></tr>
 <tr><td><code>x(3,8)</code></td><td>3 hits spread over 8 steps</td><td><code>[x x]</code></td><td>two hits squeezed into one step</td></tr>
 <tr><td><code>&lt;0 7 -5&gt;</code></td><td>one of them each bar, in turn</td><td><code>x(5,16,2)</code></td><td>the same spread, turned by 2</td></tr>
+<tr><td><code>k s h</code></td><td>in <code>slices()</code>: the kick, snare, hat found in the source</td><td><code>k2</code></td><td>the second-strongest kick</td></tr>
 </table>
+<p><b>Click the steps:</b> put the cursor inside a pattern and its steps appear under the line. Click to add or remove a hit, drag to paint, <kbd>Shift</kbd>+click to accent.</p>
 <p><b>12 steps = triplets</b> (swingy, rolling): <code>'x x x | x x x | x x x | x x x'</code>.
 Any other count is stretched across the bar — 10 steps against 16 makes a polyrhythm.
 <code>{ bars: 2 }</code> stretches a pattern over 2 bars. <code>euclidean(16, 5)</code> spreads 5 hits as evenly as possible over 16 steps.</p></section>
