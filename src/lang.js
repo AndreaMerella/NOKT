@@ -161,7 +161,7 @@ function euclidean(steps, pulses) {
 // returns { events, steps, rules }   (event.pos is in 16th steps from the cycle start)
 export function runCycle(fn, env) {
   const events = [], seqs = [], rules = [];
-  let cur = 0, chordEnd = 0, rampEnd = 0, songHz = 0, songLeft = 0, songRoot = null;
+  let cur = 0, chordEnd = 0, rampEnd = 0, songHz = 0, songLeft = 0, songRoot = null, songPart = null;
   const spans = [];   // where each chord sounds, for { follow: true }
   const loops = [];   // chord and wob lines: repeated to fill the cycle, as seq lines are
   const up = (s) => String(s).toUpperCase();
@@ -272,8 +272,8 @@ export function runCycle(fn, env) {
       const total = list.reduce((a, [, n]) => a + Math.max(1, Math.round(+n) || 1), 0);
       if (!total) throw new Error("song: give its parts and their lengths in bars — song({ intro: 8, drop: 16 })");
       let b = ((env.since ?? env.bar) % total + total) % total;
-      for (const [name, n0] of list) { const n = Math.max(1, Math.round(+n0) || 1); if (b < n) { songLeft = n - b; return String(name); } b -= n; }
-      return String(list[list.length - 1][0]);
+      for (const [name, n0] of list) { const n = Math.max(1, Math.round(+n0) || 1); if (b < n) { songLeft = n - b; songPart = String(name); return songPart; } b -= n; }
+      songPart = String(list[list.length - 1][0]); return songPart;
     },
     left() { return songLeft; },
     // --- original verbs (KIT voices + cursor timing) ---
@@ -432,5 +432,5 @@ export function runCycle(fn, env) {
   }
   for (const e of events) if (e.opts && 'follow' in e.opts) delete e.opts.follow;
   events.sort((a, b) => a.pos - b.pos);
-  return { events, steps: bars * 16, rules };
+  return { events, steps: bars * 16, rules, part: songPart && { name: songPart, left: songLeft } };
 }

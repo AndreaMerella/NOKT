@@ -298,8 +298,20 @@ function newCycle(bar, step) {
     if (swapping && res && S.pending) { S.fn = S.pending; S.pending = null; editor.flash('ok'); log(`▸ swapped @ bar ${bar}`, 'ok'); }
   }
   if (res) prepVoices(res.events);
-  S.cycle = { events: res ? res.events : [], steps: res ? res.steps : 16, start: step, i: 0 };
+  S.cycle = { events: res ? res.events : [], steps: res ? res.steps : 16, start: step, i: 0, part: res ? res.part : null };
   S.rules = res ? res.rules : S.rules;
+}
+
+// song(): the part playing now and the bars left in it, shown beside the bar counter (one cycle can hold several bars)
+function songPart(bar) {
+  const p = S.cycle && S.cycle.part; if (!p) return null;
+  const left = p.left - (bar - S.cycle.start / 16);
+  return left > 0 ? { name: p.name, left } : null;
+}
+function showPart(p) {
+  const n = $('#part'); if (!n) return;
+  n.hidden = !p;
+  if (p) { n.textContent = `${p.name.toUpperCase()}  ${p.left} ${p.left === 1 ? 'bar' : 'bars'} left`; n.title = `song(): this part plays ${p.left} more ${p.left === 1 ? 'bar' : 'bars'}, then the next one starts`; }
 }
 
 function dispatch(ev, t, dur) {
@@ -370,7 +382,8 @@ clock.onStep = (step, time, dur) => {
       if (rendering.skip > 0) rendering.skip--;
       else startRenderAt(time);
     }
-    engine.atHeard(time, () => ($('#bar').textContent = String(bar + 1).padStart(3, '0')));
+    const part = songPart(bar);
+    engine.atHeard(time, () => { $('#bar').textContent = String(bar + 1).padStart(3, '0'); showPart(part); });
     engine.atHeard(time, logoBeat);
   }
   if (S.next) stepQueued(s16, time, dur);
