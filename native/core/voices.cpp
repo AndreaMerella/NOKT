@@ -514,7 +514,7 @@ void Mono::trigger(int64_t atS, const Opts& o, const Drift& dr) {
   x->o[0].w = x->o[1].w = Osc::SAW; x->o[2].w = Osc::SQUARE;
   x->pre = 0.42 * (1 + drv * 1.5); x->g = 1 + drv * 5; x->norm = 1 / std::tanh(x->g);   // the web's WaveShaper: input clipped to ±1, then tanh
   const double cut = clampv(cutB * std::pow(2.0, tone + (vel - 0.85) * 0.8), 30.0, 16000.0);
-  const double peak = clampv(cut * std::pow(2.0, double(env)), 30.0, 18000.0), sus = clampv(cut * std::pow(2.0, env * 0.25), 30.0, 18000.0);
+  const double peak = clampv(cut * std::pow(2.0, double(env) + std::max(0.0, vel - 1) * 4), 30.0, 18000.0), sus = clampv(cut * std::pow(2.0, env * 0.25), 30.0, 18000.0);
   x->lpf.reset(cut); x->lpf.set(cut, t); x->lpf.exp(peak, t + 0.004); x->lpf.target(sus, t + 0.004, std::max(0.005, decay / 3.0)); x->lpf.target(cut, t + dur, std::max(0.005, rel / 3.0));
   const double lvl = vel * 0.7 / (1 + res * 0.03), a = std::max(0.002, double(att));
   x->amp.reset(0); x->amp.set(0, t); x->amp.lin(lvl, t + a); x->amp.set(lvl, std::max(t + a, t + dur)); x->amp.target(0, std::max(t + a, t + dur), std::max(0.004, rel / 3.0));
