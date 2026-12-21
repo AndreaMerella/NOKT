@@ -554,3 +554,17 @@ body.midi-learn #midi { outline: none; }
 #hot::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--clip); box-shadow: 0 0 6px var(--clip); animation: spy 0.7s steps(2, jump-none) infinite alternate; }
 @keyframes spy { to { opacity: 0.25; box-shadow: none; } }
 @media (prefers-reduced-motion: reduce) { #hot::before { animation: none; } }
+
+/* ✦ AGENT (key A): a slim command bar, bottom centre; the agent types into the code editor */
+#agent { position: fixed; left: 10px; bottom: 34px; z-index: 41; width: min(600px, calc(100vw - 20px));   /* bottom left: the code it types stays in view */
+  display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: var(--panel); border: 1px solid var(--sig);
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.3); font: 12px/1.4 var(--mono); }
+#agent[hidden] { display: none; }
+#agent .ag-mark { color: var(--sig); font-size: 14px; }
+#agent.busy .ag-mark { animation: spy 0.6s steps(2, jump-none) infinite alternate; }
+#agent .ag-in { flex: 1; min-width: 0; background: transparent; border: 0; border-bottom: 1px solid var(--line-2); color: var(--fg); font: inherit; padding: 4px 2px; }
+#agent .ag-in:focus { outline: none; border-bottom-color: var(--sig); }
+#agent .ag-mic.on, #agent .ag-perf.on { background: var(--sig); color: var(--on-sig); border-color: var(--sig); }
+#agent .ag-st { color: var(--dim); font-size: 10px; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#agent .ag-st.err { color: var(--clip); }
+@media (prefers-reduced-motion: reduce) { #agent.busy .ag-mark { animation: none; } }

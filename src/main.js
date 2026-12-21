@@ -23,6 +23,7 @@ import { compile, runCycle } from './lang.js';
 import { openLink, patchLink, LANG_VERSION } from './link.js';
 import { energyFader, gatesOf } from './ui/energy.js';
 import { levelMeter } from './ui/meter.js';
+import { agentBar } from './ui/agent.js';
 import { Mutator, DEFAULT_RULES } from './mutate.js';
 import { Editor } from './ui/editor.js';
 import { INSTRUMENTS, byId } from './instruments/index.js';
@@ -153,6 +154,11 @@ function mountShared(body) {
 
 // ───────── editor ─────────
 const editor = new Editor($('#editor'), { onEval: evaluate });
+// ✦ AGENT (key A): it rewrites the code live, next to your hands on the knobs; it presses BREAK and VIDEO when asked
+const agent = agentBar({ editor, evaluate, log, clock, onBreak: () => live.el.querySelector('.brk').click(),
+  startVideo: (shape) => startVideo(shape), stopVideo: () => stopVideo(), videoActive: () => !!video.active });
+$('#agent-btn').onclick = () => agent.toggle();
+agent.showIfReady($('#agent-btn'));
 editor.onBack = () => goBack();
 
 // ───────── instruments ─────────
@@ -1200,8 +1206,9 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === '?') openHelp();
   else if (e.key === 'b' || e.key === 'B') live.el.querySelector('.brk').click();
   else if (e.key === 'l' || e.key === 'L') meter.toggle();
+  else if ((e.key === 'a' || e.key === 'A') && !e.shiftKey) { e.preventDefault(); agent.toggle(); }
   else if (e.key === 'v' || e.key === 'V') setView(document.body.classList.contains('simple') ? 'FULL' : 'SIMPLE');
-  else if (e.key === 'Escape') { guide.el.hidden = true; meter.close(); }
+  else if (e.key === 'Escape') { guide.el.hidden = true; meter.close(); agent.close(); }
   else if (/^[a-c]$/i.test(e.key) && e.shiftKey) { const d = INSTRUMENTS[e.key.toUpperCase().charCodeAt(0) - 65]; if (d) loadInstrument(d.id); }
 });
 document.addEventListener('pointerdown', () => engine.resume(), { capture: true });
