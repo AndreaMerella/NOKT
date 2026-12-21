@@ -108,6 +108,8 @@ class DrisEditor : public juce::AudioProcessorEditor, private juce::Timer, priva
   std::unique_ptr<MixerPanel> mixer;
   juce::TextButton random{"RANDOMIZE"}, eval{"RUN CODE  Ctrl+Enter"}, render{"EXPORT LOOP"}, brk{"BREAK"}, chain{"CHAIN OFF"}, variation{"VARIATION"}, loadFile{"OWN SOUND..."};
   juce::Slider bpm{juce::Slider::LinearBar, juce::Slider::TextBoxLeft};
+  juce::Slider energy{juce::Slider::LinearBar, juce::Slider::TextBoxLeft};   // ENERGY: lines with { energy: … } come in as it rises
+  std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> energyAtt;
   juce::OwnedArray<juce::TextButton> genreBtns, presetBtns, srcBtns;
   juce::OwnedArray<drisui::SceneButton> scenes;
   juce::OwnedArray<juce::Slider> knobs;

@@ -62,6 +62,7 @@ export const SIGS = {
   sine: 'sine(bars, low, high) · a slow wave, e.g. sine(8, 400, 4000)',
   rand: 'rand(low, high) · a random number each bar',
   loop: 'loop(n, (i) => { … })',
+  energy: "energy() · the ENERGY fader now, 0 to 1 · on any line, { energy: 0.6 } plays it from 0.6 up, { energy: [0, 0.3] } only below 0.3",
 };
 
 export class Editor {
@@ -74,6 +75,10 @@ export class Editor {
     this.glowLayer = document.createElement('div'); this.glowLayer.className = 'glow-layer'; this.glowLayer.setAttribute('aria-hidden', 'true');
     this.glowIn = document.createElement('div'); this.glowLayer.append(this.glowIn);
     this.hl.before(this.glowLayer);
+    // lines that ENERGY has taken out: veiled, over the text (under the textarea, so typing is untouched)
+    this.dimLayer = document.createElement('div'); this.dimLayer.className = 'dim-layer'; this.dimLayer.setAttribute('aria-hidden', 'true');
+    this.dimIn = document.createElement('div'); this.dimLayer.append(this.dimIn);
+    this.hl.after(this.dimLayer);
     this.onEval = onEval;
     this.errLine = document.createElement('div'); this.errLine.className = 'err-line'; this.errLine.hidden = true; this.glowIn.append(this.errLine);
     this.ta.addEventListener('input', () => {
@@ -108,10 +113,12 @@ export class Editor {
     const n = this.ta.value.split('\n').length;
     if (n !== this._n) { this._n = n; this.gutter.textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n'); }
     this._sync();
+    if (this.onRefresh) this.onRefresh(this.ta.value);
   }
   _sync() {
     this.hl.scrollTop = this.ta.scrollTop; this.hl.scrollLeft = this.ta.scrollLeft; this.gutter.scrollTop = this.ta.scrollTop;
     this.glowIn.style.transform = `translate(${-this.ta.scrollLeft}px, ${-this.ta.scrollTop}px)`;
+    if (this.dimIn) this.dimIn.style.transform = this.glowIn.style.transform;
   }
   // string literals in the code → where their content starts (rebuilt when the text changes)
   _literals() {
@@ -174,6 +181,15 @@ export class Editor {
     if (this.steps.visible && top <= lh * 1.2) { this.sig.hidden = true; return; }   // the step strip has the space under the line
     this.sig.style.top = `${top > lh * 1.2 ? top - lh - 4 : top + lh + 4}px`;
     this.sig.hidden = false;
+  }
+  // veil the lines that are out at this energy: gates = [{ line, lo, hi }]
+  dim(gates, energy) {
+    const lh = this._lh || (this._lh = parseFloat(getComputedStyle(this.hl).lineHeight) || 19);
+    const out = gates.filter((g) => energy < g.lo - 1e-6 || energy > g.hi + 1e-6).map((g) => g.line);
+    const key = out.join(',');
+    if (key === this._dimKey) return; this._dimKey = key;
+    this.dimIn.textContent = '';
+    for (const ln of out) { const d = document.createElement('i'); d.style.top = `${ln * lh}px`; d.style.height = `${lh}px`; this.dimIn.append(d); }
   }
   // the line an error points at (0-based; -1 clears it)
   markError(ln) {

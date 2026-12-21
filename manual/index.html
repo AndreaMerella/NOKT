@@ -243,6 +243,15 @@
 <h3>Steps you can click</h3>
 <p>Put the cursor inside a pattern and its steps appear under the line, one cell per step. Click a cell to put a hit there or take it away, drag across cells to paint several, and <kbd>Shift</kbd>+click to accent one. The buttons on the left choose what a click writes: <code>x</code> or <code>X</code> in <code>seq()</code>; <code>k</code>, <code>s</code>, <code>h</code> or <code>#</code> in <code>slices()</code>, where <code>#</code> is the step's own slice of the break. <span class="ui">×2</span> splits every step in two, for a finer grid with the same groove; <span class="ui">½</span> joins them back when every second step is empty. Each click changes the code itself and plays from the next bar, and <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd> takes it back.</p>
 
+<h3>Energy: play the track with one hand</h3>
+<p>The <span class="ui">ENERGY</span> fader on the code pane is one value from 0 to 1 that you perform. Any line can say where it comes in: <code>{ energy: 0.6 }</code> plays it from 0.6 up, and <code>{ energy: [0, 0.3] }</code> only between 0 and 0.3. Write the whole track once, with its intro, its drop and its breakdown on the same page, then play it by moving one fader. Lines come in and drop out on the next step after the fader crosses them, and the lines that are out are dimmed in the code. The marks on the fader show where the lines of your code come in.</p>
+<pre class="code"><code>seq('SUB', 'X . . . | . . . . | . . X . | . . . .')                  // always
+slices('k . h . s . h k | . k h . s . h .', { energy: 0.4 })    // the break, from 0.4
+chords('Am9 Fmaj7', { energy: [0, 0.5] })                        // pads only while it's low
+wob('4 8 - 16', { energy: 0.8 })                                  // the wobble at the top
+set('FILT.cut', 300 + energy() * 6000)                            // energy() reads the fader</code></pre>
+<p>Drag the fader, scroll on it, or click it and use the arrow keys; a double-click sends it back to full. <span class="ui">MIDI LEARN</span> can put it on a knob or a fader of your controller. The code can move it too: <code>set('ENERGY', '0 . . . | 0.5 . . . | 1 . . .')</code> builds it up on its own. In the plugin, ENERGY is a parameter you can automate from the host. <code>energy()</code> is read at the start of each pass of the code, while the <code>{ energy }</code> of a line is checked on every step.</p>
+
 <h3>Knobs as patterns</h3>
 <p>Any knob can follow a pattern, the same way the drums do. Each number sets the knob on its step, and it stays there until the next number; a dot keeps it. <code>2k</code> is 2000. <code>&lt; &gt;</code>, <code>[ ]</code> and <code>{ bars: 2 }</code> work as in any pattern, and <code>{ glide: true }</code> slides from each value to the next instead of jumping.</p>
 <pre class="code"><code>set('FILT.cut', '400 . 2k . | 800 . . . | 6k . . . | 300 . . .', { glide: true })   // the filter moves with the beat
@@ -342,6 +351,7 @@ The code is JavaScript run once per pass, with these verbs:
 - set(&#x27;PARAM&#x27;, value) or set(&#x27;PARAM&#x27;, [from, to], { over: bars}) or set(&#x27;PARAM&#x27;, &#x27;400 . 2k 800&#x27;, { glide }) (a value per step) · mix(voice, { level (dB), echo, room }, { over })
 - every(n, () =&gt; ...) · choose([...]) · euclidean(steps, hits) · rule(&#x27;shift&#x27;|&#x27;dig&#x27;|&#x27;nudge&#x27;, {...})
 - song({ part: bars, ... }) returns the current part&#x27;s name; left() returns the bars left in it
+- { energy: 0.6 } on any line: it plays only when the ENERGY fader is at 0.6 or above ({ energy: [0, 0.3] } only below 0.3)
 Patterns: one string = one bar of 16 steps, &#x27;|&#x27; separates beats, &#x27;.&#x27; is a rest, &#x27;x&#x27; a hit, &#x27;x*3&#x27; a roll, &#x27;x?0.5&#x27; a 50% chance.
 Rules: every line is 4 bars or shorter; every part is a multiple of 4 bars; songs are 48–96 bars long, with an intro,
 at least two contrasting main parts, a break without drums and an outro; set the key with key() to match the chords.

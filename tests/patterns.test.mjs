@@ -29,6 +29,13 @@ ok('knob fills the cycle', kn("seq('HIT','x . . .', { bars: 2 })\nset('DLY.fb', 
 ok('knob glide', kn("set('FILT.cut', '400 4000', { glide: true })").length, 32);
 thrown = ''; try { kn("set('FILT.cut', 'x .')"); } catch (e) { thrown = e.message; }
 ok('knob takes numbers', /numbers/.test(thrown), true);
+const en = (c, energy) => runCycle(compile(c), { bar: 1, rot: {}, bpm: () => 120, setBpm() {}, log() {}, energy }).events.map((e) => `${e.target || e.key}${e.lo != null ? `[${e.lo},${e.hi}]` : ''}`);
+ok('energy gate on seq', en("seq('HIT','x . . .', { energy: 0.6 })"), ['HIT[0.6,1]']);
+ok('energy range on chords', en("chords('Am', { energy: [0, 0.3] })"), ['PAD[0,0.3]']);
+ok('energy gate on knob', en("set('FILT.cut', '400 2k', { energy: 0.5 })"), ['FILT.cut[0.5,1]', 'FILT.cut[0.5,1]']);
+ok('energy() reads it', runCycle(compile("set('FILT.cut', 1000 * energy())"), { bar: 1, rot: {}, bpm: () => 120, setBpm() {}, log() {}, energy: 0.25 }).events[0].val, 250);
+ok('wob glide not mistaken for energy', runCycle(compile("wob('4 8', { energy: 0.5, glide: 0.1, notes: '0 3' })"), { bar: 1, rot: {}, bpm: () => 120, setBpm() {}, log() {} }).events[1].opts.from, 0);
+import('../src/ui/energy.js').then(({ gatesOf }) => ok('gates in the code', gatesOf("seq('HIT','x', { energy: 0.4 })\nchords('Am', { energy: [0, 0.3] })   // pads\n// { energy: 0.9 } a comment"), [{ line: 0, lo: 0.4, hi: 1 }, { line: 1, lo: 0, hi: 0.3 }]));
 import('../src/ui/steps.js').then(({ patternAt, cellsOf }) => {
   const v = "seq('SUB', 'x . [x x] <0 7> | x(3,8)')\nslices('k . s .', { bars: 1 })";
   ok('strip: pattern of seq', patternAt(v, 13)?.call, 'seq');

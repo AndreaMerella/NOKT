@@ -49,6 +49,10 @@
 // Knobs as patterns: set('FILT.cut', '400 . 2k 800') · mix('BAND', { echo: '0 . . 0.7' }) · bpm('<170 170 170 85>')
 //   each number sets the knob on its step and it stays there; . keeps it; [ ] < > work as in any pattern; 2k = 2000.
 //   { glide: true } slides from one value to the next; { bars: 2 } spreads the pattern over 2 bars.
+// ENERGY: one value from 0 to 1 that you play (the ENERGY fader, a MIDI knob, a plugin parameter).
+//   Any line can say when it plays: { energy: 0.6 } from 0.6 up · { energy: [0, 0.3] } only between 0 and 0.3.
+//   It is checked on every step, so lines come in and drop out the moment the fader crosses them.
+//   energy() reads the value (at the start of each pass), e.g. set('FILT.cut', 300 + energy() * 6000).
 // key('E') — SUB, BAND and wob() are tuned to this key from here on, so they sit with chords().
 // { follow: true } on seq() or wob(): the notes move with the chords (by the distance from the key to each chord's root).
 
@@ -56,7 +60,7 @@ export const VERBS = [
   'seq', 'p', 'hit', 'chords', 'slices', 'wob', 'set', 'mix', 'source', 'rule', 'mutate', 'every', 'bar', 'song', 'left',
   'noise', 'play', 'synth', 'tone', 'radio', 'say',
   'bpm', 'tempo', 'key', 'beat', 'wait', 'loop',
-  'rand', 'choose', 'prob', 'euclidean', 'sine', 'log',
+  'rand', 'choose', 'prob', 'euclidean', 'sine', 'log', 'energy',
 ];
 
 // key('F') · key('C#') · key('Bb') · key('E2'): the root in Hz at octave 1 (F1 = 43.65 Hz) unless an octave is given
@@ -299,6 +303,29 @@ export function runCycle(fn, env) {
     sine(period = 8, lo = 0, hi = 1) { return lo + (hi - lo) * (0.5 + 0.5 * Math.sin((env.bar / period) * Math.PI * 2)); },
     log(...a) { env.log(a.join(' ')); },
   };
+  api.energy = () => (env.energy == null ? 1 : +env.energy);
+  // { energy: 0.6 } or { energy: [lo, hi] } on any line: its events carry the range, and the player skips them
+  // while the ENERGY value is outside it (checked on every step, so a line comes in the moment the fader crosses)
+  const gateOf = (g) => {
+    const r = Array.isArray(g) ? [+g[0], g.length > 1 ? +g[1] : 1] : [+g, 1];
+    if (!r.every(Number.isFinite)) throw new Error('energy: give where the line comes in, 0 to 1 — { energy: 0.6 } or { energy: [0, 0.3] }');
+    return r;
+  };
+  for (const v of ['seq', 'slices', 'chords', 'wob', 'hit', 'set', 'mix', 'radio', 'say', 'noise']) {
+    const f = api[v];
+    api[v] = (...args) => {
+      let at = -1; args.forEach((a, i) => { if (a && typeof a === 'object' && !Array.isArray(a) && 'energy' in a) at = i; });
+      if (at < 0) return f(...args);
+      const { energy: g, ...rest } = args[at], [lo, hi] = gateOf(g);
+      args[at] = rest;
+      const e0 = events.length, s0 = seqs.length, l0 = loops.length;
+      const out = f(...args);
+      for (let i = e0; i < events.length; i++) { events[i].lo = lo; events[i].hi = hi; }
+      for (let i = s0; i < seqs.length; i++) seqs[i].gate = [lo, hi];
+      for (let i = l0; i < loops.length; i++) for (const e of loops[i].evs) { e.lo = lo; e.hi = hi; }
+      return out;
+    };
+  }
   api.p = api.seq; api.tempo = api.bpm;
   fn(...VERBS.map((v) => (v === 'bar' ? env.bar : api[v])));
 
@@ -324,7 +351,8 @@ export function runCycle(fn, env) {
     }
     pts.sort((a, b) => a.pos - b.pos);
     pts.forEach((p, i) => {
-      events.push({ pos: p.pos, kind: 'set', key: s.knob, val: p.val, hl: p.hl });
+      const gate = s.gate ? { lo: s.gate[0], hi: s.gate[1] } : {};
+      events.push({ pos: p.pos, kind: 'set', key: s.knob, val: p.val, hl: p.hl, ...gate });
       if (!s.opts.glide) return;
       const q = pts[i + 1] || (pts.length > 1 ? { pos: pts[0].pos + bars * 16, val: pts[0].val } : null);
       if (!q || q.val === p.val) return;
@@ -332,7 +360,7 @@ export function runCycle(fn, env) {
       for (let k = 1; k < n; k++) {
         const f = k / n, at = p.pos + (q.pos - p.pos) * f;
         if (at >= bars * 16 - 1e-6) break;
-        events.push({ pos: at, kind: 'set', key: s.knob, val: ratio ? p.val * Math.pow(q.val / p.val, f) : p.val + (q.val - p.val) * f });
+        events.push({ pos: at, kind: 'set', key: s.knob, val: ratio ? p.val * Math.pow(q.val / p.val, f) : p.val + (q.val - p.val) * f, ...gate });
       }
     });
   };
@@ -354,7 +382,7 @@ export function runCycle(fn, env) {
       for (let r = 0; r < tok.ratchet; r++) {
         events.push({
           pos: pos + (r * w) / tok.ratchet,
-          target: s.target, hl,
+          target: s.target, hl, ...(s.gate ? { lo: s.gate[0], hi: s.gate[1] } : {}),
           opts: sl
             ? { ...s.opts, ...(tok.cls ? { cls: tok.cls, ci: tok.ci } : { slice: tok.pitch }), vel: (tok.vel === 1 ? 1 : 0.9) * (s.opts.vel ?? 1) * (r ? 0.85 : 1), pitch: s.opts.pitch || 0, steps: w / tok.ratchet }
             : { ...s.opts, follow: !!(s.opts.follow && tok.num), vel: tok.vel * (s.opts.vel ?? 1) * (r ? 0.85 : 1), pitch: tok.pitch + (s.opts.pitch || 0), steps: w / tok.ratchet },
@@ -368,7 +396,7 @@ export function runCycle(fn, env) {
         // DENSITY macro: above the middle adds soft ghost hits to texture voices, below it thins unaccented hits
         if (!tok) {
           if (sl) continue;
-          if (ghost && dens > 0.55 && Math.random() < (dens - 0.5) * 0.7) events.push({ pos: b * 16 + i * len, target: s.target, opts: { ...s.opts, vel: 0.4 * (s.opts.vel ?? 1), pitch: s.opts.pitch || 0, steps: len } });
+          if (ghost && dens > 0.55 && Math.random() < (dens - 0.5) * 0.7) events.push({ pos: b * 16 + i * len, target: s.target, ...(s.gate ? { lo: s.gate[0], hi: s.gate[1] } : {}), opts: { ...s.opts, vel: 0.4 * (s.opts.vel ?? 1), pitch: s.opts.pitch || 0, steps: len } });
           continue;
         }
         emit(tok, b * 16 + i * len, len, round);

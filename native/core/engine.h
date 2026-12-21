@@ -117,6 +117,8 @@ class Engine {
   std::atomic<int> bar{0}, step16{0};
   std::atomic<float> meterL{0}, meterR{0};
   std::atomic<float> macro[M_COUNT] = {0.5f, 0.5f, 0.5f, 0.5f};
+  std::atomic<float> energy{1.f};
+  std::atomic<uint32_t> energyEpoch{0};   // bumped when the code moves ENERGY (the plugin shows it)   // ENERGY, played live: lines with { energy: … } play only inside their range
   std::atomic<uint32_t> flash[N_COUNT] = {};  // increments when a node fires
   std::vector<LogLine> takeLog();
   std::string presetName() { std::lock_guard<std::mutex> l(infoMu_); return presetName_; }
@@ -132,6 +134,7 @@ class Engine {
  private:
   struct Event {
     double pos = 0; int kind = 0;   // 0 trig, 1 set, 2 source, 3 mutate
+    double lo = -1, hi = 2;         // { energy: … }: plays only while ENERGY is inside
     std::string target, key, src; double val = 0; int seed = 1; std::vector<std::string> fx; Json data;
   };
   struct Rule { std::string kind, target, voice; int every = 4, fnId = -1; double prob = 1, by = 0; bool hasBy = false, hasRange = false; float lo = 0, hi = 1; };

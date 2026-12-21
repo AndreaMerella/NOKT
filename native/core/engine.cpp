@@ -65,7 +65,7 @@ Engine::Engine(bool asyncSources) : async_(asyncSources) {
   h.checkChord = [](const std::string& c) { try { Pad::check(c); return std::string(); } catch (const std::exception& e) { return std::string(e.what()); } };
   h.log = [this](const std::string& m) { log("» " + m); };
   h.setBpm = [this](double b) { if (!hostSync && std::abs(b - bpm.load()) > 0.01) setBpm(b); };
-  h.set = [this](const std::string& k, double v) { if (!params_.set(k, v)) warnOnce("unknown param \"" + k + "\""); };
+  h.set = [this](const std::string& k, double v) { if (Params::upper(k) == "ENERGY") { energy = float(clampv(v, 0.0, 1.0)); energyEpoch++; return; } if (!params_.set(k, v)) warnOnce("unknown param \"" + k + "\""); };
   h.dig = [this](const std::string& v) { return arch_.dig(v, params_); };
   h.rewire = [this]() { return rewireRandom(); };
   h.connect = [this](const std::string& a, const std::string& b, bool on) { const int x = nodeIndex(a), y = nodeIndex(b); if (x < 0 || y < 0) return; if (on) connect(x, y); else disconnect(x, y); };
@@ -267,7 +267,7 @@ void Engine::newCycle(int b, int64_t step) {
   std::string rot = "{";
   for (auto& kv : rot_) { if (rot.size() > 1) rot += ","; rot += jsQuote(kv.first) + ":" + std::to_string(kv.second); }
   rot += "}";
-  const std::string out = audioJs_->cycle(b, bpm.load(), density_, rot);
+  const std::string out = audioJs_->cycle(b, bpm.load(), density_, rot, energy.load());
   pending_ = false;
   std::string err;
   Json r = Json::parse(out, &err);
@@ -278,6 +278,7 @@ void Engine::newCycle(int b, int64_t step) {
   c->start = step; c->steps = std::max(1, int(r.num("steps", 16)));
   if (auto* evs = r.get("events")) for (auto& e : evs->a) {
     Event ev; ev.pos = e.num("pos", 0);
+    if (e.has("lo")) { ev.lo = e.num("lo", -1); ev.hi = e.num("hi", 2); }
     const std::string kind = e.str("kind");
     if (kind == "set") { ev.kind = 1; ev.key = e.str("key"); if (!e.has("val")) continue; ev.val = e.num("val", 0); }
     else if (kind == "source") {
@@ -303,6 +304,8 @@ void Engine::newCycle(int b, int64_t step) {
 static bool breakMuted(const std::string& t) { return t == "SUB" || t == "HIT" || t == "KIT" || t == "STUT"; }
 
 void Engine::dispatch(const Event& ev, int64_t at, double dur) {
+  { const double en = energy.load(); if (en < ev.lo - 1e-6 || en > ev.hi + 1e-6) return; }   // this line is out at this energy
+  if (ev.kind == 1 && ev.key == "ENERGY") { energy = float(clampv(ev.val, 0.0, 1.0)); energyEpoch++; return; }   // set('ENERGY', …)
   if (ev.kind == 1 && ev.key == "TEMPO") { if (!hostSync && std::abs(ev.val - bpm.load()) > 0.01) setBpm(ev.val); return; }   // bpm('170 . 85 .')
   if (ev.kind == 1) { if (!params_.set(ev.key, ev.val)) warnOnce("unknown param \"" + ev.key + "\""); return; }
   if (ev.kind == 3) { Rule r; r.kind = ev.data.str("kind", "rewire"); r.target = ev.data.str("target"); r.voice = ev.data.str("voice");
