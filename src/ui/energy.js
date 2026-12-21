@@ -12,7 +12,7 @@ export function gatesOf(code) {
   lines.forEach((t, line) => {
     const d = /\bconst\s+([A-Za-z_$][\w$]*)\s*=\s*\{([^}]*)\}/.exec(t);
     const m = d && GATE.exec(d[2]);
-    if (m && range(m)) { named[d[1]] = range(m); out.push({ line, ...range(m), def: true }); }
+    if (m && range(m)) { named[d[1]] = range(m); out.push({ line, ...range(m), def: true, name: d[1] }); }
   });
   const names = Object.keys(named);
   const use = names.length ? new RegExp(`(?:\\.\\.\\.|,\\s*)(${names.join('|')})\\b`) : null;
@@ -21,7 +21,7 @@ export function gatesOf(code) {
     const m = GATE.exec(t), r = m && range(m);
     if (r) { out.push({ line, ...r }); return; }
     const u = use && use.exec(t);
-    if (u) out.push({ line, ...named[u[1]] });
+    if (u) out.push({ line, ...named[u[1]], name: u[1] });
   });
   return out.sort((a, b) => a.line - b.line);
 }
@@ -29,14 +29,23 @@ export function gatesOf(code) {
 export function energyFader(node, params, { onChange } = {}) {
   node.classList.add('energy'); node.dataset.param = 'ENERGY'; node.tabIndex = 0;
   node.setAttribute('role', 'slider'); node.setAttribute('aria-label', 'ENERGY'); node.setAttribute('aria-valuemin', '0'); node.setAttribute('aria-valuemax', '1');
-  node.title = "ENERGY — play the track with one hand: lines written with { energy: 0.6 } come in from there up. Drag, scroll or use the arrow keys · double-click: full · MIDI LEARN can map it";
-  node.innerHTML = '<span class="en-name">ENERGY</span><span class="en-track"><span class="en-fill"></span><span class="en-marks"></span><span class="en-knob"></span></span><span class="en-val"></span>';
-  const track = node.querySelector('.en-track'), fill = node.querySelector('.en-fill'), knob = node.querySelector('.en-knob'), val = node.querySelector('.en-val'), marks = node.querySelector('.en-marks');
+  const TIP = 'ENERGY: one fader for the whole track. Slide right and more layers come in, slide left and they drop out. Each mark is where a layer comes in. Drag, scroll or use the arrow keys; double-click for full. MIDI LEARN can map it.';
+  node.title = TIP;
+  node.innerHTML = '<span class="en-name">ENERGY</span><span class="en-track"><span class="en-fill"></span><span class="en-marks"></span><span class="en-knob"></span></span><span class="en-val"></span><span class="en-what"></span>';
+  const track = node.querySelector('.en-track'), fill = node.querySelector('.en-fill'), knob = node.querySelector('.en-knob'), val = node.querySelector('.en-val'), marks = node.querySelector('.en-marks'), what = node.querySelector('.en-what');
   const draw = (v) => {
     const pc = `${(v * 100).toFixed(1)}%`;
     fill.style.width = pc; knob.style.left = pc; val.textContent = v.toFixed(2);
     node.setAttribute('aria-valuenow', v.toFixed(2));
-    for (const m of marks.children) m.classList.toggle('in', v >= +m.dataset.lo - 1e-6 && v <= +m.dataset.hi + 1e-6);
+    const on = [], off = []; let anyIn = false;
+    for (const m of marks.children) {
+      const inn = v >= +m.dataset.lo - 1e-6 && v <= +m.dataset.hi + 1e-6;
+      m.classList.toggle('in', inn); anyIn = anyIn || inn;
+      if (m.dataset.names) (inn ? on : off).push(m.dataset.names);
+    }
+    // the layers you hear now, and the next one the fader would bring in
+    what.textContent = on.length ? on.join(' ') : (marks.children.length && !anyIn ? 'base only' : '');
+    what.title = on.length || off.length ? `In: ${on.join(', ') || 'base only'}${off.length ? `. Out: ${off.join(', ')}` : ''}` : '';
     if (onChange) onChange(v);
   };
   params.on('ENERGY', draw);
@@ -62,10 +71,17 @@ export function energyFader(node, params, { onChange } = {}) {
   return {
     // the marks: where the lines of this code come in
     marks(code) {
-      const seen = new Set(); marks.textContent = '';
+      const by = new Map(); marks.textContent = '';
       for (const g of gatesOf(code)) {
-        const k = `${g.lo}|${g.hi}`; if (seen.has(k)) continue; seen.add(k);
+        const k = `${g.lo}|${g.hi}`;
+        if (!by.has(k)) by.set(k, { ...g, names: new Set() });
+        if (g.name) by.get(k).names.add(g.name);
+      }
+      for (const g of [...by.values()].sort((a, b) => a.lo - b.lo)) {
         const m = document.createElement('i'); m.dataset.lo = g.lo; m.dataset.hi = g.hi;
+        const names = [...g.names].join(' ');
+        if (names) m.dataset.names = names;
+        m.title = `${names || 'a line'}: ${g.hi < 1 ? `plays between ${g.lo} and ${g.hi}` : `comes in at ${g.lo}`}`;
         m.style.left = `${Math.max(0, Math.min(1, g.lo)) * 100}%`;
         if (g.hi < 1) m.style.width = `${Math.max(0, Math.min(1, g.hi) - g.lo) * 100}%`;
         m.className = g.hi < 1 ? 'range' : '';

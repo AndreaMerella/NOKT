@@ -363,6 +363,9 @@ html[data-theme] .editor:focus-within .type-hint, html[data-theme] .editor.typed
 .energy .en-marks i.range { height: 2px; top: 8px; opacity: 0.6; }
 .energy .en-marks i.in { opacity: 1; background: var(--sig); }
 .energy .en-val { font: 11px var(--mono); color: var(--fg-2); font-variant-numeric: tabular-nums; min-width: 28px; }
+.energy .en-what { font: 600 10px var(--ui); letter-spacing: 0.06em; color: var(--sig); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.energy .en-what:empty { display: none; }
+.status .part { margin-left: 8px; font: 600 11px var(--ui); letter-spacing: 0.06em; color: var(--sig); white-space: pre; }
 .energy.drag .en-knob { background: var(--sig); }
 /* lines ENERGY has taken out: veiled in the code */
 .dim-layer { position: absolute; inset: 0; padding: 10px 12px; overflow: hidden; pointer-events: none; }
