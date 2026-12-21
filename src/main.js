@@ -751,6 +751,7 @@ async function applyPreset(p, btn, now = false) {
   if (S.next) { if (S.next.btn) S.next.btn.classList.remove('cue'); S.next = null; }
   if (live) { engine.sceneDip(); await sleep(130); pad.hush(); radio.stop(); fx.STUT.gate(engine.now, 0); fx.CHOP.reset(); }
   try {
+    if (inst.unpin) inst.unpin();   // a new preset: its own dig points
     await restore(p);
     if (p.random) inst.voices.forEach((v) => Math.random() < 0.5 && inst.dig(v)); // dig somewhere new in the source
     $$('#presets .btn').forEach((b) => b.classList.toggle('on', b === btn));
