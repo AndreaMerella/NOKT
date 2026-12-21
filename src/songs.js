@@ -8,7 +8,7 @@ const S = (o) => ({ format: 'dris', version: 2, autoMutate: false, drift: 0.1, s
 // a pack file (docs/PACKS.md): { format: 'nokt-pack', name, tip?, songs: [{ name, bpm, source, code, chains?, params? }] }
 // → its group in the SONGS library and its presets. Only name, bpm, source and code are needed; the rest has defaults.
 const DEFAULT_CHAINS = { SUB: [], HIT: ['VERB'], GRAIN: ['FILT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['DLY', 'VERB'] };
-const SOURCES = ['rain', 'forest', 'waves', 'fan', 'hum', 'radio', 'chord', 'rhodes', 'choir', 'glass', 'break', 'jungle', 'glitch', 'metal'];
+const SOURCES = ['rain', 'forest', 'waves', 'wind', 'night', 'city', 'drips', 'fan', 'hum', 'radio', 'chord', 'drone', 'rhodes', 'choir', 'glass', 'break', 'jungle', 'glitch', 'metal'];
 export function readPack(j) {
   if (!j || j.format !== 'nokt-pack') throw new Error('not a NOKT pack (format: "nokt-pack")');
   const name = String(j.name || '').trim().toUpperCase().slice(0, 24);
