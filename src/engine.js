@@ -1,6 +1,6 @@
 // Audio engine: context, master bus (DRIFT / SPACE), worklet loading, bounce recorder.
 import { WORKLET_SRC } from './worklet.js';
-import { encodeWav, makeIR, driveCurve } from './dsp.js';
+import { encodeWav, makeIR, driveCurve, audioSession } from './dsp.js';
 
 export class Engine {
   constructor() {
@@ -144,7 +144,9 @@ export class Engine {
   // line: a guitar, a record player, a mixer through your audio interface — nothing touches the signal
   // (no echo cancelling, stereo kept, no rumble filter), so use headphones. to: an effect's input node,
   // so the input goes through the patch from there (null = straight to the master).
-  async micOn({ radio = false, deviceId = '', line = false, to = null } = {}) {
+  // monitor: hear the input live. Off on phones: from the speaker your voice comes back late and echoes
+  // (it is still in both takes).
+  async micOn({ radio = false, deviceId = '', line = false, to = null, monitor = true } = {}) {
     if (this.mic) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('this browser cannot open the microphone (it needs https or localhost)');
     const audio = line
@@ -152,8 +154,13 @@ export class Engine {
       : { echoCancellation: true, noiseSuppression: false, autoGainControl: false };
     if (deviceId) audio.deviceId = { exact: deviceId };
     let stream;
+    await audioSession(this.ctx, true);
     try { stream = await navigator.mediaDevices.getUserMedia({ audio }); }
-    catch (e) { if (!deviceId || e.name !== 'OverconstrainedError') throw e; delete audio.deviceId; stream = await navigator.mediaDevices.getUserMedia({ audio }); }   // that input is gone: use the default
+    catch (e) {
+      if (!deviceId || e.name !== 'OverconstrainedError') { audioSession(this.ctx, false); throw e; }
+      delete audio.deviceId;   // that input is gone: use the default
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio }); } catch (e2) { audioSession(this.ctx, false); throw e2; }
+    }
     const c = this.ctx, src = c.createMediaStreamSource(stream);
     const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = line ? 12 : 70; hp.Q.value = 0.7; // rumble / handling noise (a line keeps its bass)
     const clean = c.createGain();
@@ -173,11 +180,13 @@ export class Engine {
     hp.connect(clean).connect(g);
     hp.connect(rHP).connect(rLP).connect(rSh).connect(rade).connect(g);
     hiss.connect(hBP).connect(hG).connect(g); hiss.start();
-    if (to) g.connect(to);               // through the patch from that effect on
+    let sum = null;
+    if (!monitor) { sum = c.createGain(); this.out.connect(sum); g.connect(sum); }   // not heard: mixed in for the take only
+    else if (to) g.connect(to);               // through the patch from that effect on
     else { g.connect(this.glue); g.connect(room).connect(this.spaceSend); }   // after DRIFT, into glue + limiter → heard and in BOUNCE
     // record while MIC IN is on: your voice alone, and the whole mix (music + you), as WAV in the
     // audio thread — no browser codecs, so the takes are exact and play everywhere
-    const voice = this.capture(g), mix = this.capture(this.out);
+    const voice = this.capture(g), mix = this.capture(sum || this.out);
     let rec = null; const chunks = [];
     if (!voice && window.MediaRecorder) {   // fallback: no AudioWorklet
       const dest = c.createMediaStreamDestination(); g.connect(dest);
@@ -188,7 +197,7 @@ export class Engine {
     const buf = new Float32Array(an.fftSize);
     const level = () => { an.getFloatTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v)); return m; };
     this.micInfo = { line, label: (stream.getAudioTracks()[0] || {}).label || 'default input' };
-    this.mic = { stream, nodes: [src, hp, clean, rHP, rLP, rSh, rade, hiss, hBP, hG, g, room, an], clean, rade, hG, rec, chunks, voice, mix, level, t0: performance.now() };
+    this.mic = { stream, nodes: [src, hp, clean, rHP, rLP, rSh, rade, hiss, hBP, hG, g, room, an], sum, clean, rade, hG, rec, chunks, voice, mix, level, t0: performance.now() };
     this.setMicRadio(radio);
   }
   setMicRadio(on) {
@@ -214,6 +223,8 @@ export class Engine {
     }
     m.stream.getTracks().forEach((t) => t.stop());
     for (const n of m.nodes) { try { if (n.stop) n.stop(); } catch {} n.disconnect(); }
+    if (m.sum) { try { this.out.disconnect(m.sum); } catch {} m.sum.disconnect(); }
+    await audioSession(this.ctx, false);
     return (voice || mix) && secs > 0.5 ? { voice, mix, secs } : null;
   }
   micLevel() { return this.mic ? this.mic.level() : 0; }

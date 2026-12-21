@@ -147,3 +147,13 @@ export function makeIR(ctx, sec = 3, damp = 0.5, pre = 0.018) {
   }
   return b;
 }
+
+// iPhone / iPad: opening the mic puts the phone in call mode (the music is turned down and processed), and
+// iOS leaves it there after the mic closes. Say what we are doing, and once the mic is closed ask for plain
+// playback again and restart the audio clock, so the music comes back at full volume. Elsewhere: nothing.
+export async function audioSession(ctx, recording) {
+  const s = typeof navigator !== 'undefined' && navigator.audioSession;
+  if (!s) return;
+  try { s.type = recording ? 'play-and-record' : 'playback'; } catch (_) { return; }
+  if (!recording && ctx && ctx.state !== 'closed') { try { await ctx.suspend(); await ctx.resume(); } catch (_) { try { await ctx.resume(); } catch (__) {} } }
+}

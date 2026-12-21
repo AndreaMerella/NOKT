@@ -1,7 +1,7 @@
 // NOKT service worker: the app works offline once it has been opened.
 // Strategy: precache the app shell, then stale-while-revalidate — you get the cached
 // copy instantly and the newest one next time. Bump VERSION to drop old caches.
-const VERSION = 'nokt-v52';
+const VERSION = 'nokt-v53';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/dris.css', 'css/themes.css',
   'src/main.js', 'src/engine.js', 'src/params.js', 'src/clock.js', 'src/graph.js', 'src/fx.js', 'src/presets.js',
@@ -12,7 +12,7 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => Promise.allSettled(SHELL.map((u) => c.add(u)))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => Promise.allSettled(SHELL.map((u) => c.add(new Request(u, { cache: 'reload' }))))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));

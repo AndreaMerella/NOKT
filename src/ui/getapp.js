@@ -67,12 +67,24 @@ export function showGetApp() {
 }
 
 // the browser's own install prompt (Chrome, Edge, Android), kept for the INSTALL window; offline mode via the service worker
-export function setupInstall(_btn, logFn) {
+// busy(): true while music plays or something records, so an update never cuts a performance
+export function setupInstall(_btn, logFn, busy = () => false) {
   log = logFn || log;
   if (_btn) _btn.hidden = true;   // one INSTALL button now: #getapp
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); prompt = e; });
   addEventListener('appinstalled', () => { prompt = null; log('NOKT is installed — open it from its icon', 'ok'); });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('sw.js').catch((e) => console.warn('[nokt] offline mode unavailable', e));
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+      // an installed app (above all on a phone) is resumed, not reopened: look for a new version each time it comes back
+      addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    }).catch((e) => console.warn('[nokt] offline mode unavailable', e));
+    // a new version took over: switch to it now if nothing is playing, else as soon as the music stops
+    const had = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!had) return;   // the first install: this page is already the newest
+      if (!busy()) return location.reload();
+      log('↻ a new version of NOKT is ready: it loads when you stop the music', 'ok');
+      const iv = setInterval(() => { if (!busy()) { clearInterval(iv); location.reload(); } }, 1000);
+    });
   }
 }
