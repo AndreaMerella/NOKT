@@ -46,7 +46,9 @@ export function createPad(engine, params) {
   def('release', 0.05, 6, { log: true }); def('width', 0, 1); def('oct', 2, 6, { step: 1 }); def('style', 0, STYLES.length - 1, { step: 1 });
 
   const panL = c.createStereoPanner(), panR = c.createStereoPanner();
-  panL.connect(out); panR.connect(out);
+  // the chords leave the low end to the bass: a high-pass under the pads keeps them from turning to mud
+  const lowCut = c.createBiquadFilter(); lowCut.type = 'highpass'; lowCut.frequency.value = 120; lowCut.Q.value = 0;
+  panL.connect(lowCut); panR.connect(lowCut); lowCut.connect(out);
   const live = new Set();
   let last = null, current = 'Am9';
 
@@ -86,7 +88,7 @@ export function createPad(engine, params) {
         const s = c.createOscillator(); s.type = 'sawtooth'; s.frequency.value = f; s.detune.value = d + engine.driftCents();
         s.connect(g); s.start(t); kill(s);
       }
-      const tri = c.createOscillator(); tri.type = 'triangle'; tri.frequency.value = f / 2; const tg = c.createGain(); tg.gain.value = 0.35;
+      const tri = c.createOscillator(); tri.type = 'triangle'; tri.frequency.value = f / 2; const tg = c.createGain(); tg.gain.value = 0.15;
       tri.connect(tg).connect(lp); tri.start(t); kill(tri);
       if (style === 'choir') { // two vowel formants ('ah' drifting to 'oh')
         for (const [f1, f2, gain] of [[760, 560, 1], [1150, 880, 0.55], [2500, 2400, 0.15]]) {

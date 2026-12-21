@@ -170,7 +170,7 @@ void Dly::process(float* L, float* R, int n, int64_t) {
 // ───────── VERB ─────────
 void Verb::prepare(double sr, int maxBlock) {
   sr_ = sr; rv_.prepare(sr); update();
-  for (auto& h : hp_) h.set(Biquad::HP, 180, 1, sr);
+  for (auto& h : hp_) h.set(Biquad::HP, 280, 1, sr);
   wl_.assign(maxBlock, 0.f); wr_.assign(maxBlock, 0.f);
   dryS.init(std::cos(mix * PI / 2)); wetS.init(std::sin(mix * PI / 2) * 1.2);
 }
@@ -224,8 +224,8 @@ void Master::prepare(double sr, int maxBlock) {
   sr_ = sr;
   for (int c = 0; c < 2; c++) {
     hp_[c].set(Biquad::HP, 28, 0.6, sr); tone_[c].set(Biquad::LP, 18000, 0.4, sr);
-    shelf_[c].set(Biquad::HSHELF, 8500, 0, sr, -4.5); air_[c].set(Biquad::LP, 16000, 0.5, sr);
-    rhp_[c].set(Biquad::HP, 240, 1, sr); rlp_[c].set(Biquad::LP, 6500, 1, sr);
+    shelf_[c].set(Biquad::HSHELF, 8500, 0, sr, -2); clear_[c].set(Biquad::PEAK, 300, 0.9, sr, -2.5); air_[c].set(Biquad::LP, 16000, 0.5, sr);
+    rhp_[c].set(Biquad::HP, 320, 1, sr); rlp_[c].set(Biquad::LP, 6500, 1, sr);
   }
   room_.prepare(sr); room_.set(3.6, 0.6, 0.025);
   glue_.prepare(sr); glue_.thr = -16; glue_.knee = 10; glue_.ratio = 2.5; glue_.atk = 0.012; glue_.rel = 0.2; glue_.makeup = 5;
@@ -248,8 +248,8 @@ void Master::process(float* L, float* R, int n) {
     const float s = float(sendS_.next());
     sl_[i] = l * s; sr2_[i] = r * s;
     if ((toneCount_++ & 31) == 0) { const double f = toneF_.next(); tone_[0].set(Biquad::LP, f, 0.4, sr_); tone_[1] = Biquad{tone_[0].b0, tone_[0].b1, tone_[0].b2, tone_[0].a1, tone_[0].a2, tone_[1].x1, tone_[1].x2, tone_[1].y1, tone_[1].y2}; }
-    l = air_[0].process(shelf_[0].process(tone_[0].process(l)));
-    r = air_[1].process(shelf_[1].process(tone_[1].process(r)));
+    l = air_[0].process(shelf_[0].process(tone_[0].process(clear_[0].process(l))));
+    r = air_[1].process(shelf_[1].process(tone_[1].process(clear_[1].process(r))));
     L[i] = l; R[i] = r;
   }
   room_.process(sl_.data(), sr2_.data(), rl_.data(), rr_.data(), n);

@@ -128,7 +128,7 @@ struct Master {
 
  private:
   double sr_ = 44100;
-  Biquad hp_[2], tone_[2], shelf_[2], air_[2], rhp_[2], rlp_[2];
+  Biquad hp_[2], clear_[2], tone_[2], shelf_[2], air_[2], rhp_[2], rlp_[2];
   Reverb room_; Comp glue_; Limiter lim_;
   Smooth toneF_, sendS_;
   std::vector<float> sl_, sr2_, rl_, rr_;

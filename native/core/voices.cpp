@@ -295,7 +295,7 @@ void Pad::trigger(int64_t atS, const Opts& o, const Drift& dr) {
     x.gL = std::cos(px * PI / 2); x.gR = std::sin(px * PI / 2);
     const double c = clampv((o.cut >= 0 ? o.cut : cut) * (0.7 + vel * 0.4), 120.0, 16000.0);
     const double det = width * 14;
-    x.lpf.reset(c); x.lp.set(Biquad::LP, c, 0.5, sr_);
+    x.lpf.reset(c); x.lp.set(Biquad::LP, c, 0.5, sr_); x.hp.set(Biquad::HP, 120, 0, sr_); x.hp.reset();
     if (si == 0 || si == 4) {
       const double d3[3] = {-det, det * 0.3, det};
       for (int k = 0; k < 3; k++) { x.o[k].w = Osc::SAW; x.o[k].ph = rnd()(); x.det[k] = d3[k] + dr.cents(); }
@@ -371,7 +371,7 @@ void Pad::render(int64_t t0, int n, float* L, float* R) {
             double g = 0;
             for (int k = 0; k < 3; k++) g += x.o[k].next(x.f * x.det[k], sr_);
             g *= x.style == 4 ? 0.5 : 0.33;
-            const double tri = x.o[3].next(x.f / 2, sr_) * 0.35;
+            const double tri = x.o[3].next(x.f / 2, sr_) * 0.15;
             if (x.style == 4) { const double G[3] = {1, 0.55, 0.15}; double y = 0; for (int k = 0; k < 3; k++) y += x.bp[k].process(float(g)) * G[k] * 2.2; g = y; }
             s = x.lp.process(float(g + tri));
           } else if (x.style == 1) {
@@ -387,6 +387,7 @@ void Pad::render(int64_t t0, int n, float* L, float* R) {
             s = x.lp.process(float(g));
           }
         }
+        if (!x.bass) s = x.hp.process(float(s));   // the chords leave the low end to the bass
         tmp[i] = float(s * x.env.at(t) * x.hush);
       }
       for (int i = 0; i < m; i++) { L[off + i] += float(tmp[i] * x.gL); R[off + i] += float(tmp[i] * x.gR); }
