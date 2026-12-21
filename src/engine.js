@@ -14,11 +14,13 @@ export class Engine {
     this.tone.type = 'lowpass'; this.tone.frequency.value = 18000; this.tone.Q.value = 0.4;
     // de-harsh: a gentle shelf off the top and nothing above ~16 kHz, so nothing in the
     // patch (crusher aliasing, folded noise, bright grains) can turn into hiss
-    this.shelf = c.createBiquadFilter(); this.shelf.type = 'highshelf'; this.shelf.frequency.value = 8500; this.shelf.gain.value = -4.5;
+    this.shelf = c.createBiquadFilter(); this.shelf.type = 'highshelf'; this.shelf.frequency.value = 8500; this.shelf.gain.value = -2;
+    // clear: a wide, gentle dip where chords, pads and reverb tails pile up (the 'mud' around 300 Hz)
+    this.clear = c.createBiquadFilter(); this.clear.type = 'peaking'; this.clear.frequency.value = 300; this.clear.Q.value = 0.9; this.clear.gain.value = -2.5;
     this.air = c.createBiquadFilter(); this.air.type = 'lowpass'; this.air.frequency.value = 16000; this.air.Q.value = 0.5;
     this.spaceSend = c.createGain();
     this.reverb = c.createConvolver(); this.reverb.buffer = makeIR(c, 3.6, 0.6, 0.025);
-    this.revHP = c.createBiquadFilter(); this.revHP.type = 'highpass'; this.revHP.frequency.value = 240; // keep the low end dry
+    this.revHP = c.createBiquadFilter(); this.revHP.type = 'highpass'; this.revHP.frequency.value = 320; // keep the low end and the low mids dry
     this.revLP = c.createBiquadFilter(); this.revLP.type = 'lowpass'; this.revLP.frequency.value = 6500;  // dark, soft tail
     this.glue = c.createDynamicsCompressor();
     this.glue.threshold.value = -16; this.glue.knee.value = 10; this.glue.ratio.value = 2.5;
@@ -31,7 +33,7 @@ export class Engine {
 
     // scene: the preset-change fader (dip out, swap, come back in on the downbeat)
     this.scene = c.createGain();
-    this.bus.connect(this.scene).connect(this.hp); this.hp.connect(this.tone).connect(this.shelf).connect(this.air).connect(this.glue);
+    this.bus.connect(this.scene).connect(this.hp); this.hp.connect(this.clear).connect(this.tone).connect(this.shelf).connect(this.air).connect(this.glue);
     this.hp.connect(this.spaceSend).connect(this.reverb).connect(this.revHP).connect(this.revLP).connect(this.glue);
     this.glue.connect(this.limiter).connect(this.out).connect(c.destination);
     this.out.connect(this.analyser);

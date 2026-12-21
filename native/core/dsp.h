@@ -41,7 +41,7 @@ Fast& rnd();  // shared performance-time random source (engine.cpp)
 // Biquad with Web Audio's coefficient formulas (so FILT.res etc. mean the same thing:
 // lowpass/highpass Q is in dB, bandpass Q is plain Q).
 struct Biquad {
-  enum Type { LP, HP, BP, HSHELF };
+  enum Type { LP, HP, BP, HSHELF, PEAK };
   double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
   double x1 = 0, x2 = 0, y1 = 0, y2 = 0;
   void set(Type t, double f, double q, double sr, double gainDb = 0) {
@@ -56,6 +56,9 @@ struct Biquad {
     } else if (t == BP) {
       const double al = sw / (2 * std::max(1e-4, q));
       B0 = al; B1 = 0; B2 = -al; A0 = 1 + al; A1 = -2 * cw; A2 = 1 - al;
+    } else if (t == PEAK) {  // peaking EQ, plain Q
+      const double A = std::pow(10.0, gainDb / 40.0), al = sw / (2 * std::max(1e-4, q));
+      B0 = 1 + al * A; B1 = -2 * cw; B2 = 1 - al * A; A0 = 1 + al / A; A1 = -2 * cw; A2 = 1 - al / A;
     } else {  // high shelf, S = 1
       const double A = std::pow(10.0, gainDb / 40.0), al = sw / 2 * std::sqrt((A + 1 / A) * (1 / 1.0 - 1) + 2), k = 2 * std::sqrt(A) * al;
       B0 = A * ((A + 1) + (A - 1) * cw + k); B1 = -2 * A * ((A - 1) + (A + 1) * cw); B2 = A * ((A + 1) + (A - 1) * cw - k);

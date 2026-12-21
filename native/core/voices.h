@@ -87,7 +87,7 @@ class Pad {
     Osc o[4]; double det[4] = {};
     Auto env, lpf, mg, tg, part[4];
     Biquad lp, bp[3]; double fr[3][2] = {}; double frT0 = 0, frT1 = 1;
-    bool bass = false; Biquad blp;
+    bool bass = false; Biquad blp, hp;
     double hush = 1, hushK = 0; int64_t hushAt = INT64_MAX;
   };
   Note* alloc();

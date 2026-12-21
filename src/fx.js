@@ -137,7 +137,7 @@ export function createFX(engine, params) {
   // VERB — its own room, separate from the master SPACE send
   const vin = c.createGain(), vout = c.createGain(), vdry = c.createGain(), vwet = c.createGain();
   const conv = c.createConvolver(), vhp = c.createBiquadFilter();
-  vhp.type = 'highpass'; vhp.frequency.value = 180;
+  vhp.type = 'highpass'; vhp.frequency.value = 280;   // the room stays out of the bass and the low mids
   vin.connect(vdry).connect(vout); vin.connect(conv).connect(vhp).connect(vwet).connect(vout);
   const V = { mix: 0.4, size: 2.6, damp: 0.5 };
   const mixVerb = () => { vdry.gain.setTargetAtTime(Math.cos(V.mix * Math.PI / 2), now(), 0.02); vwet.gain.setTargetAtTime(Math.sin(V.mix * Math.PI / 2) * 1.2, now(), 0.02); };
