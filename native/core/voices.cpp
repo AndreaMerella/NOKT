@@ -2,6 +2,7 @@
 #include "voices.h"
 
 #include <cctype>
+#include <cstring>
 #include <map>
 #include <stdexcept>
 
@@ -406,6 +407,79 @@ void Pad::hush(int64_t at) {
   const double k = std::exp(-1.0 / (0.12 * sr_));
   for (auto& x : pool_) if (x.on) { x.hushAt = at; x.hushK = k; x.stop = std::min(x.stop, at + int64_t(sr_ * 1.2)); }
   last_ = -1;
+}
+
+}  // namespace dris
+
+namespace dris {
+
+const char* const Mono::kSoundNames[6] = {"bass", "lead", "acid", "brass", "pluck", "sub"};
+const char* const Mono::kKeys[11] = {"oct", "cut", "res", "env", "decay", "sub", "drive", "det", "attack", "release", "glide"};
+static const Mono::Sound kSounds[6] = {
+    {2, 260, 5, 2.6f, 0.22f, 0.7f, 0.35f, 5, 0.003f, 0.06f, 0},      // bass
+    {4, 900, 7, 2.2f, 0.5f, 0.2f, 0.4f, 9, 0.005f, 0.12f, 0.06f},    // lead
+    {2, 220, 18, 4, 0.16f, 0.1f, 0.7f, 0, 0.002f, 0.04f, 0.04f},     // acid
+    {3, 500, 2, 2.4f, 0.7f, 0.3f, 0.3f, 14, 0.05f, 0.2f, 0},         // brass
+    {3, 400, 10, 3.5f, 0.09f, 0.3f, 0.25f, 6, 0.002f, 0.08f, 0},     // pluck
+    {1, 120, 0, 0.8f, 0.3f, 1, 0.2f, 0, 0.004f, 0.08f, 0},           // sub
+};
+
+void Mono::define(Params& p) {
+  p.define("MONO.TONE", &tone, -4, 4, 0);
+  p.define("MONO.VOL", &vol, 0, 1.5f, 0.8f, 0, false, [this](float x) { volS_.to(x, 0.03, sr_); });
+}
+
+void Mono::trigger(int64_t atS, const Opts& o, const Drift& dr) {
+  int si = 0;
+  if (!o.sound.empty()) {
+    si = -1; std::string s = o.sound; for (auto& ch : s) ch = char(std::tolower(ch));
+    for (int i = 0; i < 6; i++) if (s == kSoundNames[i]) si = i;
+    if (si < 0) throw std::runtime_error("MONO: no sound \"" + o.sound + "\" \u2014 try bass lead acid brass pluck sub");
+  }
+  float P[11]; std::memcpy(P, &kSounds[si], sizeof P);
+  for (int k = 0; k < 11; k++) if (o.has[k]) P[k] = o.v[k];
+  const float oct = P[0], cutB = P[1], res = P[2], env = P[3], decay = P[4], sub = P[5], drv = P[6], det = P[7], att = P[8], rel = P[9], glide = P[10];
+  const double vel = clampv(double(o.vel), 0.0, 1.5), dur = std::max(0.02, o.dur), t = double(atS) / sr_;
+  const double f = (o.hz > 0 ? o.hz : 32.703) * std::pow(2.0, std::round(oct) - 1) * std::pow(2.0, (o.pitch + dr.cents() / 100) / 12);
+  const double from = lastF_ > 0 && glide > 0 && atS <= lastEnd_ + int64_t(0.25 * sr_) ? lastF_ : 0;
+  if (last_ && last_->on && lastEnd_ > atS) { last_->ck.set(1, t); last_->ck.lin(0, t + 0.008); last_->stop = std::min(last_->stop, atS + int64_t(0.01 * sr_)); }
+  Note* x = &pool_[0];
+  for (auto& n : pool_) if (!n.on) { x = &n; break; }
+  if (x->on) for (auto& n : pool_) if (n.stop < x->stop) x = &n;
+  *x = Note{};
+  x->on = true; x->start = atS; x->stop = atS + int64_t((dur + rel * 4 + 0.05) * sr_);
+  x->f = f; x->from = from; x->glide = from > 0 ? glide : 0; x->det = std::pow(2.0, det / 1200.0); x->sub = sub * 0.9; x->res = res;
+  x->o[0].w = x->o[1].w = Osc::SAW; x->o[2].w = Osc::SQUARE;
+  x->pre = 0.42 * (1 + drv * 1.5); x->g = 1 + drv * 5; x->norm = 1 / std::tanh(x->g);   // the web's WaveShaper: input clipped to ±1, then tanh
+  const double cut = clampv(cutB * std::pow(2.0, tone + (vel - 0.85) * 0.8), 30.0, 16000.0);
+  const double peak = clampv(cut * std::pow(2.0, double(env)), 30.0, 18000.0), sus = clampv(cut * std::pow(2.0, env * 0.25), 30.0, 18000.0);
+  x->lpf.reset(cut); x->lpf.set(cut, t); x->lpf.exp(peak, t + 0.004); x->lpf.target(sus, t + 0.004, std::max(0.005, decay / 3.0)); x->lpf.target(cut, t + dur, std::max(0.005, rel / 3.0));
+  const double lvl = vel * 0.7 / (1 + res * 0.03), a = std::max(0.002, double(att));
+  x->amp.reset(0); x->amp.set(0, t); x->amp.lin(lvl, t + a); x->amp.set(lvl, std::max(t + a, t + dur)); x->amp.target(0, std::max(t + a, t + dur), std::max(0.004, rel / 3.0));
+  x->ck.reset(1);
+  x->lp1.set(Biquad::LP, cut, 0, sr_); x->lp2.set(Biquad::LP, cut, res, sr_);
+  last_ = x; lastF_ = f; lastEnd_ = atS + int64_t(dur * sr_);
+}
+
+void Mono::render(int64_t t0, int n, float* L, float* R) {
+  for (auto& x : pool_) {
+    if (!x.on) continue;
+    for (int i = 0; i < n; i++) {
+      const int64_t abs = t0 + i;
+      if (abs < x.start) continue;
+      if (abs >= x.stop) { x.on = false; break; }
+      const double t = double(abs) / sr_;
+      if (((abs - x.start) & 15) == 0) { const double fc = x.lpf.at(t); x.lp1.set(Biquad::LP, fc, 0, sr_); x.lp2.set(Biquad::LP, fc, x.res, sr_); }
+      const double el = t - double(x.start) / sr_;
+      const double f = x.glide > 0 && el < x.glide ? x.from * std::pow(x.f / x.from, el / x.glide) : x.f;
+      double s = x.o[0].next(f, sr_) + x.o[1].next(f * x.det, sr_) * 0.8 + (x.sub > 0 ? x.o[2].next(f * 0.5, sr_) * x.sub : 0);
+      s = std::tanh(clampv(s * x.pre, -1.0, 1.0) * x.g) * x.norm;
+      s = x.lp2.process(x.lp1.process(float(s)));
+      const float y = float(s * x.amp.at(t) * x.ck.at(t));
+      L[i] += y; R[i] += y;
+    }
+  }
+  for (int i = 0; i < n; i++) { const float g = float(volS_.next()); L[i] *= g; R[i] *= g; }
 }
 
 }  // namespace dris

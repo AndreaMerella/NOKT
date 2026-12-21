@@ -16,6 +16,7 @@ export function chains(map) {
     if (![...set].some((c) => c.startsWith(fx + '>'))) set.add(`${fx}>${fx === 'VERB' ? 'OUT' : 'VERB'}`);
   }
   if (!map.PAD && ![...set].some((c) => c.startsWith('PAD>'))) set.add('PAD>VERB');
+  if (!map.MONO && ![...set].some((c) => c.startsWith('MONO>'))) set.add('MONO>OUT');   // the synth: dry unless a chain says otherwise
   set.add('KIT>OUT');
   return [...set].map((c) => c.split('>'));
 }

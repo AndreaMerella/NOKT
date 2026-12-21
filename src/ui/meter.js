@@ -6,7 +6,7 @@
 // check(), every frame, watches cheaply even while the meter is closed (the master, the limiter, and the
 // drive inputs only): it says how hot the master is (for the scope's colour) and lights the warning spy
 // (#hot): a dot that appears and blinks only when something runs hot, and opens the meter on click.
-const ORDER = ['HIT', 'SUB', 'BAND', 'GRAIN', 'PAD', 'RADIO'];
+const ORDER = ['HIT', 'SUB', 'BAND', 'GRAIN', 'PAD', 'MONO', 'RADIO'];
 const FLOOR = -48, HOLD = 1500, DRIVE_HOT = 1.8;   // drive input above 1.8x full scale: heavy saturation
 const dB = (x) => (x > 1e-6 ? 20 * Math.log10(x) : -120);
 const peakOf = (an, buf) => { an.getFloatTimeDomainData(buf); let p = 0; for (let i = 0; i < buf.length; i++) { const a = Math.abs(buf[i]); if (a > p) p = a; } return p; };

@@ -33,7 +33,7 @@
 namespace dris {
 
 // graph node ids: sources, effects (FX_ORDER), OUT
-enum NodeId { N_HIT, N_SUB, N_BAND, N_GRAIN, N_PAD, N_FX0, N_OUT = N_FX0 + FX_COUNT, N_COUNT };
+enum NodeId { N_HIT, N_SUB, N_BAND, N_GRAIN, N_PAD, N_MONO, N_FX0, N_OUT = N_FX0 + FX_COUNT, N_COUNT };
 const char* nodeName(int id);
 int nodeIndex(const std::string& upperName);
 
@@ -175,7 +175,7 @@ class Engine {
 
   Params params_;
   Archaeology arch_;
-  Pad pad_;
+  Pad pad_; Mono mono_;
   DrisFx fold_, crush_, stut_;
   Chop chop_; Filt filt_; Dly dly_; Verb verb_;
   Fx* fx_[FX_COUNT] = {};

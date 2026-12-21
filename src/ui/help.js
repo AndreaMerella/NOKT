@@ -100,6 +100,12 @@ chords('Am9 Fmaj7', { energy: [0, 0.5] })                       // only while it
 wob('4 8 - 16', { energy: 0.8 })                                 // the top
 set('FILT.cut', 300 + energy() * 6000)`],
   ['Put the bass in the key of the chords', `key('E'); chords('Em - Fmaj7 -', { style: 'pad', bars: 2 })`],
+  ['A fat analog bass line (the MONO synth)', `key('F')
+seq('MONO', '0 . 0 12 | . 0 3 . | 0 . 0 10 | . 7 5 3', { sound: 'bass' })`],
+  ['An acid line that slides, its filter sweeping', `seq('MONO', '0 0 12 0 | 3 0 15 0 | 0 _ 12 0 | 10 0 7 [3 5]', { sound: 'acid' })
+set('MONO.tone', '-1 0 1 2', { glide: true, bars: 2 })   // the filter, in octaves`],
+  ['A lead that holds its notes and glides between them', `seq('MONO', '7 _ _ _ | 5 _ 3 _ | 2 _ _ _ | 0 _ _ .', { sound: 'lead', bars: 2 })   // _ holds the note`],
+  ['Shape the synth yourself', `seq('MONO', '0 . 3 . | 5 . 3 0', { sound: 'pluck', cut: 600, res: 14, env: 3, decay: 0.12, det: 12 })`],
   ['A deep sub that slides between notes (no wobble)', `wob('0 - - - | - - - . | . . 0 - | - - 0 -', { notes: '0 0 -2 0', glide: 0.12 })`],
   ['A halftime beat cut from the break: snare on 3', `slices('. . . . | . . . . | 4 . . . | . . . .')`],
   ['A slow, heavy wobble bass', `wob('2 - - - | 4 - 8 - | 2 - - - | 8t - 16 -', { notes: '0 0 0 0 -2 -2', cut: 120, res: 8 })`],
@@ -153,6 +159,7 @@ That line plays SUB on beat 1 and beat 3.</p>
 <tr><td><code>x(3,8)</code></td><td>3 hits spread over 8 steps</td><td><code>[x x]</code></td><td>two hits squeezed into one step</td></tr>
 <tr><td><code>&lt;0 7 -5&gt;</code></td><td>one of them each bar, in turn</td><td><code>x(5,16,2)</code></td><td>the same spread, turned by 2</td></tr>
 <tr><td><code>k s h</code></td><td>in <code>slices()</code>: the kick, snare, hat found in the source</td><td><code>k2</code></td><td>the second-strongest kick</td></tr>
+<tr><td><code>0 _ _</code></td><td><code>_</code> holds the note before it on (MONO, wob)</td><td><code>2k</code></td><td>in a knob: 2000</td></tr>
 </table>
 <p><b>Click the steps:</b> put the cursor inside a pattern and its steps appear under the line. Click to add or remove a hit, drag to paint, <kbd>Shift</kbd>+click to accent.</p>
 <p><b>ENERGY:</b> the fader on the code pane. Add <code>{ energy: 0.6 }</code> to a line and it plays from 0.6 up; <code>{ energy: [0, 0.3] }</code> plays only below 0.3. Write the whole track once, then perform it with one hand.</p>
@@ -230,7 +237,7 @@ export function codeGuide({ insert }) {
 
 // ───────────── live line explainer ─────────────
 const WHO = { SUB: 'the kick / sub', HIT: 'the hit (snare)', BAND: 'the melody voice', GRAIN: 'the grain texture', STUT: 'the stutter effect', KIT: 'the classic drum kit',
-  BROWN: 'the low noise voice', WHITE: 'the bright noise voice', CRACK: 'the crackle voice', PINK: 'the pitched noise voice', READ: 'the byte reader', SCAN: 'the byte scanner', BIT: 'the bit voice', PAD: 'the chords' };
+  BROWN: 'the low noise voice', WHITE: 'the bright noise voice', CRACK: 'the crackle voice', PINK: 'the pitched noise voice', READ: 'the byte reader', SCAN: 'the byte scanner', BIT: 'the bit voice', PAD: 'the chords', MONO: 'the synth (MONO)' };
 const str = (s) => { const m = /^\s*(['"`])([\s\S]*?)\1/.exec(s); return m ? m[2] : null; };
 function describePattern(p) {
   const toks = p.replace(/\|/g, ' ').trim().split(/\s+/).filter(Boolean);
@@ -280,6 +287,7 @@ export function explain(line) {
     if (m[1] === 'shift') return `${when}: rotate ${v ? v[1] : 'a voice'}'s pattern so it lands differently`;
     if (m[1] === 'rewire') return `${when}: move one cable in the patch`;
   }
+  if (/^(?:seq|p)\(\s*['"]MONO/i.test(l)) return `MONO: the analog-style synth, one note at a time — each number is a note (semitones from the key), _ holds it on, . is silence${/sound:\s*['"](\w+)/.test(l) ? ` · the "${/sound:\s*['"](\w+)/.exec(l)[1]}" sound` : ' · the "bass" sound'}`;
   if (/^wob\(/.test(l)) return 'wob: a wobble bass on SUB — each number is a held note whose filter opens and closes that many times per bar (8 = eighths, 4t = quarter triplets), restarting on every note (0 = a plain sub, no wobble); . is silence, - holds the note';
   if (/song\(/.test(l)) return 'song: names the part playing now (intro, drop…), counted in bars from when the piece was loaded; after the last part it starts again from the top';
   if (/^key\(/.test(l)) return 'key: from here on the sub, the bass and the melody play in this key, so they agree with the chords';

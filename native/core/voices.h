@@ -100,4 +100,31 @@ class Pad {
 
 extern const char* const kPadStyles[5];
 
+// MONO: the analog-style synth, one note at a time (as src/mono.js). Two saws (the second detuned) and a square
+// an octave down, driven into two resonant low-passes in a row, with a filter envelope; a new note cuts the last
+// one, and with glide slides in from its pitch.
+class Mono {
+ public:
+  float tone = 0, vol = 0.8f;
+  struct Sound { float oct, cut, res, env, decay, sub, drive, det, attack, release, glide; };
+  struct Opts { std::string sound; double dur = 0.2, hz = 0; float vel = 0.85f, pitch = 0; float v[11]; bool has[11] = {}; };
+  static const char* const kSoundNames[6];
+  static const char* const kKeys[11];   // the per-line values, in Sound order: oct cut res env decay sub drive det attack release glide
+  void define(Params& p);
+  void prepare(double sr) { sr_ = sr; volS_.init(vol); }
+  void trigger(int64_t at, const Opts& o, const Drift& d);   // throws on an unknown sound
+  void render(int64_t t0, int n, float* L, float* R);
+  void hush() { for (auto& x : pool_) x.on = false; lastF_ = 0; lastEnd_ = -1; }
+
+ private:
+  struct Note {
+    bool on = false; int64_t start = 0, stop = 0;
+    double f = 110, from = 0, glide = 0, det = 0, sub = 0, pre = 1, g = 1, norm = 1, res = 0;
+    Osc o[3]; Biquad lp1, lp2; Auto lpf, amp, ck;
+  };
+  std::array<Note, 6> pool_;
+  double sr_ = 44100, lastF_ = 0; int64_t lastEnd_ = -1; Note* last_ = nullptr;
+  Smooth volS_;
+};
+
 }  // namespace dris
