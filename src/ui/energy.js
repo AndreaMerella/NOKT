@@ -3,17 +3,27 @@
 // where the lines of the code come in; lines that are out are dimmed in the code.
 // Drag it, scroll on it, use the arrow keys when it has focus; double-click goes back to full. MIDI LEARN finds it.
 
-// where the lines of the code come in: [{ line, lo, hi }]
+// where the lines of the code come in: [{ line, lo, hi, def }] — written on the line ({ energy: 0.6 }), or named
+// once and used by name: const DRUMS = { energy: 0.45 } … slices('…', { bars: 4, ...DRUMS }) or seq('SUB', kick, DRUMS)
+const GATE = /\benergy\s*:\s*(\[\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\]|[\d.]+)/;
+const range = (m) => { const lo = m[2] != null ? +m[2] : +m[1], hi = m[3] != null ? +m[3] : 1; return Number.isFinite(lo) && Number.isFinite(hi) ? { lo, hi } : null; };
 export function gatesOf(code) {
-  const out = [];
-  code.split('\n').forEach((l, line) => {
-    const t = l.replace(/\/\/.*$/, '');
-    const m = /\benergy\s*:\s*(\[\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\]|[\d.]+)/.exec(t);
-    if (!m) return;
-    const lo = m[2] != null ? +m[2] : +m[1], hi = m[3] != null ? +m[3] : 1;
-    if (Number.isFinite(lo) && Number.isFinite(hi)) out.push({ line, lo, hi });
+  const lines = code.split('\n').map((l) => l.replace(/\/\/.*$/, '')), named = {}, out = [];
+  lines.forEach((t, line) => {
+    const d = /\bconst\s+([A-Za-z_$][\w$]*)\s*=\s*\{([^}]*)\}/.exec(t);
+    const m = d && GATE.exec(d[2]);
+    if (m && range(m)) { named[d[1]] = range(m); out.push({ line, ...range(m), def: true }); }
   });
-  return out;
+  const names = Object.keys(named);
+  const use = names.length ? new RegExp(`(?:\\.\\.\\.|,\\s*)(${names.join('|')})\\b`) : null;
+  lines.forEach((t, line) => {
+    if (out.some((g) => g.line === line)) return;
+    const m = GATE.exec(t), r = m && range(m);
+    if (r) { out.push({ line, ...r }); return; }
+    const u = use && use.exec(t);
+    if (u) out.push({ line, ...named[u[1]] });
+  });
+  return out.sort((a, b) => a.line - b.line);
 }
 
 export function energyFader(node, params, { onChange } = {}) {

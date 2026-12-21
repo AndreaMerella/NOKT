@@ -185,7 +185,7 @@ export class Editor {
   // veil the lines that are out at this energy: gates = [{ line, lo, hi }]
   dim(gates, energy) {
     const lh = this._lh || (this._lh = parseFloat(getComputedStyle(this.hl).lineHeight) || 19);
-    const out = gates.filter((g) => energy < g.lo - 1e-6 || energy > g.hi + 1e-6).map((g) => g.line);
+    const out = gates.filter((g) => !g.def && (energy < g.lo - 1e-6 || energy > g.hi + 1e-6)).map((g) => g.line);
     const key = out.join(',');
     if (key === this._dimKey) return; this._dimKey = key;
     this.dimIn.textContent = '';
