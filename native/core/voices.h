@@ -90,6 +90,7 @@ class Pad {
     Biquad lp, bp[3]; double fr[3][2] = {}; double frT0 = 0, frT1 = 1;
     bool bass = false; Biquad blp, hp;
     double hush = 1, hushK = 0; int64_t hushAt = INT64_MAX;
+    int key = -1;   // the note (and transposition) it plays: a new strike of the same note damps this one
   };
   Note* alloc();
   std::vector<int> voice(int root, const std::vector<int>& iv, int oct);

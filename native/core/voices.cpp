@@ -335,9 +335,18 @@ void Pad::trigger(int64_t atS, const Opts& o, const Drift& dr) {
   const int n = int(notes.size());
   for (int i = 0; i < n; i++) {
     const double tt = t + (si == 1 ? i * 0.006 : 0), f = midiToFreq(notes[i] + tr) * std::pow(2.0, dr.cents() / 1200);
-    Note& x = *alloc();
-    x = Note(); x.on = true; x.style = si; x.f = f;
     const double a = o.attack >= 0 ? o.attack : (si == 0 || si == 4 ? attack : si == 1 ? 0.004 : 0.002);
+    // a new strike of a note damps the one still ringing (as pad.js): crossfaded over the new attack, so held
+    // pads don't dip, and fast rhythms can't pile up tails (glass on 16ths: 96 notes, 1.4x realtime, before)
+    const int key = notes[i] * 1000 + int(std::lround(tr * 10));
+    const int64_t s0 = int64_t(tt * sr_);
+    const double tau = std::max(0.015, a / 3);
+    for (auto& y : pool_)
+      if (y.on && !y.bass && y.key == key && y.start <= s0 && y.hushAt > s0) {
+        y.hushAt = s0; y.hushK = std::exp(-1.0 / (tau * sr_)); y.stop = std::min(y.stop, s0 + int64_t(tau * 7 * sr_) + 1);
+      }
+    Note& x = *alloc();
+    x = Note(); x.on = true; x.style = si; x.f = f; x.key = key;
     const double rel = o.release >= 0 ? o.release : release;
     const double peak = vel * 0.5 / std::sqrt(double(n)), end = tt + dur;
     x.start = int64_t(tt * sr_); x.stop = int64_t((end + rel * 1.5 + 0.1) * sr_);
