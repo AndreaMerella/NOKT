@@ -151,7 +151,9 @@ export class Engine {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('this browser cannot open the microphone (it needs https or localhost)');
     const audio = line
       ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 }, latency: { ideal: 0 } }
-      : { echoCancellation: true, noiseSuppression: false, autoGainControl: false };
+      // not played back (phones): no voice processing either. On an iPhone it turns the music down, and
+      // closing the mic does not bring it back; with nothing played back there is no echo to cancel
+      : { echoCancellation: monitor, noiseSuppression: false, autoGainControl: false };
     if (deviceId) audio.deviceId = { exact: deviceId };
     let stream;
     await audioSession(this.ctx, true);

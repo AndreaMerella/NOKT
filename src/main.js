@@ -16,6 +16,7 @@ import { createLive } from './ui/live.js';
 import { foldHints } from './ui/tips.js';
 import { createGuide } from './ui/guide.js';
 import { createVideo, PHONE } from './ui/video.js';
+import { BUILD } from './version.js';
 import { createKit } from './kit.js';
 import { compile, runCycle } from './lang.js';
 import { openLink, patchLink, LANG_VERSION } from './link.js';
@@ -1146,5 +1147,8 @@ function frame() {
     });
   } else {
     log(last ? 'welcome back — your last session is restored · SPACE to play · ? for the tour' : 'NOKT ready — pick a STYLE, then a preset or ⚄ RANDOM · ? = tour');
+    log(`NOKT build ${BUILD}`);
+    // a newer build already downloaded (an installed app is resumed, not reopened): say how to get it
+    if (window.caches) caches.keys().then((ks) => { const n = Math.max(0, ...ks.map((k) => +(/^nokt-v(\d+)$/.exec(k) || [])[1] || 0)); if (n > BUILD) log(`↻ build ${n} is downloaded: close NOKT completely and open it again`, 'warn'); }).catch(() => {});
   }
 })();
