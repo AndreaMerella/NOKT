@@ -900,23 +900,76 @@ seq('SUB', 'X . . . | . . . . | X . . . | . . . .')   // a kick to start from
   evaluate(editor.value);
   $('#editor textarea').focus();
 };
-// + buttons: one line each, written the way you would type it
+// + buttons: one line each, written the way you would type it, in the key of what plays (key(…), else the
+// first chord, else A). Press the same + again for another take: its line is replaced, not stacked. BACK undoes.
+const NOTE = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+const PC = { C: 0, 'C#': 1, DB: 1, D: 2, 'D#': 3, EB: 3, E: 4, F: 5, 'F#': 6, GB: 6, G: 7, 'G#': 8, AB: 8, A: 9, 'A#': 10, BB: 10, B: 11 };
+function keyOf(code) {
+  const src = code.replace(/\/\/.*$/gm, '');
+  const k = /\bkey\(\s*['"]([A-Ga-g][#b]?)/.exec(src) || /\bchords\(\s*['"]\s*([A-Ga-g][#b]?)/.exec(src);
+  const n = k ? k[1][0].toUpperCase() + (k[1][1] || '') : 'A';
+  return PC[n.toUpperCase()] != null ? n : 'A';
+}
+const chordAt = (key, up, kind) => NOTE[(PC[key.toUpperCase()] + up) % 12] + kind;
 const ADD = [
-  ['KICK', 'a kick on the beat', `seq('SUB', 'X . . . | X . . . | X . . . | X . . .')`],
-  ['SNARE', 'a snare on 2 and 4', `seq('HIT', '. . . . | X . . . | . . . . | X . . .')`],
-  ['HATS', 'running hats', `seq('GRAIN', 'x x x x | x x x x | x x x x | x x x x', { vel: 0.6 })`],
-  ['BASS', 'a bassline in A, like the chords (numbers are semitones)', `seq('SUB', '0 . . 0 | . . 3 . | 0 . . . | 7 . 5 .', { key: 'A' })`],
-  ['WOBBLE', 'a wobble bass in A (numbers are wobbles per bar)', `wob('4 - 8 - | 8t - 16 -', { notes: '0 0 -2 3', key: 'A' })`],
-  ['CHORDS', 'four chords, one per bar', `chords('Am9 Fmaj7 C G', { style: 'pad' })`],
-  ['MELODY', 'a melody sung from the sound', `seq('BAND', '0 . 3 . | 7 . . . | 5 . 3 . | 0 . . .')`],
-  ['BREAK', 'the source cut into 16 slices, in order', `slices('0 1 2 3 | 4 5 6 7 | 8 9 10 11 | 12 13 14 15')`],
-  ['VOICE', 'your own words on the radio, every 4 bars (live voice)', `every(4, () => radio('This is NOKT. Do you copy?', { as: 'control' }))`],
-  ['RADIO', 'intercepted transmissions over the beat, one every 2 bars', `every(2, () => radio(choose(['numbers', 'tower', 'nightjar']), { stutter: choose([0, 0, 2, 3]) }))`],
-  ['SPREAD', '5 hits spread evenly over the bar', `seq('GRAIN', 'x(5,16)')`],
+  ['KICK', 'a kick', () => [
+    `seq('SUB', 'X . . . | X . . . | X . . . | X . . .')   // four on the floor`,
+    `seq('SUB', 'X . . . | . . . . | X . . . | . . . .')   // half time`,
+    `seq('SUB', 'X . . . | . . X . | . . X . | . . . .')   // broken`,
+    `seq('SUB', 'X . . X | . . X . | . . . . | X . . .')   // syncopated`]],
+  ['SNARE', 'a snare', () => [
+    `seq('HIT', '. . . . | X . . . | . . . . | X . . .')   // on 2 and 4`,
+    `seq('HIT', '. . . . | . . . . | X . . . | . . . .')   // half time, on 3`,
+    `seq('HIT', '. . . . | X . . x?0.4 | . . x?0.3 . | X . . .')   // with ghost notes`]],
+  ['HATS', 'hats', () => [
+    `seq('GRAIN', 'x x x x | x x x x | x x x x | x x x x', { vel: 0.6 })   // running 16ths`,
+    `seq('GRAIN', '. . x . | . . x . | . . x . | . . x .', { vel: 0.7 })   // on the offbeat`,
+    `seq('GRAIN', 'x . x x | x . x x*2 | x . x x | x x*3 x x', { vel: 0.55 })   // with rolls`]],
+  ['BASS', 'a bassline on SUB', (k) => [
+    `seq('SUB', '0 . . 0 | . . 3 . | 0 . . . | 7 . 5 .', { key: '${k}', follow: true })   // numbers are semitones`,
+    `seq('SUB', '0 _ _ _ | . . . . | 0 _ . 0 | . . -2 _', { key: '${k}', follow: true })   // long and deep (_ holds)`,
+    `seq('SUB', '0 . 0 . | 0 . 0 12 | 0 . 0 . | 10 . 7 .', { key: '${k}', follow: true })   // driving`]],
+  ['SYNTH', 'a synth line (the SYNTH card picks its sound)', (k) => [
+    `seq('MONO', '0 . 0 12 | . 0 3 . | 0 . 0 10 | . 7 5 3', { key: '${k}', follow: true })   // a bassline`,
+    `seq('MONO', '0 0 12 0 | 3 0 15 0 | 0 _ 12 0 | 10 0 7 [3 5]', { key: '${k}', follow: true, sound: 'acid' })   // acid`,
+    `seq('MONO', '12 _ _ _ | 10 _ 7 _ | 15 _ _ _ | 12 _ _ .', { key: '${k}', follow: true, sound: 'lead', bars: 2 })   // a held lead`,
+    `seq('MONO', '0 7 12 7 | 3 7 15 7 | 0 7 12 7 | 10 7 3 7', { key: '${k}', follow: true, sound: 'pluck' })   // an arpeggio`]],
+  ['WOBBLE', 'a wobble bass (numbers are wobbles per bar)', (k) => [
+    `wob('4 - 8 - | 8t - 16 -', { notes: '0 0 -2 3', key: '${k}' })`,
+    `wob('2 - - - | 8 - 4 -', { notes: '0 0 0 -2', key: '${k}' })   // slow, then faster`,
+    `wob('16 8 16 8 | 8t - 4 -', { notes: '0 3 0 -2', key: '${k}' })   // busy`]],
+  ['CHORDS', 'four chords, one per bar', (k) => [
+    `chords('${chordAt(k, 0, 'm9')} ${chordAt(k, 8, 'maj7')} ${chordAt(k, 3, '')} ${chordAt(k, 10, '')}', { style: 'pad' })`,
+    `chords('${chordAt(k, 0, 'm7')} ${chordAt(k, 5, 'm7')} ${chordAt(k, 10, '7')} ${chordAt(k, 3, 'maj7')}', { style: 'keys', rhythm: 'x . . x | . . x . | . x . . | x . . .' })`,
+    `chords('${chordAt(k, 0, 'm9')} - ${chordAt(k, 8, 'maj9')} -', { style: 'choir', bars: 2 })   // - holds a chord`]],
+  ['MELODY', 'a melody sung from the sound', () => [
+    `seq('BAND', '0 . 3 . | 7 . . . | 5 . 3 . | 0 . . .')`,
+    `seq('BAND', '. . 7 . | . 10 . . | 12 . . 7 | . . 5 .', { bars: 2 })`,
+    `seq('BAND', '12 . 7 . | 3 . 7 . | 12 . 15 . | 10 . 7 .')`]],
+  ['BREAK', 'the source cut into 16 slices', () => [
+    `slices('0 1 2 3 | 4 5 6 7 | 8 9 10 11 | 12 13 14 15')   // in order`,
+    `slices('0 1 2 3 | 4 5 6 7 | 0 1 10 11 | 12 12*2 14 15')   // edited`,
+    `slices('0 . 2 3 | 4 . 6 7 | 8 9 . 11 | 12*4 13 14 15')   // with gaps and a roll`]],
+  ['VOICE', 'your own words on the radio, every 4 bars (live voice)', () => [`every(4, () => radio('This is NOKT. Do you copy?', { as: 'control' }))`]],
+  ['RADIO', 'intercepted transmissions over the beat, one every 2 bars', () => [`every(2, () => radio(choose(['numbers', 'tower', 'nightjar']), { stutter: choose([0, 0, 2, 3]) }))`]],
+  ['SPREAD', 'hits spread evenly over the bar', () => [`seq('GRAIN', 'x(5,16)')`, `seq('GRAIN', 'x(3,8)')`, `seq('GRAIN', 'x(7,16)')`]],
 ];
-for (const [name, what, code] of ADD) {
-  const b = document.createElement('button'); b.className = 'btn mini'; b.textContent = `+ ${name}`; b.title = `${what}:\n${code}`;
-  b.onclick = () => addLines(code, what);
+const plusTake = {};   // which take each + is on
+function addPlus(name, what, takes) {
+  const k = keyOf(editor.value), list = takes(k), i = (plusTake[name] = ((plusTake[name] ?? -1) + 1) % list.length);
+  const tag = `// + ${name}`, re = new RegExp(`\\n${tag.replace(/[+]/g, '\\+')}[^\\n]*\\n[^\\n]*`);
+  remember(editor.value);
+  const block = `\n${tag}${list.length > 1 ? ` (${i + 1}/${list.length}: press + ${name} again for another)` : ''}\n${list[i]}`;
+  if (re.test(editor.value)) editor.value = editor.value.replace(re, block);   // the same + again: the next take
+  else editor.value = editor.value.replace(/\s*$/, '') + '\n' + block + '\n';
+  if (!clock.playing) startTransport();
+  evaluate(editor.value);
+  log(`+ ${name}${list.length > 1 ? ` · take ${i + 1} of ${list.length}` : ''}${/key: '/.test(list[i]) || name === 'CHORDS' ? ` · in ${k}` : ''}`, 'ok');
+}
+for (const [name, what, takes] of ADD) {
+  const b = document.createElement('button'); b.className = 'btn mini'; b.textContent = `+ ${name}`;
+  b.title = `${what} — press again for another take:\n${takes('A')[0]}`;
+  b.onclick = () => addPlus(name, what, takes);
   $('#add-row').append(b);
 }
 // SAY (LIVE row): type words and press SAY or Enter: they are spoken on the radio on the next beat, over
