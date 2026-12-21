@@ -38,6 +38,20 @@ export class Engine {
     this.glue.connect(this.limiter).connect(this.out).connect(c.destination);
     this.out.connect(this.analyser);
 
+    // bass you can hear on a phone: its speaker makes almost nothing below ~150 Hz, so a sub at 50 Hz is silent.
+    // The low end is bent (its harmonics at 2x 3x 4x the note) and a little of that, 150-700 Hz, joins the mix:
+    // the ear hears the missing low note from them. Off until bassHarmonics(amount) turns it on (phones).
+    this.bhLP = c.createBiquadFilter(); this.bhLP.type = 'lowpass'; this.bhLP.frequency.value = 130; this.bhLP.Q.value = 0.6;
+    this.bhLP2 = c.createBiquadFilter(); this.bhLP2.type = 'lowpass'; this.bhLP2.frequency.value = 130; this.bhLP2.Q.value = 0.6;
+    this.bhPre = c.createGain(); this.bhPre.gain.value = 4;
+    this.bhSh = c.createWaveShaper(); this.bhSh.oversample = '2x';
+    { const n = 2048, cu = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; cu[i] = 0.6 * Math.tanh(2 * x) + 0.4 * (Math.abs(x) - 0.5); } this.bhSh.curve = cu; }   // odd + even harmonics
+    this.bhHP = c.createBiquadFilter(); this.bhHP.type = 'highpass'; this.bhHP.frequency.value = 150; this.bhHP.Q.value = 0.7;
+    this.bhHP2 = c.createBiquadFilter(); this.bhHP2.type = 'highpass'; this.bhHP2.frequency.value = 150; this.bhHP2.Q.value = 0.7;
+    this.bhTop = c.createBiquadFilter(); this.bhTop.type = 'lowpass'; this.bhTop.frequency.value = 700; this.bhTop.Q.value = 0.5;
+    this.bh = c.createGain(); this.bh.gain.value = 0;
+    this.air.connect(this.bhLP).connect(this.bhLP2).connect(this.bhPre).connect(this.bhSh).connect(this.bhHP).connect(this.bhHP2).connect(this.bhTop).connect(this.bh).connect(this.glue);
+
     // tail: the echo-out between two presets. The old music is fed into a tape echo for its last beat;
     // the echo sits after the scene fader, so its repeats keep ringing across the swap into the new one
     this.tailIn = c.createGain(); this.tailIn.gain.value = 0;
@@ -93,6 +107,8 @@ export class Engine {
     };
   }
 
+  // phones: how much of the bass harmonics joins the mix (0 = off)
+  bassHarmonics(amount) { this.bh.gain.setTargetAtTime(Math.max(0, amount), this.ctx.currentTime, 0.05); }
   resume() { return this.ctx.state === 'running' ? Promise.resolve() : this.ctx.resume(); }
   get now() { return this.ctx.currentTime; }
   // run fn when the audio clock reaches `time` (for UI + control-rate changes)
