@@ -789,7 +789,7 @@ export function randomPatch(genre, keep = {}) {
   const L = [];
   const add = (...x) => L.push(...x);
   add(`// RANDOM ${GENRES.find((x) => x.id === id).label || id} #${seed} — ${src}${fx.length ? ' (' + fx.join(' + ') + ')' : ''} · ${bpm} bpm`,
-    `// press RANDOM again for another, or change a line and press Ctrl/Cmd+Enter`, `bpm(${bpm})`,
+    `// press RANDOM again for another, or change a line and press ▶ RUN (Ctrl/Cmd+Enter)`, `bpm(${bpm})`,
     `source('${src}', ${seed}${fx.length ? `, [${fx.map((t) => `'${t}'`).join(', ')}]` : ''})`, '');
   if (g.deep) add(`key('${prog.match(/^[A-G][#b]?/)[0]}')  // the sub and the melody play in the key of the chords`, '');
   if (withChords) {

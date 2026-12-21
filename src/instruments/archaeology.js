@@ -414,7 +414,7 @@ function fromB64(b64) {
 }
 
 const DEFAULT_CODE = `// SPECTRAL ARCHAEOLOGY — every voice is carved from the SOURCE above.
-// Change anything, then Ctrl/Cmd+Enter: it switches on the next bar. Stuck? HOW TO CODE ↑
+// Change anything, then ▶ RUN (Ctrl/Cmd+Enter): it switches on the next bar. Stuck? HOW TO CODE ↑
 bpm(84)
 
 chords('Am9 Fmaj7 Cmaj9 G6', { style: 'pad', bars: 2 })   // the harmony
