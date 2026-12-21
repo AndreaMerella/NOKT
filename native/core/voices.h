@@ -38,7 +38,7 @@ int voiceIndex(const std::string& upperName);  // -1 if not a voice
 
 class Archaeology {
  public:
-  struct V { float pos, len, tone, cut, peak, q, spray, dens, size, pitch, vol, rev; };
+  struct V { float pos, len, tone, cut, peak, q, spray, dens, size, pitch, vol, rev, atk, hold; };   // atk/hold: HIT SUB BAND envelope
   std::array<V, V_COUNT> v{};
   SampleRef smp;
 
@@ -107,6 +107,8 @@ extern const char* const kPadStyles[5];
 class Mono {
  public:
   float tone = 0, vol = 0.8f, sound = 0;   // sound: of lines that name none (0 bass … 5 sub)
+  // hands-on, on top of every sound (as mono.js): resonance added, filter env / decay / release ×, attack added (s), glide (0 = the sound's own)
+  float mRes = 0, mEnv = 1, mDecay = 1, mGlide = 0, mAttack = 0, mRelease = 1;
   struct Sound { float oct, cut, res, env, decay, sub, drive, det, attack, release, glide; };
   struct Opts { std::string sound; double dur = 0.2, hz = 0; float vel = 0.85f, pitch = 0; float v[11]; bool has[11] = {}; };
   static const char* const kSoundNames[6];
