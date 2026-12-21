@@ -160,6 +160,9 @@ class Engine {
 
   double sr_ = 44100; int maxBlock_ = 512;
   int64_t now_ = 0;  // samples since prepare
+  // kick sidechain (as mixer.js duck): BAND GRAIN PAD MONO dip by MIX.SUB.DUCK under each kick
+  float duckAmt_ = 0.35f; double duckG_ = 1; int64_t duckAt_[64] = {}; float duckD_[64] = {}; int duckW_ = 0, duckR_ = 0; int64_t duckK_ = -1; float duckCur_ = 0;
+  void duckRender(int64_t t0, int m);
   double stepPos_ = 0; double lastHostPos_ = -1;
   // preset change while playing (as engine.js sceneDip/sceneRise): 1 = fading out, 2 = loaded, waiting
   // for the downbeat, 3 = fading back in from riseAt_

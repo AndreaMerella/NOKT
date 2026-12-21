@@ -10,6 +10,8 @@ const db = (d) => (d <= -59.5 ? 0 : Math.pow(10, d / 20));
 // below what they need (no mud, more headroom), and SUB sits 3 dB back so the rest can be heard.
 // Mirrored in native/core/mixer.cpp (kClean) so the plugin sounds the same.
 export const CLEAN = { HIT: { hp: 50, drive: 1.4 }, SUB: { trim: -3, drive: 1.3 }, BAND: { hp: 150 }, GRAIN: { hp: 220 }, PAD: { hp: 35 }, MONO: { hp: 30 } };
+// the channels that dip under each kick (sidechain), and how: down in 3 ms, back over ~90 ms after 12 ms
+export const DUCKED = new Set(['BAND', 'GRAIN', 'PAD', 'MONO']);
 export const DRIVE_MAKEUP = 1.12;   // +1 dB after the drive (mirrored in native mixer.cpp)
 // the curve covers inputs from -2 to 2 (the shaper is fed at half level)
 function driveCurve(k) { const n = 4096, a = new Float32Array(n); for (let i = 0; i < n; i++) { const x = ((i / (n - 1)) * 2 - 1) * 2; a[i] = (Math.tanh(k * x) / k) * DRIVE_MAKEUP; } return a; }
@@ -18,7 +20,7 @@ export class Mixer {
   constructor(engine, params) {
     const c = (this.c = engine.ctx);
     this.engine = engine; this.params = params; this.strips = new Map();
-    this.v = { roomLevel: 0, roomSize: 2.8, echoLevel: 0, echoFb: 0.38, master: 0 };
+    this.v = { roomLevel: 0, roomSize: 2.8, echoLevel: 0, echoFb: 0.38, master: 0, duck: 0.35 };
     // ROOM return
     this.roomIn = c.createGain();
     this.roomHp = c.createBiquadFilter(); this.roomHp.type = 'highpass'; this.roomHp.frequency.value = 220;
@@ -72,6 +74,7 @@ export class Mixer {
     if (cl.hp) { s.hp = c.createBiquadFilter(); s.hp.type = 'highpass'; s.hp.frequency.value = cl.hp; s.hp.Q.value = 0; head = head.connect(s.hp); }
     if (cl.trim) { s.trim = c.createGain(); s.trim.gain.value = db(cl.trim); head = head.connect(s.trim); }
     if (cl.drive) { s.half = c.createGain(); s.half.gain.value = 0.5; s.sat = c.createWaveShaper(); s.sat.curve = driveCurve(cl.drive); s.sat.oversample = '2x'; head = head.connect(s.half).connect(s.sat); }
+    if (DUCKED.has(id)) { s.duck = c.createGain(); head = head.connect(s.duck); }
     head.connect(s.gain).connect(s.pan_);
     s.pan_.connect(s.a).connect(this.roomIn);
     s.pan_.connect(s.b).connect(this.echoIn);
@@ -79,17 +82,25 @@ export class Mixer {
     this.strips.set(id, s);
     const k = `MIX.${id}.`, P = this.params;
     const def = (f, min, max, d, step) => P.define(k + f, { get: () => s[f.toLowerCase()], set: (x) => { s[f.toLowerCase()] = x; this._apply(); }, min, max, def: d, ...(step ? { step } : {}) });
+    // mix('SUB', { duck: 0.5 }): how far the melodic channels dip under each kick (0 = not at all)
+    if (id === 'SUB') P.define('MIX.SUB.DUCK', { get: () => this.v.duck, set: (x) => { this.v.duck = x; }, min: 0, max: 0.9, def: 0.35 });
     def('LEVEL', -60, 6, 0); def('PAN', -1, 1, defPan); def('MUTE', 0, 1, 0, 1); def('SOLO', 0, 1, 0, 1); def('ROOM', 0, 1, 0); def('ECHO', 0, 1, 0);
     this._apply();
     return s.pan_;
   }
   remove(id) {
     const s = this.strips.get(id); if (!s) return;
-    try { s.input.disconnect(s.hp || s.trim || s.half || s.gain); } catch (_) {}
-    for (const n of [s.hp, s.trim, s.half, s.sat, s.gain, s.pan_, s.a, s.b]) if (n) n.disconnect();
+    try { s.input.disconnect(s.hp || s.trim || s.half || s.duck || s.gain); } catch (_) {}
+    for (const n of [s.hp, s.trim, s.half, s.sat, s.duck, s.gain, s.pan_, s.a, s.b]) if (n) n.disconnect();
     this.params.undefine(`MIX.${id}.`);
     this.strips.delete(id);
     this._apply();
+  }
+  // a kick at time t (velocity vel): the ducked channels dip by MIX.SUB.DUCK and come back
+  duck(t, vel = 0.85) {
+    const d = Math.min(0.9, this.v.duck * Math.min(1, vel / 0.85));
+    if (d <= 0) return;
+    for (const s of this.strips.values()) if (s.duck) { s.duck.gain.setTargetAtTime(1 - d, t, 0.003); s.duck.gain.setTargetAtTime(1, t + 0.012, 0.09); }
   }
   _apply() {
     const any = [...this.strips.values()].some((s) => s.solo >= 0.5);

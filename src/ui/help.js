@@ -100,6 +100,8 @@ chords('Am9 Fmaj7', { energy: [0, 0.5] })                       // only while it
 wob('4 8 - 16', { energy: 0.8 })                                 // the top
 set('FILT.cut', 300 + energy() * 6000)`],
   ['Put the bass in the key of the chords', `key('E'); chords('Em - Fmaj7 -', { style: 'pad', bars: 2 })`],
+  ['Let the kick through: the pads and the synth dip under it', `mix('SUB', { duck: 0.5 })   // 0 = no dip · 0.35 = the default · 0.9 = a hard pump`],
+  ['A tight kick or a long boom', `set('SUB.len', 0.4)   // short and punchy · 1.5 for a long, deep boom`],
   ['A fat analog bass line (the MONO synth)', `key('F')
 seq('MONO', '0 . 0 12 | . 0 3 . | 0 . 0 10 | . 7 5 3', { sound: 'bass' })`],
   ['An acid line that slides, its filter sweeping', `seq('MONO', '0 0 12 0 | 3 0 15 0 | 0 _ 12 0 | 10 0 7 [3 5]', { sound: 'acid' })

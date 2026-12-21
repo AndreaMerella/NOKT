@@ -18,6 +18,7 @@ struct TrigOpts {
   int slice = -1;      // slices(): which 16th of the source to play (HIT)
   int cls = -1, ci = 0;   // slices('k s h'): play the ci-th strongest kick (0), snare (1) or hat (2) found in the source
   int of = 0;          // slices(): how many slices the sample holds (0 = from the source)
+  bool note = false;   // a numbered note (a bass note on SUB), not a hit (a kick)
   bool fit = true;     // slices(): re-pitch so a sample 16th lasts a song 16th
   double step16 = 0;   // seconds per 16th at the current tempo
   bool wobNote = false; double wob = 0;   // wob(): a held note whose filter wobbles `wob` times per bar (0 = no wobble)
@@ -56,7 +57,7 @@ class Archaeology {
     bool on = false; int bus = 0; int64_t start = 0, stop = 0;
     bool isOsc = false; Osc osc; Auto freq;
     SampleRef smp; bool rev = false; double pos = 0, step = 1; bool loop = false; double ls = 0, le = 0;
-    int nf = 0; Biquad f[2]; bool shaper = false;
+    int nf = 0; Biquad f[2]; bool shaper = false; double sat = 0;   // sat: tanh(sat·x)/tanh(sat) after the oscillator (the kick)
     Auto gain;
     bool sub = false; int64_t choke = INT64_MAX;   // SUB is monophonic: a later SUB note fades this one out from `choke`
     bool wob = false; double wT0 = 0, wCps = 0, wCut = 160, wRes = 6, wDepth = 0.75, wPre = 1, wGain = 1; int wk = 0, wShape = 0;
