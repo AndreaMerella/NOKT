@@ -33,12 +33,19 @@ function satCurve(k) {
 export function createMono(engine, params) {
   const c = engine.ctx;
   const out = c.createGain();
-  const S = { tone: 0, vol: 0.8, sound: 0 };
+  const S = { tone: 0, vol: 0.8, sound: 0, res: 0, env: 1, decay: 1, glide: 0, attack: 0, release: 1 };
   out.gain.value = S.vol;
   params.define('MONO.tone', { get: () => S.tone, set: (v) => { S.tone = v; }, min: -4, max: 4, def: 0 });   // octaves on the filter of any sound
   // the sound of lines that name none (the SYNTH card): 0 bass · 1 lead · 2 acid · 3 brass · 4 pluck · 5 sub
   params.define('MONO.sound', { get: () => S.sound, set: (v) => { S.sound = Math.round(v); }, min: 0, max: SOUND_NAMES.length - 1, def: 0, step: 1 });
   params.define('MONO.vol', { get: () => S.vol, set: (v) => { S.vol = v; out.gain.setTargetAtTime(v, c.currentTime, 0.03); }, min: 0, max: 1.5, def: 0.8 });
+  // hands-on, on top of the sound (and of a line's own values): at their defaults every sound is exactly as designed
+  params.define('MONO.res', { get: () => S.res, set: (v) => { S.res = v; }, min: -12, max: 18, def: 0 });           // resonance, added
+  params.define('MONO.env', { get: () => S.env, set: (v) => { S.env = v; }, min: 0, max: 3, def: 1 });              // how far the filter opens, ×
+  params.define('MONO.decay', { get: () => S.decay, set: (v) => { S.decay = v; }, min: 0.2, max: 5, def: 1, log: true });   // how fast it closes, ×
+  params.define('MONO.glide', { get: () => S.glide, set: (v) => { S.glide = v; }, min: 0, max: 0.5, def: 0 });      // slide between notes (0 = the sound's own)
+  params.define('MONO.attack', { get: () => S.attack, set: (v) => { S.attack = v; }, min: 0, max: 1, def: 0 });     // fade in, added (s)
+  params.define('MONO.release', { get: () => S.release, set: (v) => { S.release = v; }, min: 0.2, max: 10, def: 1, log: true });   // tail, ×
   const curves = new Map();
   const curve = (d) => { const k = Math.round(d * 20) / 20; if (!curves.has(k)) curves.set(k, satCurve(k)); return curves.get(k); };
   let last = null;   // the note still sounding: { f, end, ck }
@@ -48,6 +55,8 @@ export function createMono(engine, params) {
     const base = SOUNDS[name];
     if (!base) throw new Error(`MONO: no sound "${o.sound}" — try ${SOUND_NAMES.join(' ')}`);
     const P = {}; for (const k in base) P[k] = o[k] != null ? +o[k] : base[k];
+    P.res = clamp(P.res + S.res, 0, 30); P.env *= S.env; P.decay *= S.decay; P.attack += S.attack; P.release *= S.release;
+    if (S.glide > 0) P.glide = S.glide;
     const vel = clamp(o.vel ?? 0.85, 0, 1.5);
     const dur = Math.max(0.02, o.dur || 0.2);
     const f = (o.hz || C1) * Math.pow(2, Math.round(P.oct) - 1) * Math.pow(2, ((o.pitch || 0) + engine.driftCents() / 100) / 12);

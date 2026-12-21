@@ -34,6 +34,17 @@ const gritCurve = (amt) => {
   gritCurves.set(k, cv); return cv;
 };
 // rhythm sources are drummed on a 16th grid: seconds per 16th (break 120 bpm, jungle 136 bpm)
+// a voice's envelope on a gain: up in atk, held for hold × len, then an exponential fall that ends at len (or right after the
+// attack, if the attack is longer). At the defaults (atk 2–4 ms, hold 0) it is the envelope the voices always had.
+// Returns when the sound is over.
+function envelope(p, time, peak, v) {
+  const atk = Math.max(0.0015, v.atk ?? 0.002), len = Math.max(v.len, atk + 0.01);
+  p.setValueAtTime(0, time); p.linearRampToValueAtTime(peak, time + atk);
+  const hold = time + atk + Math.max(0, (v.hold || 0) * (len - atk) - 0.004);
+  if (hold > time + atk) p.setValueAtTime(peak, hold);
+  p.exponentialRampToValueAtTime(0.001, time + len);
+  return time + len;
+}
 const SLICE_SEC = { break: 0.125, jungle: 60 / 136 / 4 };
 const TAU = Math.PI * 2;
 
@@ -530,9 +541,9 @@ class Archaeology {
     this.pinned = new Set();   // voices you placed on the waveform: digs (rules, AUTO-MUTATE) leave them there
     this.source = { kind: 'hum', seed: 7, name: 'HUM #7', fx: [] };
     this.v = {
-      HIT: { pos: 0.1, len: 0.09, tone: 900, pitch: 0, vol: 1, rev: 0 },
-      SUB: { pos: 0.3, len: 0.8, cut: 140, pitch: -12, vol: 1, rev: 0 },
-      BAND: { pos: 0.5, len: 0.35, peak: 0, q: 18, pitch: 0, vol: 1, rev: 0 },
+      HIT: { pos: 0.1, len: 0.09, tone: 900, pitch: 0, vol: 1, rev: 0, atk: 0.002, hold: 0 },
+      SUB: { pos: 0.3, len: 0.8, cut: 140, pitch: -12, vol: 1, rev: 0, atk: 0.004, hold: 0 },
+      BAND: { pos: 0.5, len: 0.35, peak: 0, q: 18, pitch: 0, vol: 1, rev: 0, atk: 0.004, hold: 0 },
       GRAIN: { pos: 0.7, spray: 0.3, dens: 5, size: 0.06, pitch: 0, vol: 1, rev: 0 },
     };
     const def = (k, spec) => params.define(k, spec);
@@ -546,6 +557,9 @@ class Archaeology {
     P('HIT', 'len', 0.01, 0.4, { log: true }); P('HIT', 'tone', 40, 8000, { log: true });
     P('SUB', 'len', 0.1, 2.5, { log: true }); P('SUB', 'cut', 40, 600, { log: true });
     P('BAND', 'len', 0.04, 1.5, { log: true }); P('BAND', 'peak', 0, 7, { step: 1 }); P('BAND', 'q', 1, 60, { log: true });
+    // the envelope: atk = how long it takes to come in (a click … a swell), hold = how much of len it stays up before it
+    // decays (0 = a pluck that dies at once, 1 = a gate that cuts at the end). The SUB kick keeps its own punch.
+    for (const v of ['HIT', 'SUB', 'BAND']) { P(v, 'atk', 0.001, 1.5, { log: true }); P(v, 'hold', 0, 1); }
     P('GRAIN', 'spray', 0, 1); P('GRAIN', 'dens', 1, 16, { step: 1 }); P('GRAIN', 'size', 0.005, 0.25, { log: true });
     this.synth('hum', 7);
   }
@@ -651,9 +665,8 @@ class Archaeology {
       s.connect(hp).connect(g).connect(out); s.start(time, off); s.stop(time + gate + 0.01);
     } else if (voice === 'HIT') {
       const s = src(), hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = v.tone;
-      g.gain.setValueAtTime(0, time); g.gain.linearRampToValueAtTime(vel * 0.95, time + 0.002);
-      g.gain.exponentialRampToValueAtTime(0.001, time + v.len);
-      s.connect(hp).connect(g).connect(out); s.start(time, at(v.pos, v.len)); s.stop(time + v.len + 0.03);
+      const end = envelope(g.gain, time, vel * 0.95, v);
+      s.connect(hp).connect(g).connect(out); s.start(time, at(v.pos, end - time)); s.stop(end + 0.03);
     } else if (voice === 'SUB' && o.wob != null) {
       // wob(): a clean sine sub under a driven saw that goes through a resonant low-pass that opens and closes o.wob times per bar,
       // restarting with the note (mirrored in native voices.cpp)
@@ -702,25 +715,25 @@ class Archaeology {
       const f = (o.hz || this.subF) * Math.pow(2, semis / 12) * Math.pow(2, this.e.driftCents() / 1200);
       const osc = c.createOscillator(), og = c.createGain();
       osc.frequency.setValueAtTime(f * 2.4, time); osc.frequency.exponentialRampToValueAtTime(f, time + 0.04);
-      og.gain.setValueAtTime(0.0001, time); og.gain.exponentialRampToValueAtTime(vel * 0.95, time + 0.004);
-      og.gain.setTargetAtTime(0.0001, time + v.len * 0.4, v.len * 0.22);
-      osc.connect(og).connect(out); osc.start(time); osc.stop(time + v.len * 1.6 + 0.05);
+      const atk = Math.max(0.004, v.atk ?? 0.004), fall = time + Math.max(atk, v.len * (0.4 + 0.6 * (v.hold || 0)));
+      og.gain.setValueAtTime(0.0001, time); og.gain.exponentialRampToValueAtTime(vel * 0.95, time + atk);
+      og.gain.setTargetAtTime(0.0001, fall, v.len * 0.22);
+      osc.connect(og).connect(out); osc.start(time); osc.stop(fall + v.len * 1.2 + 0.05);
       // the dug-up slice, low-passed, gives it the source's texture
       const s = src(); s.loop = true; s.loopStart = Math.min(at(v.pos, 0.25), D * 0.98); s.loopEnd = Math.min(D, s.loopStart + 0.25);
       const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = v.cut; lp.Q.value = 0.7;
       const ws = c.createWaveShaper(); ws.curve = driveCurve(0.12);
-      g.gain.setValueAtTime(0.0001, time); g.gain.exponentialRampToValueAtTime(vel * 0.5, time + 0.006);
-      g.gain.setTargetAtTime(0.0001, time + v.len * 0.3, v.len * 0.2);
-      s.connect(lp).connect(ws).connect(g).connect(out); s.start(time, s.loopStart); s.stop(time + v.len * 1.6 + 0.05);
+      g.gain.setValueAtTime(0.0001, time); g.gain.exponentialRampToValueAtTime(vel * 0.5, time + Math.max(0.006, atk));
+      g.gain.setTargetAtTime(0.0001, Math.max(time + atk, fall - v.len * 0.1), v.len * 0.2);
+      s.connect(lp).connect(ws).connect(g).connect(out); s.start(time, s.loopStart); s.stop(fall + v.len * 1.2 + 0.05);
     } else if (voice === 'BAND') {
       // in a key(): the slice is re-pitched so its spectral peak lands on the key's root (nearest octave)
       const pk = this.an.peaks[Math.round(v.peak) % 8].f, kr = o.hz ? o.hz * Math.pow(2, Math.round(Math.log2(pk / o.hz))) / pk : 1;
       const f = clamp(pk * rate * kr, 30, 16000);
       const s = src(rate * kr), b1 = c.createBiquadFilter(), b2 = c.createBiquadFilter();
       b1.type = b2.type = 'bandpass'; b1.frequency.value = b2.frequency.value = f; b1.Q.value = v.q; b2.Q.value = v.q * 0.5;
-      g.gain.setValueAtTime(0, time); g.gain.linearRampToValueAtTime(vel * (0.5 + Math.sqrt(v.q) * 0.24), time + 0.004);
-      g.gain.exponentialRampToValueAtTime(0.001, time + v.len);
-      s.connect(b1).connect(b2).connect(g).connect(out); s.start(time, at(v.pos, v.len)); s.stop(time + v.len + 0.03);
+      const end = envelope(g.gain, time, vel * (0.5 + Math.sqrt(v.q) * 0.24), v);
+      s.connect(b1).connect(b2).connect(g).connect(out); s.start(time, at(v.pos, end - time)); s.stop(end + 0.03);
     } else if (voice === 'GRAIN') {
       const n = Math.round(v.dens), win = Math.max(0.04, o.dur || 0.12), size = v.size;
       const curve = new Float32Array(HANN.length); for (let i = 0; i < curve.length; i++) curve[i] = HANN[i] * vel * 0.6;
@@ -859,11 +872,11 @@ class Archaeology {
     this.wv = h('canvas', { class: 'wave', title: 'the source sample · each letter marks where a voice digs · drag to move the selected voice' });
     this.sp = h('canvas', { class: 'spec', title: 'spectrum · the numbered peaks are the notes BAND can sing' });
     const pads = h('div', { class: 'pads' });
-    const ms = (v) => (v * 1000 | 0) + 'ms';
+    const ms = (v) => (v * 1000 | 0) + 'ms', pct = (v) => Math.round(v * 100) + '%';
     const ctl = {
-      HIT: { tip: 'a short transient slice — your drum hit', p: [['len', ms], ['tone', (v) => (v | 0) + 'Hz']] },
-      SUB: { tip: 'a clean sub tuned to the source + its low texture — your kick / bass', p: [['len', (v) => v.toFixed(2) + 's'], ['cut', (v) => (v | 0) + 'Hz']] },
-      BAND: { tip: 'a slice sung through a resonant filter at one spectral peak — your melody', p: [['peak', (v) => '#' + Math.round(v)], ['q', (v) => v.toFixed(1)], ['len', ms]] },
+      HIT: { tip: 'a short transient slice — your drum hit', p: [['len', ms], ['tone', (v) => (v | 0) + 'Hz'], ['atk', ms], ['hold', pct]] },
+      SUB: { tip: 'a clean sub tuned to the source + its low texture (atk and hold shape the bass notes; the kick keeps its punch) — your kick / bass', p: [['len', (v) => v.toFixed(2) + 's'], ['cut', (v) => (v | 0) + 'Hz'], ['atk', ms], ['hold', pct]] },
+      BAND: { tip: 'a slice sung through a resonant filter at one spectral peak — your melody', p: [['peak', (v) => '#' + Math.round(v)], ['q', (v) => v.toFixed(1)], ['len', ms], ['atk', ms], ['hold', pct]] },
       GRAIN: { tip: 'tiny windowed grains sprayed around a point — your texture / hats', p: [['spray', (v) => v.toFixed(2)], ['dens', (v) => Math.round(v) + '×'], ['size', ms]] },
     };
     this.padEls = {};
