@@ -391,7 +391,7 @@ export function runCycle(fn, env) {
           target: s.target, hl, ...(s.gate ? { lo: s.gate[0], hi: s.gate[1] } : {}),
           opts: sl
             ? { ...s.opts, ...(tok.cls ? { cls: tok.cls, ci: tok.ci } : { slice: tok.pitch }), vel: (tok.vel === 1 ? 1 : 0.9) * (s.opts.vel ?? 1) * (r ? 0.85 : 1), pitch: s.opts.pitch || 0, steps: w / tok.ratchet }
-            : { ...s.opts, follow: !!(s.opts.follow && tok.num), vel: tok.vel * (s.opts.vel ?? 1) * (r ? 0.85 : 1), pitch: tok.pitch + (s.opts.pitch || 0), steps: w / tok.ratchet },
+            : { ...s.opts, follow: !!(s.opts.follow && tok.num), note: tok.num, vel: tok.vel * (s.opts.vel ?? 1) * (r ? 0.85 : 1), pitch: tok.pitch + (s.opts.pitch || 0), steps: w / tok.ratchet },
         });
       }
     };

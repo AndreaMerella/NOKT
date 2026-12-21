@@ -35,6 +35,7 @@ Engine::Engine(bool asyncSources) : async_(asyncSources) {
 
   arch_.define(params_);
   pad_.define(params_); mono_.define(params_);
+  params_.define("MIX.SUB.DUCK", &duckAmt_, 0, 0.9f, 0.35f);   // mix('SUB', { duck }): how far the melodic channels dip under each kick
   auto& P = params_;
   P.define("FOLD.AMT", &fold_.fold, 0, 1, 0.25f, 0, false, [this](float v) { fold_.foldS.to(v, 0.01, sr_); });
   P.define("FOLD.MIX", &fold_.mix, 0, 1, 0.6f, 0, false, [this](float v) { fold_.mixS.to(v, 0.01, sr_); });
@@ -138,7 +139,7 @@ void Engine::halt() {
   running_ = false; playing = false; cycle_.reset();
   if (heldPatch_.type == Json::OBJ) { Json p = std::move(heldPatch_); heldPatch_ = Json(); SampleRef s = heldSmp_; heldSmp_ = nullptr; applyPatchNow(p, s); }
   sceneState_ = 0;   // stopped mid-change: the new preset is loaded and the level comes back
-  stut_.gate(now_, now_); chop_.reset(); pad_.hush(now_); mono_.hush(); radio_.reset();
+  stut_.gate(now_, now_); chop_.reset(); pad_.hush(now_); mono_.hush(); radio_.reset(); duckR_ = duckW_; duckK_ = -1; duckG_ = 1;
   audioJs_->stop();
 }
 
@@ -177,6 +178,7 @@ void Engine::process(float* L, float* R, int n, const HostTime* host) {
     for (int v = 0; v < V_COUNT; v++) std::memcpy(busR_[v].data(), busL_[v].data(), m * 4);  // mono voices → both sides
     pad_.render(t0, m, busL_[N_PAD].data(), busR_[N_PAD].data());
     mono_.render(t0, m, busL_[N_MONO].data(), busR_[N_MONO].data());
+    duckRender(t0, m);
     { float* l[kStrips]; float* r[kStrips]; for (int c = 0; c < kStrips; c++) { l[c] = busL_[c].data(); r[c] = busR_[c].data(); } mix_.strips(l, r, m); }
     // graph: in topological order, each node's input is the sum of its sources' outputs
       for (int id : order_) {
@@ -216,7 +218,7 @@ void Engine::sceneFade(float* L, float* R, int n, int64_t t0) {
   }
   if (sceneState_ == 2 && heldPatch_.type == Json::OBJ) {   // silent now: swap, and start the new preset on a downbeat
     Json p = std::move(heldPatch_); heldPatch_ = Json(); SampleRef s = heldSmp_; heldSmp_ = nullptr;
-    pad_.hush(now_); mono_.hush(); radio_.reset(); arch_.hush();
+    pad_.hush(now_); mono_.hush(); radio_.reset(); arch_.hush(); duckR_ = duckW_; duckK_ = -1; duckG_ = 1;
     applyPatchNow(p, s);
     if (!hostSync) stepPos_ = std::ceil(stepPos_ / 16 - 1e-9) * 16;
   }
@@ -349,11 +351,15 @@ void Engine::dispatch(const Event& ev, int64_t at, double dur) {
   const int v = voiceIndex(tg);
   if (v >= 0) {
     TrigOpts t; t.vel = o.has("vel") ? float(o.num("vel", 0.85)) : -1; t.pitch = float(o.num("pitch", 0)); t.dur = d;
-    t.hz = o.num("hz", 0);
+    t.hz = o.num("hz", 0); t.note = o.truthy("note");
     if (o.has("wob")) { t.wobNote = true; t.wob = o.num("wob", 0); t.wshape = int(o.num("shape", 0)); if (o.has("from")) { t.slide = true; t.from = float(o.num("from", 0)); t.glide = o.num("glide", 0.06); } t.step16 = dur; t.wcut = float(o.num("cut", 160)); t.wres = float(o.num("res", 6)); t.wdepth = float(o.num("depth", 0.75)); t.wgrit = float(o.num("grit", 0.5)); }
     if (o.has("cls")) { const std::string c = o.str("cls", ""); t.cls = c == "k" ? 0 : c == "s" ? 1 : c == "h" ? 2 : -1; t.ci = int(o.num("ci", 0)); t.of = int(o.num("of", 0)); t.fit = !(o.has("fit") && !o.truthy("fit")); t.step16 = dur; }
     if (o.has("slice")) { t.slice = int(std::lround(o.num("slice", 0))); t.of = int(o.num("of", 0)); t.fit = !(o.has("fit") && !o.truthy("fit")); t.step16 = dur; }
     arch_.trigger(v, at, t, drift_); flash[v]++;
+    if (v == V_SUB && !t.wobNote && !t.note && arch_.smp && ((duckW_ + 1) & 63) != duckR_) {   // a kick: queue the duck
+      const float vv = t.vel < 0 ? 0.85f : t.vel, dd = std::min(0.9f, duckAmt_ * std::min(1.f, vv / 0.85f));
+      if (dd > 0) { duckAt_[duckW_] = at; duckD_[duckW_] = dd; duckW_ = (duckW_ + 1) & 63; }
+    }
     return;
   }
   warnOnce("no voice \"" + tg + "\" — try HIT SUB BAND GRAIN PAD STUT RADIO");
@@ -644,6 +650,24 @@ void Engine::publishInfo() {
   cablesCopy_.clear();
   for (int a = 0; a < N_COUNT; a++) for (int b = 0; b < N_COUNT; b++) if (edge_[a][b]) cablesCopy_.push_back({a, b});
   if (arch_.smp) srcName_ = arch_.smp->name;
+}
+
+// the kick sidechain, sample by sample: the same one-pole moves as Web Audio's setTargetAtTime in mixer.js duck()
+// (down to 1-d with tau 3 ms from the kick, back to 1 with tau 90 ms from 12 ms after it)
+void Engine::duckRender(int64_t t0, int m) {
+  if (duckR_ == duckW_ && duckK_ < 0 && duckG_ >= 0.99999) return;
+  const double kDown = 1 - std::exp(-1.0 / (0.003 * sr_)), kUp = 1 - std::exp(-1.0 / (0.09 * sr_));
+  const int64_t hold = int64_t(0.012 * sr_);
+  static const int kDucked[4] = {N_BAND, N_GRAIN, N_PAD, N_MONO};
+  for (int i = 0; i < m; i++) {
+    const int64_t abs = t0 + i;
+    while (duckR_ != duckW_ && duckAt_[duckR_] <= abs) { duckK_ = duckAt_[duckR_]; duckCur_ = duckD_[duckR_]; duckR_ = (duckR_ + 1) & 63; }
+    const bool down = duckK_ >= 0 && abs < duckK_ + hold;
+    duckG_ += ((down ? 1.0 - duckCur_ : 1.0) - duckG_) * (down ? kDown : kUp);
+    if (!down && duckK_ >= 0 && abs >= duckK_ + hold) { if (duckG_ > 0.99999) { duckG_ = 1; duckK_ = -1; } }
+    const float g = float(duckG_);
+    for (int c : kDucked) { busL_[c][size_t(i)] *= g; busR_[c][size_t(i)] *= g; }
+  }
 }
 
 }  // namespace dris

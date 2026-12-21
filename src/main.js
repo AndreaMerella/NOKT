@@ -79,6 +79,7 @@ const warnOnce = (m) => { if (!S.warned.has(m)) { S.warned.add(m); log('! ' + m,
 const host = {
   engine, params, log,
   addTape: (blob, name, secs) => live.add(blob, name, secs),
+  duck: (time, vel) => mixer.duck(time, vel),   // a kick: the melodic channels dip under it
   flash: (voice, time) => engine.at(time, () => {
     graph.flashNode(voice);
     const pad = document.querySelector(`.pad[data-voice="${voice}"]`);

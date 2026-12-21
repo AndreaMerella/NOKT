@@ -13,6 +13,9 @@ import { chains } from '../chains.js';
 import { bank, RADIO_SR } from '../radio.js';
 import { findHits } from '../hitfind.js';
 
+// the kick's saturation: tanh(2x), normalised (native voices.cpp computes the same curve)
+const KICK_SAT = (() => { const n = 1024, a = new Float32Array(n), k = Math.tanh(2); for (let i = 0; i < n; i++) a[i] = Math.tanh(((i / (n - 1)) * 2 - 1) * 2) / k; return a; })();
+
 const SR = 44100, LEN_S = 4;
 const VOICES = ['HIT', 'SUB', 'BAND', 'GRAIN'];
 // wob() bass (native voices.cpp mirrors these numbers)
@@ -593,8 +596,31 @@ class Archaeology {
       g.gain.setValueAtTime(0.8, time + Math.max(0.005, dur - 0.012)); g.gain.linearRampToValueAtTime(0, time + dur);
       osc.connect(pre).connect(ws).connect(lp).connect(g).connect(out); osc.start(time); osc.stop(time + dur + 0.02);
       sub.connect(sg).connect(g); sub.start(time); sub.stop(time + dur + 0.02);
+    } else if (voice === 'SUB' && !o.note) {
+      // a kick (x X in seq('SUB'), the pads, the presets): a sine whose pitch falls in two stages (fast from high for the
+      // punch, then settling on the note), softly saturated so small speakers hear it, with a short click on top for the
+      // attack; a long SUB.len makes it a boom with less click. The source's own texture stays, quieter (it muddied the low end).
+      // On each kick the melodic channels duck for a moment (mix('SUB', { duck })). Mirrored in native voices.cpp.
+      const f = (o.hz || this.subF) * Math.pow(2, (v.pitch + 12 + (o.pitch || 0)) / 12) * Math.pow(2, this.e.driftCents() / 1200);
+      const len = v.len, click = clamp(1.2 - len * 0.5, 0.15, 1), rel = time + 0.015 + len * 0.06;
+      const osc = c.createOscillator(), ws = c.createWaveShaper(), og = c.createGain();
+      osc.frequency.setValueAtTime(f * 4.5, time); osc.frequency.exponentialRampToValueAtTime(f * 1.6, time + 0.012); osc.frequency.exponentialRampToValueAtTime(f, time + 0.075);
+      ws.curve = KICK_SAT;
+      og.gain.setValueAtTime(0, time); og.gain.linearRampToValueAtTime(vel, time + 0.001); og.gain.setTargetAtTime(0, rel, len * 0.15);
+      osc.connect(ws).connect(og).connect(out); osc.start(time); osc.stop(rel + len * 0.9 + 0.05);
+      const ck = c.createOscillator(), cg = c.createGain();
+      ck.frequency.setValueAtTime(3000, time); ck.frequency.exponentialRampToValueAtTime(1000, time + 0.006);
+      cg.gain.setValueAtTime(0, time); cg.gain.linearRampToValueAtTime(vel * 0.5 * click, time + 0.0005); cg.gain.setTargetAtTime(0, time + 0.0005, 0.003);
+      ck.connect(cg).connect(out); ck.start(time); ck.stop(time + 0.03);
+      const s = src(); s.loop = true; s.loopStart = Math.min(at(v.pos, 0.25), D * 0.98); s.loopEnd = Math.min(D, s.loopStart + 0.25);
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = v.cut; lp.Q.value = 0.7;
+      const tws = c.createWaveShaper(); tws.curve = driveCurve(0.12);
+      g.gain.setValueAtTime(0.0001, time); g.gain.exponentialRampToValueAtTime(vel * 0.2, time + 0.006);
+      g.gain.setTargetAtTime(0.0001, time + len * 0.3, len * 0.2);
+      s.connect(lp).connect(tws).connect(g).connect(out); s.start(time, s.loopStart); s.stop(time + len * 1.6 + 0.05);
+      if (this.host.duck) this.host.duck(time, vel);
     } else if (voice === 'SUB') {
-      // clean sine body tuned to the source's own low fundamental, with a short pitch drop for punch
+      // a bass note (numbers in seq('SUB')): clean sine body tuned to the source's own low fundamental, with a short pitch drop
       const semis = v.pitch + 12 + (o.pitch || 0);
       const f = (o.hz || this.subF) * Math.pow(2, semis / 12) * Math.pow(2, this.e.driftCents() / 1200);
       const osc = c.createOscillator(), og = c.createGain();

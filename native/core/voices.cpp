@@ -115,6 +115,25 @@ void Archaeology::trigger(int voice, int64_t atS, const TrigOpts& o, const Drift
     a.wGain = 1 + 12 * std::round(clampv(double(o.wgrit), 0.0, 1.0) * 20) / 20;
     a.f[0].reset(); env(a, 0.8);
     go(a, t, t + dur + 0.02);
+  } else if (voice == V_SUB && !o.note) {   // a kick: mirrors archaeology.js (two-stage pitch fall, saturation, click, quieter texture)
+    const double f = (o.hz > 0 ? o.hz : smp->subF) * std::pow(2.0, (p.pitch + 12 + o.pitch) / 12) * std::pow(2.0, dr.cents() / 1200);
+    const double len = p.len, click = clampv(1.2 - len * 0.5, 0.15, 1.0), rel = t + 0.015 + len * 0.06;
+    Voice& a = *alloc();
+    a.isOsc = true; a.smp = nullptr; a.osc = Osc(); a.osc.w = Osc::SINE; a.nf = 0; a.shaper = false; a.sat = 2;
+    a.freq.reset(f * 4.5); a.freq.set(f * 4.5, t); a.freq.exp(f * 1.6, t + 0.012); a.freq.exp(f, t + 0.075);
+    a.gain.reset(0); a.gain.set(0, t); a.gain.lin(vel, t + 0.001); a.gain.target(0, rel, len * 0.15);
+    go(a, t, rel + len * 0.9 + 0.05);
+    Voice& k = *alloc();
+    k.isOsc = true; k.smp = nullptr; k.osc = Osc(); k.osc.w = Osc::SINE; k.nf = 0; k.shaper = false; k.sat = 0;
+    k.freq.reset(3000); k.freq.set(3000, t); k.freq.exp(1000, t + 0.006);
+    k.gain.reset(0); k.gain.set(0, t); k.gain.lin(vel * 0.5 * click, t + 0.0005); k.gain.target(0, t + 0.0005, 0.003);
+    go(k, t, t + 0.03);
+    Voice& b = *alloc();
+    const double ls = std::min(at(p.pos, 0.25), D * 0.98), le = std::min(D, ls + 0.25);
+    slice(b, ls, rate); b.loop = true; b.ls = ls * smp->sr; b.le = le * smp->sr; b.sat = 0;
+    b.nf = 1; b.f[0].reset(); b.f[0].set(Biquad::LP, p.cut, 0.7, sr_); b.shaper = true;
+    b.gain.reset(0.0001); b.gain.set(0.0001, t); b.gain.exp(vel * 0.2, t + 0.006); b.gain.target(0.0001, t + len * 0.3, len * 0.2);
+    go(b, t, t + len * 1.6 + 0.05);
   } else if (voice == V_SUB) {
     const double semis = p.pitch + 12 + o.pitch;
     const double f = (o.hz > 0 ? o.hz : smp->subF) * std::pow(2.0, semis / 12) * std::pow(2.0, dr.cents() / 1200);
@@ -161,7 +180,7 @@ void Archaeology::render(int64_t t0, int n, float* const* out) {
       if (abs >= x.stop) { x.on = false; x.smp = nullptr; break; }
       const double t = double(abs) / sr_;
       float s;
-      if (x.isOsc) s = x.osc.next(x.freq.at(t), sr_);
+      if (x.isOsc) { s = x.osc.next(x.freq.at(t), sr_); if (x.sat > 0) s = float(std::tanh(clampv(double(s), -1.0, 1.0) * x.sat) / std::tanh(x.sat)); }
       else {
         if (x.loop && x.pos >= x.le) x.pos = x.ls + std::fmod(x.pos - x.ls, std::max(1.0, x.le - x.ls));
         const long k = long(x.pos); const float f = float(x.pos - k);
