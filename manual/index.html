@@ -243,6 +243,13 @@
 <h3>Steps you can click</h3>
 <p>Put the cursor inside a pattern and its steps appear under the line, one cell per step. Click a cell to put a hit there or take it away, drag across cells to paint several, and <kbd>Shift</kbd>+click to accent one. The buttons on the left choose what a click writes: <code>x</code> or <code>X</code> in <code>seq()</code>; <code>k</code>, <code>s</code>, <code>h</code> or <code>#</code> in <code>slices()</code>, where <code>#</code> is the step's own slice of the break. <span class="ui">×2</span> splits every step in two, for a finer grid with the same groove; <span class="ui">½</span> joins them back when every second step is empty. Each click changes the code itself and plays from the next bar, and <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd> takes it back.</p>
 
+<h3>Knobs as patterns</h3>
+<p>Any knob can follow a pattern, the same way the drums do. Each number sets the knob on its step, and it stays there until the next number; a dot keeps it. <code>2k</code> is 2000. <code>&lt; &gt;</code>, <code>[ ]</code> and <code>{ bars: 2 }</code> work as in any pattern, and <code>{ glide: true }</code> slides from each value to the next instead of jumping.</p>
+<pre class="code"><code>set('FILT.cut', '400 . 2k . | 800 . . . | 6k . . . | 300 . . .', { glide: true })   // the filter moves with the beat
+mix('BAND', { echo: '0 . . 0.7' })    // an echo throw on the last beat
+bpm('&lt;170 170 170 85&gt;')               // halftime every 4th bar</code></pre>
+<p>In the step strip, a knob pattern shows its values: drag one up or down to change it (<kbd>Shift</kbd> for finer steps), click an empty step to copy the value before it there, and click a value to empty it. In a plugin, a tempo pattern only applies when NOKT keeps its own tempo; when the host sets the tempo, it is ignored.</p>
+
 <h3>Drums by name</h3>
 <p>NOKT listens to the source and finds its kicks, snares and hats: in a break, in a field recording, in your own <span class="ui">SAMPLE</span> or a beatbox. In <code>slices()</code>, <code>k</code>, <code>s</code> and <code>h</code> play them by name, so one pattern works on any sound you load. Each letter takes the strongest one found; a number picks the next ones (<code>k2</code>, <code>s3</code>), and a capital letter accents it.</p>
 <pre class="code"><code>source('jungle', 3)
@@ -332,7 +339,7 @@ The code is JavaScript run once per pass, with these verbs:
 - wob(pattern, { notes, shape: &#x27;sine&#x27;|&#x27;down&#x27;|&#x27;up&#x27;|&#x27;square&#x27;, glide, cut, res, depth, grit, bars }): a wobble bass;
   each number is wobbles per bar (0 = a plain held sub), &#x27;-&#x27; holds, &#x27;.&#x27; is silence
 - radio(scene, { stutter, chop, rev, pitch, vol }): an intercepted voice; scenes are &#x27;nightjar&#x27;, &#x27;numbers&#x27; and &#x27;tower&#x27;
-- set(&#x27;PARAM&#x27;, value) or set(&#x27;PARAM&#x27;, [from, to], { over: bars}) · mix(voice, { level (dB), echo, room }, { over })
+- set(&#x27;PARAM&#x27;, value) or set(&#x27;PARAM&#x27;, [from, to], { over: bars}) or set(&#x27;PARAM&#x27;, &#x27;400 . 2k 800&#x27;, { glide }) (a value per step) · mix(voice, { level (dB), echo, room }, { over })
 - every(n, () =&gt; ...) · choose([...]) · euclidean(steps, hits) · rule(&#x27;shift&#x27;|&#x27;dig&#x27;|&#x27;nudge&#x27;, {...})
 - song({ part: bars, ... }) returns the current part&#x27;s name; left() returns the bars left in it
 Patterns: one string = one bar of 16 steps, &#x27;|&#x27; separates beats, &#x27;.&#x27; is a rest, &#x27;x&#x27; a hit, &#x27;x*3&#x27; a roll, &#x27;x?0.5&#x27; a 50% chance.

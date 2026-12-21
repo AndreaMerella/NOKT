@@ -329,7 +329,7 @@ html[data-theme] .editor:focus-within .type-hint, html[data-theme] .editor.typed
 .vid-menu .vid-looks .btn[aria-checked="true"] { border-color: var(--sig); color: var(--sig); }
 
 /* the step strip: the steps of the pattern the cursor is in, under its line */
-.step-strip { position: absolute; z-index: 4; display: flex; align-items: center; gap: 8px; padding: 4px 6px; max-width: calc(100% - 12px); overflow-x: auto;
+.step-strip { position: absolute; z-index: 4; width: max-content; display: flex; align-items: center; gap: 8px; padding: 4px 6px; max-width: calc(100% - 12px); overflow-x: auto;
   background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--r); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16); font: 11px/1 var(--mono); user-select: none; }
 .step-strip .pens { display: flex; gap: 2px; flex: none; }
 .step-strip .pens button { min-width: 20px; height: 20px; padding: 0 4px; font: inherit; color: var(--dim); background: transparent; border: 1px solid var(--line-2); border-radius: 2px; cursor: pointer; }
@@ -348,3 +348,5 @@ html[data-theme] .editor:focus-within .type-hint, html[data-theme] .editor.typed
 .step-strip .cell.now { animation: stepnow 0.3s ease-out; }
 @keyframes stepnow { from { background: var(--glow-c); } }
 @media (prefers-reduced-motion: reduce) { .step-strip .cell.now { animation-duration: 0.12s; } }
+.step-strip.knob .cell { width: auto; min-width: 30px; padding: 0 4px; cursor: ns-resize; font-variant-numeric: tabular-nums; }
+.step-strip.knob .cell.rest { cursor: pointer; }

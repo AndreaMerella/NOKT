@@ -81,7 +81,7 @@ The code is JavaScript run once per pass, with these verbs:
 - wob(pattern, { notes, shape: 'sine'|'down'|'up'|'square', glide, cut, res, depth, grit, bars }): a wobble bass;
   each number is wobbles per bar (0 = a plain held sub), '-' holds, '.' is silence
 - radio(scene, { stutter, chop, rev, pitch, vol }): an intercepted voice; scenes are 'nightjar', 'numbers' and 'tower'
-- set('PARAM', value) or set('PARAM', [from, to], { over: bars}) · mix(voice, { level (dB), echo, room }, { over })
+- set('PARAM', value) or set('PARAM', [from, to], { over: bars}) or set('PARAM', '400 . 2k 800', { glide }) (a value per step) · mix(voice, { level (dB), echo, room }, { over })
 - every(n, () => ...) · choose([...]) · euclidean(steps, hits) · rule('shift'|'dig'|'nudge', {...})
 - song({ part: bars, ... }) returns the current part's name; left() returns the bars left in it
 Patterns: one string = one bar of 16 steps, '|' separates beats, '.' is a rest, 'x' a hit, 'x*3' a roll, 'x?0.5' a 50% chance.

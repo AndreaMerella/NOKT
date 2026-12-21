@@ -303,6 +303,7 @@ void Engine::newCycle(int b, int64_t step) {
 static bool breakMuted(const std::string& t) { return t == "SUB" || t == "HIT" || t == "KIT" || t == "STUT"; }
 
 void Engine::dispatch(const Event& ev, int64_t at, double dur) {
+  if (ev.kind == 1 && ev.key == "TEMPO") { if (!hostSync && std::abs(ev.val - bpm.load()) > 0.01) setBpm(ev.val); return; }   // bpm('170 . 85 .')
   if (ev.kind == 1) { if (!params_.set(ev.key, ev.val)) warnOnce("unknown param \"" + ev.key + "\""); return; }
   if (ev.kind == 3) { Rule r; r.kind = ev.data.str("kind", "rewire"); r.target = ev.data.str("target"); r.voice = ev.data.str("voice");
     if (auto* rg = ev.data.get("range"); rg && rg->a.size() == 2) { r.hasRange = true; r.lo = float(rg->a[0].n); r.hi = float(rg->a[1].n); }
