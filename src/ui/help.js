@@ -238,7 +238,7 @@ export function explain(line) {
   if (!l) return 'an empty line — put your cursor on a line of code to see what it does';
   if (l.startsWith('//')) return 'a comment: a note for humans, the computer ignores it';
   let m;
-  if ((m = /^bpm\(\s*([\d.]+)/.exec(l))) return `tempo: ${m[1]} beats per minute (applies when you press Ctrl/Cmd+Enter; the BPM box can override it)`;
+  if ((m = /^bpm\(\s*([\d.]+)/.exec(l))) return `tempo: ${m[1]} beats per minute (applies when the code runs; the BPM box can override it)`;
   if ((m = /^source\(\s*['"](\w+)['"]\s*(?:,\s*(\d+))?\s*(?:,\s*\[([^\]]*)\])?/.exec(l))) {
     const tools = m[3] ? m[3].replace(/['"\s]/g, '').split(',').filter(Boolean) : [];
     return `swap the SOURCE for a generated "${m[1]}" sound (variation #${m[2] || 1})${tools.length ? ', then apply the sample tools ' + tools.join(' → ') : ''}. Every voice now plays this sound.`;

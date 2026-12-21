@@ -323,3 +323,7 @@ html[data-theme] .editor:focus-within .type-hint, html[data-theme] .editor.typed
 .in-menu select { font: 13px var(--mono); color: var(--fg); background: var(--code-bg, var(--btn)); border: 1px solid var(--btn-line, var(--line-2)); border-radius: 3px; padding: 5px 7px; width: 100%; }
 .in-menu .seg { display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; }
 .in-menu .btn.sig { justify-content: center; }
+/* VIDEO menu: the look of the clip */
+.vid-menu .vid-looks { display: flex; gap: 4px; }
+.vid-menu .vid-looks .btn { flex: 1; justify-content: center; }
+.vid-menu .vid-looks .btn[aria-checked="true"] { border-color: var(--sig); color: var(--sig); }

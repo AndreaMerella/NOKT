@@ -3,12 +3,20 @@
 // tapped from the master output, so the music itself is untouched.
 import { tokenLines } from './editor.js';
 
-const PAL = { bg: '#101214', fg: '#ece9e2', str: '#c9c4b8', dim: '#6a7077', line: '#22262b', sig: '#ff4a00' };
+// looks: NIGHT is the instrument's own (dark, one signal colour); SIGNAL fills the frame with the signal
+// orange, the code in black and the playhead in white, and the background breathes with the hits — made to
+// stop a thumb in a feed; DAY is paper white with the orange playhead.
+export const LOOKS = {
+  NIGHT: { bg: '#101214', fg: '#ece9e2', str: '#c9c4b8', dim: '#6a7077', line: '#22262b', tick: '#3a3f45', sig: '#ff4a00', meter: '#ff4a00', logo: 'light', pulse: null },
+  SIGNAL: { bg: '#ff4a00', fg: '#111114', str: '#2b0f00', dim: '#8a2a00', line: '#e04300', tick: '#b83600', sig: '#ffffff', meter: '#111114', logo: 'signal', pulse: '#ff7a3d' },
+  DAY: { bg: '#f2f0eb', fg: '#15171a', str: '#3b3f45', dim: '#8a8f96', line: '#dcd8d0', tick: '#b9b5ad', sig: '#ff4a00', meter: '#ff4a00', logo: 'dark', pulse: null },
+};
+let PAL = LOOKS.NIGHT;
 const MAX_SECS = 180;
 // phones: fewer frames and a lighter encode, so the recorder never starves the music
 export const PHONE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const FPS = PHONE ? 24 : 30;
-const LOGO = 'brand/nokt-logo-light.svg';
+const LOGOS = { light: 'brand/nokt-logo-light.svg', dark: 'brand/nokt-logo-dark.svg' };
 
 function pickMime() {
   // H.264 + AAC first: the one MP4 that plays everywhere (iPhone, QuickTime, every social app).
@@ -20,11 +28,22 @@ function pickMime() {
 
 export function createVideo({ engine, editor, info }) {
   const mono = (getComputedStyle(document.documentElement).getPropertyValue('--mono') || 'monospace').trim();
-  const logo = new Image(); logo.src = LOGO;
+  const logos = {};
+  const logoFor = (kind) => {
+    if (logos[kind]) return logos[kind];
+    const im = (logos[kind] = new Image());
+    if (kind === 'signal') {   // the dark wordmark with a white eclipse: the orange one would vanish on the orange frame
+      fetch(LOGOS.dark).then((r) => r.text()).then((t) => { im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(t.replace(/#ff4a00/gi, '#ffffff')); }).catch(() => {});
+    } else im.src = LOGOS[kind];
+    return im;
+  };
+  Object.keys(LOGOS).concat('signal').forEach(logoFor);   // load them all up front, so the first frame has its logo
   let rec = null;
 
-  function start(shape = '9:16') {
+  function start(shape = '9:16', look = 'NIGHT') {
     if (rec) return rec;
+    PAL = LOOKS[look] || LOOKS.NIGHT;
+    const logo = logoFor(PAL.logo);
     const tall = shape === '9:16', W = tall ? 1080 : 1920, H = tall ? 1920 : 1080;
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const g = cv.getContext('2d');
@@ -88,7 +107,9 @@ export function createVideo({ engine, editor, info }) {
 
     function draw() {
       const now = performance.now(), L = lay();
+      // SIGNAL: the frame flashes a little lighter on each hit
       g.fillStyle = PAL.bg; g.fillRect(0, 0, W, H);
+      if (PAL.pulse && env.length) { g.globalAlpha = Math.min(1, env[env.length - 1] * 0.9); g.fillStyle = PAL.pulse; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
       // header: the wordmark, what's playing, tempo
       const head = info();
       if (logo.complete && logo.naturalWidth) { const lw = tall ? 300 : 260; g.drawImage(logo, tall ? 72 : W - 90 - lw, tall ? 90 : 110, lw, lw * 116 / 507); }
@@ -124,13 +145,13 @@ export function createVideo({ engine, editor, info }) {
       env.forEach((v, i) => {
         const hgt = Math.max(3, v * band.h * 0.95), x = band.x + band.w - (env.length - i) * bw;
         g.globalAlpha = 0.25 + 0.75 * (i / env.length);
-        g.fillStyle = i === env.length - 1 ? PAL.fg : PAL.sig;
+        g.fillStyle = i === env.length - 1 ? PAL.fg : PAL.meter;
         g.fillRect(x + 1, mid - hgt / 2, Math.max(1, bw - 2), hgt);
       });
       g.globalAlpha = 1;
       // the bar: 16 steps
       const st = head.step % 16, sb = tall ? { x: 72, y: 1790, w: W - 144 } : { x: 1350, y: 740, w: 480 }, sw = sb.w / 16;
-      for (let i = 0; i < 16; i++) { g.fillStyle = i === st ? PAL.sig : i % 4 === 0 ? '#3a3f45' : PAL.line; g.fillRect(sb.x + i * sw + 3, sb.y, sw - 6, 10); }
+      for (let i = 0; i < 16; i++) { g.fillStyle = i === st ? PAL.sig : i % 4 === 0 ? PAL.tick : PAL.line; g.fillRect(sb.x + i * sw + 3, sb.y, sw - 6, 10); }
       if (head.url) { g.fillStyle = PAL.dim; g.font = `${tall ? 28 : 24}px ${mono}`; g.textBaseline = 'alphabetic'; g.fillText(head.url, tall ? 72 : 1350, tall ? 1865 : 990); }
     }
 
@@ -154,7 +175,7 @@ export function createVideo({ engine, editor, info }) {
       const type = (mime || 'video/webm').split(';')[0];
       resolveStop({ blob: new Blob(chunks, { type }), ext: type.includes('mp4') ? 'mp4' : 'webm', secs: (performance.now() - t0) / 1000 });
     };
-    rec = { shape, canvas: cv, secs: () => (performance.now() - t0) / 1000, stop: () => { if (mr.state !== 'inactive') mr.stop(); rec = null; return done; }, done };
+    rec = { shape, look, canvas: cv, secs: () => (performance.now() - t0) / 1000, stop: () => { if (mr.state !== 'inactive') mr.stop(); rec = null; return done; }, done };
     return rec;
   }
   return { start, get active() { return rec; }, supported: !!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream) };

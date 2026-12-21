@@ -51,7 +51,7 @@ const mixer = new Mixer(engine, params);   // channel strips + ROOM/ECHO returns
 const padOut = mixer.strip('PAD', pad.output, 0);
 mixer.strip('RADIO', radio.out, 0).connect(engine.bus);   // radio() and say() voices: mix('RADIO', { level: -6 })
 const rot = {};
-const S = { fn: null, pending: null, cycle: null, rules: [], auto: true, warned: new Set(), density: 0.5, chaos: 1 };
+const S = { fn: null, pending: null, cycle: null, rules: [], auto: true, warned: new Set(), density: 0.5, chaos: 1, late: [] };
 let inst = null, instDef = null;
 
 // ───────── console ─────────
@@ -169,7 +169,7 @@ function errorLine(code, e) {
 const history = [];
 function remember(code) { if (history[history.length - 1] !== code) { history.push(code); if (history.length > 40) history.shift(); } }
 
-function evaluate(code, { quiet = false } = {}) {
+function evaluate(code, { quiet = false, auto = false } = {}) {
   engine.resume();
   S.warned.clear();
   let fn;
@@ -184,8 +184,8 @@ function evaluate(code, { quiet = false } = {}) {
     return;
   }
   editor.markError(-1);
-  if (S.fn && S.code && S.code !== code) remember(S.code);
-  S.code = code;
+  if (S.fn && S.code && S.code !== code && !auto) remember(S.lastRun || S.code);   // BACK steps over what LIVE played while you typed
+  S.code = code; if (!auto) S.lastRun = code;
   if (!clock.playing) {
     S.fn = fn; S.pending = null; S.cycle = null; S.fresh = true;
     startTransport();
@@ -194,6 +194,19 @@ function evaluate(code, { quiet = false } = {}) {
     S.pending = fn; editor.flash('queued'); if (!quiet) log('▸ eval · swaps on next bar');
   }
 }
+// ▶ RUN, and LIVE TYPING: the code runs by itself 0.7 s after the last key (when it reads; if not, its line is marked
+// and the last good version keeps playing)
+const liveBtn = $('#live-code');
+const setLive = (on) => { S.live = on; liveBtn.classList.toggle('on', on); liveBtn.textContent = on ? 'LIVE TYPING ●' : 'LIVE TYPING ○'; liveBtn.setAttribute('aria-pressed', String(on)); localStorage.setItem('dris:live', on ? '1' : '0'); };
+setLive(localStorage.getItem('dris:live') !== '0');
+liveBtn.onclick = () => { setLive(!S.live); log(S.live ? '● LIVE TYPING: the code plays a moment after you stop typing' : '○ LIVE TYPING off: ▶ RUN or Ctrl/Cmd+Enter plays the code'); };
+$('#run-code').onclick = () => { evaluate(editor.value); };
+let liveTimer = 0;
+editor.onType = (code) => {
+  clearTimeout(liveTimer);
+  if (!S.live || !clock.playing) return;
+  liveTimer = setTimeout(() => { if (editor.value === code && code !== S.code) evaluate(code, { quiet: true, auto: true }); }, 700);
+};
 function goBack() {
   const prev = history.pop();
   if (prev == null) return log('nothing to go back to yet: BACK returns to the code that played before your last change');
@@ -242,7 +255,16 @@ function dispatch(ev, t, dur) {
   const tg = ev.target, opts = { ...ev.opts, dur: (ev.opts.steps || 1) * dur, step16: dur };
   if (S.brk && BREAK_MUTE.test(tg)) return;
   if (tg === 'KIT') { kit.trigger(t, ev.opts); host.flash('KIT', t); return; }
-  if (tg === 'RADIO') { try { const l = radio.trigger(t, { step: clock.stepDur, ...ev.opts }); if (l) engine.at(t, () => log((l.pending ? '📻 tuning in… ' : '📻 ') + l.text, l.pending ? '' : undefined)); } catch (e) { warnOnce(e.message); } return; }
+  if (tg === 'RADIO') {
+    try {
+      const l = radio.trigger(t, { step: clock.stepDur, ...ev.opts });
+      // new words take a moment to be spoken the first time: they come in on the next beat that finds them ready
+      // (within two bars), instead of waiting for the whole loop to come round
+      if (l && l.pending) { S.late.push({ opts: ev.opts, until: performance.now() + clock.stepDur * 32 * 1000 }); engine.at(t, () => log('📻 tuning in… ' + l.text)); }
+      else if (l) engine.at(t, () => log('📻 ' + l.text));
+    } catch (e) { warnOnce(e.message); }
+    return;
+  }
   if (tg === 'PAD') { try { pad.trigger(t, opts); host.flash('PAD', t); } catch (e) { warnOnce(e.message); } return; }
   if (tg === 'STUT') { fx.STUT.gate(t, opts.dur); host.flash('STUT', t); return; }
   if (S.brk && BREAK_MUTE.test(tg)) return; // BREAK: the drums sit out
@@ -282,7 +304,14 @@ clock.onStep = (step, time, dur) => {
     engine.atHeard(time, logoBeat);
   }
   if (S.next) stepQueued(s16, time, dur);
-  if (step % 4 === 0) { fx.CHOP.beat(time, dur * 4); if (S.say) sayOnBeat(time); }
+  if (step % 4 === 0) {
+    fx.CHOP.beat(time, dur * 4); if (S.say) sayOnBeat(time);
+    if (S.late.length) S.late = S.late.filter((q) => {
+      if (performance.now() > q.until) return false;
+      try { const l = radio.trigger(time, { step: clock.stepDur, ...q.opts }); if (l && l.pending) return true; if (l) engine.at(time, () => log('📻 ' + l.text)); } catch (_) {}
+      return false;
+    });
+  }
   const c = S.cycle;
   if (c) {
     const rel = step - c.start;
@@ -534,7 +563,7 @@ function startVideo(shape) {
   // while the clip encodes, schedule the music further ahead: a busy phone can then skip a frame
   // of the picture without the sound breaking up
   clock.lookahead = PHONE ? 0.4 : 0.25;
-  const r = video.start(shape);
+  const r = video.start(shape, localStorage.getItem('dris:vidlook') || 'NIGHT');
   videoBtn.classList.add('rec'); document.body.classList.add('recording');
   vidPreview.live(r);
   const tick = () => { vidPreview.tick(r.secs()); const t = Math.floor(r.secs()); videoBtn.textContent = `VIDEO ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} · STOP`; };
@@ -556,7 +585,17 @@ videoBtn.onclick = (e) => {
     l.append(i); return l;
   };
   menu.onclick = (ev) => ev.stopPropagation();   // typing in the fields keeps the menu open
-  menu.append(field('title', 'TITLE', $('#now-playing').textContent || 'the preset name'), field('by', 'CREDIT', 'your name or @handle'),
+  // the look of the clip: NIGHT (as the instrument), SIGNAL (bright orange, flashes with the hits), DAY (paper white)
+  const looks = document.createElement('div'); looks.className = 'vid-looks'; looks.setAttribute('role', 'radiogroup'); looks.setAttribute('aria-label', 'Look');
+  const lookNow = () => localStorage.getItem('dris:vidlook') || 'NIGHT';
+  for (const [k, tip] of [['NIGHT', 'dark, as the instrument'], ['SIGNAL', 'bright orange, flashes with the hits'], ['DAY', 'paper white']]) {
+    const b = document.createElement('button'); b.className = `btn mini look-${k.toLowerCase()}`; b.textContent = k; b.title = tip;
+    b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(lookNow() === k));
+    b.onclick = () => { localStorage.setItem('dris:vidlook', k); looks.querySelectorAll('.btn').forEach((x) => x.setAttribute('aria-checked', String(x === b))); };
+    looks.append(b);
+  }
+  const lookRow = document.createElement('div'); lookRow.className = 'vid-field'; lookRow.append('LOOK', looks);
+  menu.append(field('title', 'TITLE', $('#now-playing').textContent || 'the preset name'), field('by', 'CREDIT', 'your name or @handle'), lookRow,
     opt('9:16', 'VERTICAL 9:16', 'reels · stories · shorts'), opt('16:9', 'WIDE 16:9', 'YouTube · desktop'));
   menu.style.left = `${Math.max(8, Math.min(innerWidth - 240, r.left + scrollX))}px`; menu.style.top = `${r.bottom + scrollY + 6}px`;
   document.body.append(menu);
@@ -740,7 +779,7 @@ $('#new-code').onclick = () => {
   remember(editor.value); S.songStart = null;
   editor.value = `// a blank score: every voice is cut from the SOURCE above.
 // Add lines with the + buttons under the code, or type your own,
-// then Ctrl/Cmd+Enter: it plays from the next bar.
+// then ▶ RUN (or Ctrl/Cmd+Enter): it plays from the next bar.
 bpm(${Math.round(clock.bpm)})
 
 seq('SUB', 'X . . . | . . . . | X . . . | . . . .')   // a kick to start from

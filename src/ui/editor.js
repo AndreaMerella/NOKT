@@ -75,7 +75,11 @@ export class Editor {
     this.hl.before(this.glowLayer);
     this.onEval = onEval;
     this.errLine = document.createElement('div'); this.errLine.className = 'err-line'; this.errLine.hidden = true; this.glowIn.append(this.errLine);
-    this.ta.addEventListener('input', () => { this.markError(-1); this.refresh(); root.classList.add('typed'); });   // the 'click and type' hint has done its job
+    this.ta.addEventListener('input', () => {
+      this._plainQuotes();
+      this.markError(-1); this.refresh(); root.classList.add('typed');
+      if (this.onType) this.onType(this.ta.value);
+    });   // the 'click and type' hint has done its job
     this._dragNumbers();
     this.ta.addEventListener('scroll', () => { this._sync(); this._hint(); });
     this.sig = document.createElement('div'); this.sig.className = 'sig-hint'; this.sig.hidden = true; this.sig.setAttribute('aria-hidden', 'true');
@@ -84,6 +88,14 @@ export class Editor {
     this.ta.addEventListener('blur', () => { this.sig.hidden = true; });
     this.ta.addEventListener('keydown', (e) => this._key(e));
     this.refresh();
+  }
+  // phones turn ' and " into curly quotes as you type, which the code can't read: put the plain ones back
+  _plainQuotes() {
+    const ta = this.ta, v = ta.value;
+    if (!/[\u2018\u2019\u201C\u201D]/.test(v)) return;
+    const a = ta.selectionStart, b = ta.selectionEnd;
+    ta.value = v.replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"');
+    ta.setSelectionRange(a, b);
   }
   get value() { return this.ta.value; }
   set value(v) { this.ta.value = v; this.refresh(); }
