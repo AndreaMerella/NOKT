@@ -42,6 +42,14 @@ void Archaeology::define(Params& p) {
   p.define("BAND.LEN", &v[V_BAND].len, 0.04f, 1.5f, 0.35f, 0, true);
   p.define("BAND.PEAK", &v[V_BAND].peak, 0, 7, 0, 1);
   p.define("BAND.Q", &v[V_BAND].q, 1, 60, 18, 0, true);
+  // the envelope (as archaeology.js): atk = how slowly it comes in, hold = how much of len it stays up (the kick keeps its punch)
+  // a slow attack stretches the sound, so HIT's stops at HIT's longest len: fast hits must not pile up
+  const float atk0[3] = {0.002f, 0.004f, 0.004f}, atkMax[3] = {0.4f, 1.5f, 1.5f}; const int ev[3] = {V_HIT, V_SUB, V_BAND};
+  for (int k = 0; k < 3; k++) {
+    const std::string n = kVoiceNames[ev[k]];
+    p.define(n + ".ATK", &v[ev[k]].atk, 0.001f, atkMax[k], atk0[k], 0, true);
+    p.define(n + ".HOLD", &v[ev[k]].hold, 0, 1, 0);
+  }
   p.define("GRAIN.SPRAY", &v[V_GRAIN].spray, 0, 1, 0.3f);
   p.define("GRAIN.DENS", &v[V_GRAIN].dens, 1, 16, 5, 1);
   p.define("GRAIN.SIZE", &v[V_GRAIN].size, 0.005f, 0.25f, 0.06f, 0, true);
@@ -57,6 +65,17 @@ Archaeology::Voice* Archaeology::alloc() {
   for (auto& x : pool_) { if (!x.on) { x.wob = false; x.sub = false; x.choke = INT64_MAX; return &x; } if (x.start < oldest->start) oldest = &x; }
   oldest->wob = false; oldest->sub = false; oldest->choke = INT64_MAX;
   return oldest;  // steal
+}
+
+// a voice's envelope (as envelope() in archaeology.js): up in atk, held for hold × len, an exponential fall that ends at len.
+// At the defaults it is the envelope the voices always had. Returns when the sound is over (seconds).
+static double voiceEnv(Auto& g, double t, double peak, double atk, double hold, double len) {
+  atk = std::max(0.0015, atk); len = std::max(len, atk + 0.01);
+  g.reset(0); g.set(0, t); g.lin(peak, t + atk);
+  const double h = t + atk + std::max(0.0, hold * (len - atk) - 0.004);
+  if (h > t + atk) g.set(peak, h);
+  g.exp(0.001, t + len);
+  return t + len;
 }
 
 void Archaeology::trigger(int voice, int64_t atS, const TrigOpts& o, const Drift& dr) {
@@ -93,10 +112,11 @@ void Archaeology::trigger(int voice, int64_t atS, const TrigOpts& o, const Drift
     x.gain.reset(0); x.gain.set(0, t); x.gain.lin(vel, t + 0.0015); x.gain.set(vel, t + gate - 0.006); x.gain.lin(0, t + gate);
     go(x, t, t + gate + 0.01);
   } else if (voice == V_HIT) {
-    Voice& x = *alloc(); slice(x, at(p.pos, p.len), rate);
+    const double len = std::max(double(p.len), std::max(0.0015, double(p.atk)) + 0.01);
+    Voice& x = *alloc(); slice(x, at(p.pos, len), rate);
     x.nf = 1; x.f[0].reset(); x.f[0].set(Biquad::HP, p.tone, 1, sr_);
-    x.gain.reset(0); x.gain.set(0, t); x.gain.lin(vel * 0.95, t + 0.002); x.gain.exp(0.001, t + p.len);
-    go(x, t, t + p.len + 0.03);
+    const double end = voiceEnv(x.gain, t, vel * 0.95, p.atk, p.hold, p.len);
+    go(x, t, end + 0.03);
   } else if (voice == V_SUB && o.wobNote) {   // wob(): mirrors archaeology.js
     const double dur = std::max(0.03, o.dur > 0 ? o.dur : 0.25), bar = (o.step16 > 0 ? o.step16 : 0.11) * 16;
     const double base = (o.hz > 0 ? o.hz : smp->subF) * std::pow(2.0, (p.pitch + 12) / 12) * std::pow(2.0, dr.cents() / 1200);
@@ -140,22 +160,24 @@ void Archaeology::trigger(int voice, int64_t atS, const TrigOpts& o, const Drift
     Voice& a = *alloc();
     a.isOsc = true; a.smp = nullptr; a.osc = Osc(); a.osc.w = Osc::SINE; a.nf = 0; a.shaper = false;
     a.freq.reset(f * 2.4); a.freq.set(f * 2.4, t); a.freq.exp(f, t + 0.04);
-    a.gain.reset(0.0001); a.gain.set(0.0001, t); a.gain.exp(vel * 0.95, t + 0.004); a.gain.target(0.0001, t + p.len * 0.4, p.len * 0.22);
-    go(a, t, t + p.len * 1.6 + 0.05);
+    const double atk = std::max(0.004, double(p.atk)), fall = t + std::max(atk, p.len * (0.4 + 0.6 * p.hold));
+    a.gain.reset(0.0001); a.gain.set(0.0001, t); a.gain.exp(vel * 0.95, t + atk); a.gain.target(0.0001, fall, p.len * 0.22);
+    go(a, t, fall + p.len * 1.2 + 0.05);
     Voice& b = *alloc();
     const double ls = std::min(at(p.pos, 0.25), D * 0.98), le = std::min(D, ls + 0.25);
     slice(b, ls, rate); b.loop = true; b.ls = ls * smp->sr; b.le = le * smp->sr;
     b.nf = 1; b.f[0].reset(); b.f[0].set(Biquad::LP, p.cut, 0.7, sr_); b.shaper = true;
-    b.gain.reset(0.0001); b.gain.set(0.0001, t); b.gain.exp(vel * 0.5, t + 0.006); b.gain.target(0.0001, t + p.len * 0.3, p.len * 0.2);
-    go(b, t, t + p.len * 1.6 + 0.05);
+    b.gain.reset(0.0001); b.gain.set(0.0001, t); b.gain.exp(vel * 0.5, t + std::max(0.006, atk)); b.gain.target(0.0001, std::max(t + atk, fall - p.len * 0.1), p.len * 0.2);
+    go(b, t, fall + p.len * 1.2 + 0.05);
   } else if (voice == V_BAND) {
     const double pk = smp->an.peaks[int(std::lround(p.peak)) % 8];   // key(): re-pitch so the peak lands on the root
     const double kr = o.hz > 0 && pk > 0 ? o.hz * std::pow(2.0, std::round(std::log2(pk / o.hz))) / pk : 1.0;
     const double f = clampv(pk * rate * kr, 30.0, 16000.0);
-    Voice& x = *alloc(); slice(x, at(p.pos, p.len), rate * kr);
+    const double len = std::max(double(p.len), std::max(0.0015, double(p.atk)) + 0.01);
+    Voice& x = *alloc(); slice(x, at(p.pos, len), rate * kr);
     x.nf = 2; x.f[0].reset(); x.f[1].reset(); x.f[0].set(Biquad::BP, f, p.q, sr_); x.f[1].set(Biquad::BP, f, p.q * 0.5, sr_);
-    x.gain.reset(0); x.gain.set(0, t); x.gain.lin(vel * (0.5 + std::sqrt(p.q) * 0.24), t + 0.004); x.gain.exp(0.001, t + p.len);
-    go(x, t, t + p.len + 0.03);
+    const double end = voiceEnv(x.gain, t, vel * (0.5 + std::sqrt(p.q) * 0.24), p.atk, p.hold, p.len);
+    go(x, t, end + 0.03);
   } else {  // GRAIN
     const int n = int(std::lround(p.dens)); const double win = std::max(0.04, o.dur > 0 ? o.dur : 0.12), size = p.size;
     for (int k = 0; k < n; k++) {
@@ -233,7 +255,8 @@ const std::map<std::string, std::vector<int>>& qualities() {
       {"add9", {0, 4, 7, 14}}, {"madd9", {0, 3, 7, 14}}, {"m11", {0, 3, 7, 10, 14, 17}}, {"maj7s11", {0, 4, 7, 11, 18}},
       {"dim", {0, 3, 6}}, {"m7b5", {0, 3, 6, 10}}, {"aug", {0, 4, 8}}, {"5", {0, 7, 12}},
       {"11", {0, 7, 10, 14, 17}}, {"13", {0, 4, 10, 14, 21}}, {"maj13", {0, 4, 11, 14, 21}}, {"m13", {0, 3, 10, 14, 21}}, {"m69", {0, 3, 7, 9, 14}},
-      {"7b9", {0, 4, 7, 10, 13}}, {"7s9", {0, 4, 7, 10, 15}}, {"dim7", {0, 3, 6, 9}}, {"mmaj7", {0, 3, 7, 11}}, {"maj7s5", {0, 4, 8, 11}}};
+      {"7b9", {0, 4, 7, 10, 13}}, {"7s9", {0, 4, 7, 10, 15}}, {"dim7", {0, 3, 6, 9}}, {"mmaj7", {0, 3, 7, 11}}, {"maj7s5", {0, 4, 8, 11}},
+      {"7alt", {0, 4, 10, 13, 15, 20}}, {"alt", {0, 4, 10, 13, 15, 20}}, {"7s9b13", {0, 4, 10, 15, 20}}, {"7s11", {0, 4, 7, 10, 18}}, {"7b13", {0, 4, 7, 10, 20}}};
   return Q;
 }
 struct Chord { int root, bass; std::vector<int> iv; };
@@ -248,6 +271,7 @@ Chord parseChord(std::string name) {
   const int root = (ROOT[name[0] - 'A'] + acc + 12) % 12;
   const size_t slash = name.find('/', i);
   std::string q = name.substr(i, slash == std::string::npos ? std::string::npos : slash - i);
+  const std::string typed = q;
   for (size_t h = q.find('#'); h != std::string::npos; h = q.find('#')) q[h] = 's';
   int bass = root;
   if (slash != std::string::npos) {
@@ -256,7 +280,7 @@ Chord parseChord(std::string name) {
     bass = (ROOT[b[0] - 'A'] + (b.size() == 2 ? (b[1] == '#' ? 1 : -1) : 0) + 12) % 12;
   }
   auto it = qualities().find(q);
-  if (it == qualities().end()) throw std::runtime_error("unknown chord type \"" + q + "\" in \"" + name + "\" — try m, maj7, m7, 7, m9, maj9, sus2, add9");
+  if (it == qualities().end()) throw std::runtime_error("unknown chord type \"" + typed + "\" in \"" + name + "\" — try m, 7, maj7, m7, m9, m11, 13, sus4, 7b9, 7#9, 7alt, m7b5, dim7");
   return {root, bass, it->second};
 }
 }  // namespace
@@ -311,9 +335,18 @@ void Pad::trigger(int64_t atS, const Opts& o, const Drift& dr) {
   const int n = int(notes.size());
   for (int i = 0; i < n; i++) {
     const double tt = t + (si == 1 ? i * 0.006 : 0), f = midiToFreq(notes[i] + tr) * std::pow(2.0, dr.cents() / 1200);
-    Note& x = *alloc();
-    x = Note(); x.on = true; x.style = si; x.f = f;
     const double a = o.attack >= 0 ? o.attack : (si == 0 || si == 4 ? attack : si == 1 ? 0.004 : 0.002);
+    // a new strike of a note damps the one still ringing (as pad.js): crossfaded over the new attack, so held
+    // pads don't dip, and fast rhythms can't pile up tails (glass on 16ths: 96 notes, 1.4x realtime, before)
+    const int key = notes[i] * 1000 + int(std::lround(tr * 10));
+    const int64_t s0 = int64_t(tt * sr_);
+    const double tau = std::max(0.015, a / 3);
+    for (auto& y : pool_)
+      if (y.on && !y.bass && y.key == key && y.start <= s0 && y.hushAt > s0) {
+        y.hushAt = s0; y.hushK = std::exp(-1.0 / (tau * sr_)); y.stop = std::min(y.stop, s0 + int64_t(tau * 7 * sr_) + 1);
+      }
+    Note& x = *alloc();
+    x = Note(); x.on = true; x.style = si; x.f = f; x.key = key;
     const double rel = o.release >= 0 ? o.release : release;
     const double peak = vel * 0.5 / std::sqrt(double(n)), end = tt + dur;
     x.start = int64_t(tt * sr_); x.stop = int64_t((end + rel * 1.5 + 0.1) * sr_);
@@ -447,6 +480,12 @@ void Mono::define(Params& p) {
   p.define("MONO.TONE", &tone, -4, 4, 0);
   p.define("MONO.SOUND", &sound, 0, 5, 0, 1);
   p.define("MONO.VOL", &vol, 0, 1.5f, 0.8f, 0, false, [this](float x) { volS_.to(x, 0.03, sr_); });
+  p.define("MONO.RES", &mRes, -12, 18, 0);
+  p.define("MONO.ENV", &mEnv, 0, 3, 1);
+  p.define("MONO.DECAY", &mDecay, 0.2f, 5, 1, 0, true);
+  p.define("MONO.GLIDE", &mGlide, 0, 0.5f, 0);
+  p.define("MONO.ATTACK", &mAttack, 0, 1, 0);
+  p.define("MONO.RELEASE", &mRelease, 0.2f, 10, 1, 0, true);
 }
 
 void Mono::trigger(int64_t atS, const Opts& o, const Drift& dr) {
@@ -458,6 +497,9 @@ void Mono::trigger(int64_t atS, const Opts& o, const Drift& dr) {
   }
   float P[11]; std::memcpy(P, &kSounds[si], sizeof P);
   for (int k = 0; k < 11; k++) if (o.has[k]) P[k] = o.v[k];
+  // the hands-on knobs, on top of the sound and of the line's own values (as mono.js)
+  P[2] = clampv(P[2] + mRes, 0.f, 30.f); P[3] *= mEnv; P[4] *= mDecay; P[8] += mAttack; P[9] *= mRelease;
+  if (mGlide > 0) P[10] = mGlide;
   const float oct = P[0], cutB = P[1], res = P[2], env = P[3], decay = P[4], sub = P[5], drv = P[6], det = P[7], att = P[8], rel = P[9], glide = P[10];
   const double vel = clampv(double(o.vel), 0.0, 1.5), dur = std::max(0.02, o.dur), t = double(atS) / sr_;
   const double f = (o.hz > 0 ? o.hz : 32.703) * std::pow(2.0, std::round(oct) - 1) * std::pow(2.0, (o.pitch + dr.cents() / 100) / 12);
@@ -472,7 +514,7 @@ void Mono::trigger(int64_t atS, const Opts& o, const Drift& dr) {
   x->o[0].w = x->o[1].w = Osc::SAW; x->o[2].w = Osc::SQUARE;
   x->pre = 0.42 * (1 + drv * 1.5); x->g = 1 + drv * 5; x->norm = 1 / std::tanh(x->g);   // the web's WaveShaper: input clipped to ±1, then tanh
   const double cut = clampv(cutB * std::pow(2.0, tone + (vel - 0.85) * 0.8), 30.0, 16000.0);
-  const double peak = clampv(cut * std::pow(2.0, double(env)), 30.0, 18000.0), sus = clampv(cut * std::pow(2.0, env * 0.25), 30.0, 18000.0);
+  const double peak = clampv(cut * std::pow(2.0, double(env) + std::max(0.0, vel - 1) * 4), 30.0, 18000.0), sus = clampv(cut * std::pow(2.0, env * 0.25), 30.0, 18000.0);
   x->lpf.reset(cut); x->lpf.set(cut, t); x->lpf.exp(peak, t + 0.004); x->lpf.target(sus, t + 0.004, std::max(0.005, decay / 3.0)); x->lpf.target(cut, t + dur, std::max(0.005, rel / 3.0));
   const double lvl = vel * 0.7 / (1 + res * 0.03), a = std::max(0.002, double(att));
   x->amp.reset(0); x->amp.set(0, t); x->amp.lin(lvl, t + a); x->amp.set(lvl, std::max(t + a, t + dur)); x->amp.target(0, std::max(t + a, t + dur), std::max(0.004, rel / 3.0));

@@ -7,7 +7,7 @@
 // code and hot-swaps it on the next bar — playback never stops.
 //
 // Mini-notation for seq(target, 'pattern'):
-//   x  hit       X  accent      .  -  ~  _  rest
+//   x  hit       X  accent      .  -  ~  _  rest      7!  x!  accent any step (acid: louder, the filter opens further)
 //   x*4         ratchet (4 hits inside the step)
 //   x?0.75      probability   (bare ? = 0.5)
 //   7  -12      pitched hit, semitone offset
@@ -105,14 +105,15 @@ export function parsePattern(src) {
   if (patCache.has(src)) return patCache.get(src);
   let i = 0;
   const fail = (msg) => { throw new Error(`${msg} in pattern '${src}'`); };
-  const atom = (t, at) => {
+  const atom = (t0, at) => {
+    const acc = t0.includes('!'), t = acc ? t0.replace(/!/g, '') : t0;   // 7! x! 7!*2: an accent, anywhere in the step
     const m = TOKEN.exec(t);
     if (!m) fail(`bad step "${t}"`);
     const head = m[1], cls = /^[kshKSH]/.test(head) ? head[0].toLowerCase() : null;
     if (head === '_') return [TIE];   // _ holds the note before it on (a rest everywhere a note has no length)
     const one = '.-~'.includes(head) ? null : {
       num: !cls && /\d/.test(head),   // a note number (follow: true moves it with the chords), not a plain hit
-      vel: /^[XKSH]/.test(head) ? 1 : 0.75,
+      vel: acc ? 1.15 : /^[XKSH]/.test(head) ? 1 : 0.75,   // 7! x! an accent (on the SYNTH the filter opens further, as on a 303)
       pitch: !cls && /\d/.test(head) ? parseFloat(head) * (head.endsWith('k') ? 1000 : 1) : 0,   // 2k = 2000 (for knobs)
       cls, ci: cls ? Math.max(0, (parseInt(head.slice(1), 10) || 1) - 1) : 0,   // k s h: a kick, snare or hat found in the source (k2 = the second strongest)
       ratchet: m[2] ? Math.max(1, Math.min(16, +m[2])) : 1,

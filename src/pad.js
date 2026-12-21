@@ -4,6 +4,7 @@
 //
 // Chord names: root (C, F#, Bb…) + quality, optional /bass:
 //   (none) m  maj7 m7 7  maj9 m9 9  6 m6 69  sus2 sus4 7sus4  add9 madd9  m11  dim m7b5 aug
+//   11 13 m13 7b9 7#9 7#11 7b13 7#9b13 7alt  dim7 mmaj7
 // Styles: pad (warm detuned saws) · keys (electric piano) · stab (short + plucky)
 //         glass (soft bells) · choir (formant voices)
 // Voicing is automatic: each chord picks the inversion closest to the last one,
@@ -21,6 +22,7 @@ const Q = {
   dim: [0, 3, 6], m7b5: [0, 3, 6, 10], aug: [0, 4, 8], 5: [0, 7, 12],
   11: [0, 7, 10, 14, 17], 13: [0, 4, 10, 14, 21], maj13: [0, 4, 11, 14, 21], m13: [0, 3, 10, 14, 21], m69: [0, 3, 7, 9, 14],
   '7b9': [0, 4, 7, 10, 13], '7s9': [0, 4, 7, 10, 15], dim7: [0, 3, 6, 9], mmaj7: [0, 3, 7, 11], maj7s5: [0, 4, 8, 11],
+  '7alt': [0, 4, 10, 13, 15, 20], alt: [0, 4, 10, 13, 15, 20], '7s9b13': [0, 4, 10, 15, 20], '7s11': [0, 4, 7, 10, 18], '7b13': [0, 4, 7, 10, 20],
 };
 const ROOT = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
@@ -28,7 +30,7 @@ export function parseChord(name) {
   const m = /^([A-G])([#b]?)([^/]*)(?:\/([A-G][#b]?))?$/.exec(String(name).trim());
   if (!m) throw new Error(`can't read chord "${name}" — try Am9, Fmaj7, C, G7, Dsus2`);
   const q = m[3].replace(/#/g, 's');
-  if (!(q in Q)) throw new Error(`unknown chord type "${m[3]}" in "${name}" — try m, maj7, m7, 7, m9, maj9, sus2, add9`);
+  if (!(q in Q)) throw new Error(`unknown chord type "${m[3]}" in "${name}" — try m, 7, maj7, m7, m9, m11, 13, sus4, 7b9, 7#9, 7alt, m7b5, dim7`);
   const pc = (r, acc) => (ROOT[r] + (acc === '#' ? 1 : acc === 'b' ? -1 : 0) + 12) % 12;
   const root = pc(m[1], m[2]);
   return { root, iv: Q[q], bass: m[4] ? pc(m[4][0], m[4][1]) : root };
@@ -50,6 +52,7 @@ export function createPad(engine, params) {
   const lowCut = c.createBiquadFilter(); lowCut.type = 'highpass'; lowCut.frequency.value = 120; lowCut.Q.value = 0;
   panL.connect(lowCut); panR.connect(lowCut); lowCut.connect(out);
   const live = new Set();
+  const ringing = new Map();   // note → what still rings of it: a new strike of the same note damps the old one
   let last = null, current = 'Am9';
 
   function voice(chord, oct) {
@@ -70,13 +73,24 @@ export function createPad(engine, params) {
   }
 
   // one note: returns the gain node that carries it (enveloped)
-  function note(style, f, t, dur, vel, i, n, o) {
+  function note(style, f, t, dur, vel, i, n, o, key) {
     const env = c.createGain(), pan = i % 2 ? panR : panL;
     const a = o.attack ?? (style === 'pad' || style === 'choir' ? S.attack : style === 'keys' ? 0.004 : 0.002);
     const rel = o.release ?? S.release;
     const peak = (vel * 0.5) / Math.sqrt(n);
     const end = t + dur;
-    const kill = (x) => { x.stop(end + rel * 1.5 + 0.1); };
+    // the same note still ringing from an earlier strike fades out across this one's attack: held pads don't dip,
+    // and a fast rhythm can't pile up tails (glass on 16ths stacked ~180 notes)
+    const tau = Math.max(0.015, a / 3), old = ringing.get(key);
+    if (old) for (const it of old) {
+      if (it.t > t) continue;
+      const g = it.env.gain; if (g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(t); else g.cancelScheduledValues(t);
+      g.setTargetAtTime(0.0001, t, tau);
+      for (const x of it.srcs) x.stop(t + tau * 7);
+      old.delete(it);
+    }
+    const srcs = [];
+    const kill = (x) => { x.stop(end + rel * 1.5 + 0.1); srcs.push(x); };
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.5;
     const cut = (o.cut ?? S.cut) * (0.7 + vel * 0.4);
     lp.frequency.value = clamp(cut, 120, 16000);
@@ -135,8 +149,10 @@ export function createPad(engine, params) {
       env.gain.setValueAtTime(0.0001, t); env.gain.linearRampToValueAtTime(peak * 1.3, t + a);
       env.gain.setTargetAtTime(0.0001, end + 0.4, rel / 2);
     }
-    const item = { env, end: end + rel * 1.5 };
-    live.add(item); setTimeout(() => live.delete(item), (end + rel * 1.5 - c.currentTime) * 1000 + 200);
+    const item = { env, end: end + rel * 1.5, t, srcs };
+    if (!ringing.has(key)) ringing.set(key, new Set());
+    ringing.get(key).add(item);
+    live.add(item); setTimeout(() => { live.delete(item); ringing.get(key)?.delete(item); }, (end + rel * 1.5 - c.currentTime) * 1000 + 200);
   }
 
   function bass(pc, t, dur, vel) {
@@ -163,7 +179,7 @@ export function createPad(engine, params) {
       if (!STYLES.includes(style)) throw new Error(`no chord style "${style}" — try ${STYLES.join(' ')}`);
       const dur = Math.max(0.05, o.dur || 1), vel = o.vel ?? 0.8, tr = o.pitch || 0;
       const notes = voice(ch, o.oct ?? Math.round(S.oct));
-      notes.forEach((m, i) => note(style, midiToFreq(m + tr) * Math.pow(2, engine.driftCents() / 1200), t + (style === 'keys' ? i * 0.006 : 0), dur, vel, i, notes.length, o));
+      notes.forEach((m, i) => note(style, midiToFreq(m + tr) * Math.pow(2, engine.driftCents() / 1200), t + (style === 'keys' ? i * 0.006 : 0), dur, vel, i, notes.length, o, m * 1000 + Math.round(tr * 10)));
       if (o.bass) bass((ch.bass + tr + 120) % 12, t, dur, vel);
     },
     check(name) { parseChord(name); },

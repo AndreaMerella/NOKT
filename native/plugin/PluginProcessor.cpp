@@ -12,6 +12,18 @@ juce::AudioProcessor::BusesProperties DrisProcessor::busLayout() {
   return b;
 }
 
+// SHAPE: the sound's envelopes and the synth, automatable from the DAW (as the knobs on the web app's voice cards).
+// Each one sets the engine parameter of the same name; a patch that loads keeps them until the host moves them again.
+struct ShapeParam { const char* id; const char* key; const char* name; float min, max, def; bool log; };
+static const ShapeParam kShape[] = {
+  {"HIT_ATK", "HIT.ATK", "HIT attack (s)", 0.001f, 0.4f, 0.002f, true},   {"HIT_HOLD", "HIT.HOLD", "HIT hold (pluck - gate)", 0, 1, 0, false},
+  {"SUB_ATK", "SUB.ATK", "SUB attack (s)", 0.001f, 1.5f, 0.004f, true},   {"SUB_HOLD", "SUB.HOLD", "SUB hold (pluck - gate)", 0, 1, 0, false},
+  {"BAND_ATK", "BAND.ATK", "BAND attack (s)", 0.001f, 1.5f, 0.004f, true}, {"BAND_HOLD", "BAND.HOLD", "BAND hold (pluck - gate)", 0, 1, 0, false},
+  {"SYN_RES", "MONO.RES", "SYNTH resonance (+)", -12, 18, 0, false},       {"SYN_ENV", "MONO.ENV", "SYNTH filter env (x)", 0, 3, 1, false},
+  {"SYN_DEC", "MONO.DECAY", "SYNTH decay (x)", 0.2f, 5, 1, true},          {"SYN_GLIDE", "MONO.GLIDE", "SYNTH glide (s, 0 = sound's own)", 0, 0.5f, 0, false},
+  {"SYN_ATK", "MONO.ATTACK", "SYNTH attack (+s)", 0, 1, 0, false},         {"SYN_REL", "MONO.RELEASE", "SYNTH release (x)", 0.2f, 10, 1, true},
+};
+
 juce::AudioProcessorValueTreeState::ParameterLayout DrisProcessor::layout() {
   std::vector<std::unique_ptr<juce::RangedAudioParameter>> ps;
   const char* tips[M_COUNT] = {"dark - bright", "sparse - busy", "dry - huge", "calm - broken"};
@@ -22,6 +34,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout DrisProcessor::layout() {
   ps.push_back(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"ENERGY", 1}, "ENERGY (lines come in as it rises)", juce::NormalisableRange<float>(0.f, 1.f), 1.f));
   ps.push_back(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"SCENE", 1}, "SCENE (launch on the next bar)", juce::StringArray{"-", "A", "B", "C", "D"}, 0));
   ps.push_back(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"CHAIN", 1}, "CHAIN (walk the scenes every N bars)", juce::StringArray{"OFF", "8 BARS", "16 BARS"}, 0));
+  for (auto& sp : kShape) {
+    juce::NormalisableRange<float> r(sp.min, sp.max);
+    if (sp.log) r.setSkewForCentre(std::sqrt(sp.min * sp.max));
+    ps.push_back(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{sp.id, 1}, sp.name, r, sp.def));
+  }
   return {ps.begin(), ps.end()};
 }
 
@@ -34,6 +51,7 @@ DrisProcessor::DrisProcessor()
   apvts.addParameterListener("ENERGY", this);
   apvts.addParameterListener("SCENE", this);
   apvts.addParameterListener("CHAIN", this);
+  for (auto& sp : kShape) apvts.addParameterListener(sp.id, this);
   for (auto& a : ccMap_) a = -1;
   for (auto& a : noteMap_) a = -1;
   for (auto& a : pendMacro_) a = -1.f;
@@ -53,6 +71,7 @@ DrisProcessor::~DrisProcessor() {
   apvts.removeParameterListener("ENERGY", this);
   apvts.removeParameterListener("SCENE", this);
   apvts.removeParameterListener("CHAIN", this);
+  for (auto& sp : kShape) apvts.removeParameterListener(sp.id, this);
 }
 
 void DrisProcessor::parameterChanged(const juce::String& id, float v) {
@@ -64,7 +83,8 @@ void DrisProcessor::parameterChanged(const juce::String& id, float v) {
     return;
   }
   if (id == "CHAIN") { const int bars[3] = {0, 8, 16}, b = bars[juce::jlimit(0, 2, int(v + 0.5f))]; if (b != engine.chainBars.load()) engine.setChain(b); return; }
-  for (int m = 0; m < M_COUNT; m++) if (id == kMacroNames[m]) engine.setMacro(m, v);
+  for (int m = 0; m < M_COUNT; m++) if (id == kMacroNames[m]) { engine.setMacro(m, v); return; }
+  for (auto& sp : kShape) if (id == sp.id) { const std::string k = sp.key; engine.post([k, v](Engine& e) { e.setParam(k, v); }); return; }
 }
 
 bool DrisProcessor::isBusesLayoutSupported(const BusesLayout& l) const {
