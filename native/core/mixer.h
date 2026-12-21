@@ -38,6 +38,7 @@ struct Mixer {
   void returns(float* L, float* R, int n);
   // after the master chain
   void masterFader(float* L, float* R, int n);
+  float masterGainMax() const { return float(std::max(masterS_.cur, masterS_.target)); }   // for the limiter ceiling (covers a fade down too)
   void reset();
   void snap();   // jump every fader to its value (before playback starts: no glide)
 
