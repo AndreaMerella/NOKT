@@ -244,6 +244,7 @@ function dispatch(ev, t, dur) {
     engine.atHeard(t, () => editor.glow(ev.hl[0], ev.hl[1], ev.hl[2], { screenOnly: true }));
     if (video.active) engine.at(t, () => editor.glowClip(ev.hl[0], ev.hl[1], ev.hl[2]));
   }
+  if (ev.kind === 'set' && ev.key === 'TEMPO') return engine.at(t, () => { if (clock.mode !== 'FOLLOWER' && Math.abs(ev.val - clock.bpm) > 0.01) clock.setBpm(Math.max(20, Math.min(300, ev.val))); });   // bpm('170 . 85 .')
   if (ev.kind === 'set') return engine.at(t, () => { try { params.set(ev.key, ev.val); } catch (e) { warnOnce(e.message); } });
   if (ev.kind === 'mutate') return engine.at(t, () => mutator.apply(ev.rule));
   if (ev.kind === 'source') return engine.at(t, () => {

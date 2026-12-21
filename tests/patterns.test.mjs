@@ -21,11 +21,23 @@ const cls = runCycle(compile("slices('k . S s3 | h2 . [k k] .')"), { bar: 1, rot
 ok('slices by name', cls, ['k0', 's0!', 's2', 'h1', 'k0', 'k0']);
 let thrown = ''; try { run("seq('HIT','k . s .')"); } catch (e) { thrown = e.message; }
 ok('k s h only in slices', /slices/.test(thrown), true);
+const kn = (c, bar = 1) => runCycle(compile(c), { bar, rot: {}, bpm: () => 120, setBpm() {}, log() {} }).events.filter((e) => e.kind === 'set').map((e) => `${e.key}@${e.pos}=${+e.val.toFixed(2)}`);
+ok('knob pattern', kn("set('FILT.cut', '400 . 2k 800')"), ['FILT.cut@0=400', 'FILT.cut@8=2000', 'FILT.cut@12=800']);
+ok('knob mix', kn("mix('BAND', { echo: '0 . . 0.7' })"), ['MIX.BAND.ECHO@0=0', 'MIX.BAND.ECHO@12=0.7']);
+ok('tempo pattern', kn("bpm('<170 170 170 85>')", 4), ['TEMPO@0=85']);
+ok('knob fills the cycle', kn("seq('HIT','x . . .', { bars: 2 })\nset('DLY.fb', '0 0.8')").length, 4);
+ok('knob glide', kn("set('FILT.cut', '400 4000', { glide: true })").length, 32);
+thrown = ''; try { kn("set('FILT.cut', 'x .')"); } catch (e) { thrown = e.message; }
+ok('knob takes numbers', /numbers/.test(thrown), true);
 import('../src/ui/steps.js').then(({ patternAt, cellsOf }) => {
   const v = "seq('SUB', 'x . [x x] <0 7> | x(3,8)')\nslices('k . s .', { bars: 1 })";
   ok('strip: pattern of seq', patternAt(v, 13)?.call, 'seq');
   ok('strip: not the voice', patternAt(v, 6), null);
   ok('strip: slices', patternAt(v, v.indexOf('k .') + 1)?.call, 'slices');
+  ok('strip: knob set', patternAt("set('FILT.cut', '400 . 2k .')", 18)?.call, 'knob');
+  ok('strip: knob mix', patternAt("mix('BAND', { echo: '0 . 0.7' })", 23)?.call, 'knob');
+  ok('strip: knob bpm', patternAt("bpm('<170 85>')", 7)?.call, 'knob');
+  ok('strip: not a param name', patternAt("set('FILT.cut', '400')", 7), null);
   ok('strip: cells', cellsOf('x . [x x] <0 7> | x(3,8)').map((c) => c.text + (c.bar ? '|' : '')), ['x', '.', '[x x]', '<0 7>', 'x(3,8)|']);
   if (failed) { console.log(failed + ' failed'); process.exit(1); }
 });

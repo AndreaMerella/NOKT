@@ -2,8 +2,11 @@
 // Click a cell to put a hit there or take it away; drag across cells to paint; Shift+click accents.
 // The pens on the left choose what a click writes (x X for seq · k s h # for slices, # = that step's own slice).
 // ×2 splits every step in two (a finer grid, same groove); ½ joins them back when every second step is empty.
+// In a knob pattern (set, mix, bpm) each cell holds a value: drag it up or down (Shift: finer), click an empty
+// cell to copy the value before it there, click a value to empty it.
 // Every change rewrites the code itself, so the text stays the truth and ▶ RUN / LIVE TYPING work as always.
-const CALLS = { seq: 1, p: 1, slices: 0 };   // which argument is the pattern
+const CALLS = { seq: 1, p: 1, slices: 0, set: 1, bpm: 0 };   // which argument is the pattern
+const KNOBS = new Set(['set', 'bpm', 'mix']);   // patterns of values: drag a cell up or down
 const REST = /^[.\-~_]$/;
 const PENS = { seq: ['x', 'X'], slices: ['k', 's', 'h', '#'] };
 const PEN_TIPS = { x: 'a hit', X: 'an accented hit', k: 'the kick NOKT found in the source', s: 'the snare it found', h: 'the hat it found', '#': "the step's own slice of the break (0 1 2 …)" };
@@ -18,17 +21,24 @@ export function patternAt(v, at) {
   }
   if (!lit) return null;
   // the call it belongs to, and which argument it is
-  let depth = 0, q = null, commas = 0, name = '';
+  let depth = 0, q = null, commas = 0, name = '', inObj = false;
   for (let i = lit.from - 2; i >= 0 && i > lit.from - 800; i--) {
     const c = v[i];
     if (q) { if (c === q && v[i - 1] !== '\\') q = null; continue; }
     if (c === "'" || c === '"' || c === '`') { q = c; continue; }
     if (c === ')' || c === ']' || c === '}') depth++;
-    else if (c === '[' || c === '{') { if (depth === 0) return null; depth--; }
+    else if (c === '[') { if (depth === 0) return null; depth--; }
+    else if (c === '{') { if (depth > 0) { depth--; continue; } if (inObj) return null; inObj = true; commas = 0; }   // mix('BAND', { echo: '…' })
     else if (c === '(') { if (depth === 0) { name = (/([A-Za-z_]\w*)\s*$/.exec(v.slice(Math.max(0, i - 30), i)) || [])[1] || ''; break; } depth--; }
     else if (c === ',' && depth === 0) commas++;
   }
-  const call = name === 'p' ? 'seq' : name;
+  if (inObj) {
+    if (name !== 'mix') return null;
+    const before = v.slice(v.lastIndexOf('(', lit.from), lit.from);
+    if ((before.match(/,/g) || []).length < 1) return null;
+    return { ...lit, call: 'knob' };
+  }
+  const call = name === 'p' ? 'seq' : KNOBS.has(name) ? 'knob' : name;
   if (CALLS[name] == null || CALLS[name] !== commas) return null;
   return { ...lit, call };
 }
@@ -54,7 +64,11 @@ export function cellsOf(src) {
 }
 
 const kindOf = (t) => (REST.test(t) ? 'rest' : /^[\[<]/.test(t) ? 'group' : /^X|^[KSH]/.test(t) ? 'acc' : 'hit');
-const label = (t) => (REST.test(t) ? '' : /^[xXo]$/.test(t) ? '●' : t.length > 3 ? t.slice(0, 2) + '…' : t);
+const label = (t, knob) => (REST.test(t) ? '' : /^[xXo]$/.test(t) ? '●' : knob ? (t.length > 5 ? t.slice(0, 4) + '…' : t) : t.length > 3 ? t.slice(0, 2) + '…' : t);
+// a value as it reads best: 2000 → 2k, 0.5 → 0.5 (keeps the decimals it was written with)
+const numOf = (t) => (/^[+-]?\d*\.?\d+k?$/.test(t) ? parseFloat(t) * (t.endsWith('k') ? 1000 : 1) : null);
+const fmt = (v, dec) => (dec > 0 ? v.toFixed(dec) : Math.abs(v) >= 1000 && Math.round(v) % 100 === 0 ? `${+(v / 1000).toFixed(1)}k` : String(Math.round(v)));
+const decOf = (t) => (/\.(\d+)(?!k)/.exec(t) && !t.endsWith('k') ? /\.(\d+)/.exec(t)[1].length : 0);
 const ACC = { x: 'X', X: 'x', k: 'K', K: 'k', s: 'S', S: 's', h: 'H', H: 'h' };
 
 export class StepStrip {
@@ -91,7 +105,8 @@ export class StepStrip {
     const { call } = this.cur, el = this.el;
     el.textContent = '';
     const pens = document.createElement('div'); pens.className = 'pens';
-    for (const p of PENS[call]) {
+    const knob = call === 'knob'; el.classList.toggle('knob', knob);
+    for (const p of PENS[call] || []) {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = p; b.title = `click a step to write ${PEN_TIPS[p]}`;
       b.className = p === this.pen[call] ? 'on' : '';
       b.addEventListener('click', () => { this.pen[call] = p; this._render(); });
@@ -102,8 +117,8 @@ export class StepStrip {
     this.cellEls = this.cells.map((c, i) => {
       const b = document.createElement('span');
       b.className = `cell ${kindOf(c.text)}${c.bar ? ' bar' : ''}${beat && i % beat === 0 ? ' beat' : ''}`;
-      b.textContent = label(c.text); b.title = c.text;
-      b.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; this._down(i, e); });
+      b.textContent = label(c.text, knob); b.title = knob ? `${c.text} · drag up or down` : c.text;
+      b.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; if (knob) this._knobDown(i, e); else this._down(i, e); });
       b.addEventListener('pointerenter', () => { if (this.paint) this._set(i, this.paint.to); });
       row.append(b);
       return b;
@@ -114,7 +129,7 @@ export class StepStrip {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.title = tip; b.disabled = !on;
       b.addEventListener('click', fn); tools.append(b);
     }
-    el.append(pens, row, tools);
+    el.append(...(knob ? [] : [pens]), row, tools);
     el.hidden = false; this.ed.root.classList.add('stepping');
   }
   _place() {
@@ -145,10 +160,38 @@ export class StepStrip {
     const txt = to ?? (pen === '#' ? String(i) : pen);
     if (c.text === txt) return;
     this.cells[i] = { ...c, text: txt };
-    const el = this.cellEls[i]; el.textContent = label(txt); el.title = txt;
+    const el = this.cellEls[i]; el.textContent = label(txt, this.cur.call === 'knob'); el.title = txt;
     el.className = el.className.replace(/\b(rest|hit|acc|group)\b/, kindOf(txt));
     this.dirty = true;
     if (!this.paint) this._commit();
+  }
+  // a knob cell: drag up/down to change its value; a click without moving empties it, or fills an empty one
+  _knobDown(i, e) {
+    const c = this.cells[i], v0 = numOf(c.text);
+    const el = this.cellEls[i]; el.setPointerCapture?.(e.pointerId);
+    const y0 = e.clientY; let moved = false;
+    if (v0 == null && !REST.test(c.text)) return;   // a [group] or <alternation>: edit it in the text
+    const dec = v0 == null ? 0 : decOf(c.text);
+    const move = (ev) => {
+      if (v0 == null) return;
+      const dy = y0 - ev.clientY; if (!moved && Math.abs(dy) < 3) return;
+      moved = true; this.paint = { knob: true };
+      const span = dec ? Math.pow(10, -dec) : 1, fine = ev.shiftKey ? 0.25 : 1;
+      // wide values (a cutoff in Hz) move by ratio, small ones in even steps
+      const v = Math.abs(v0) >= 40 && !dec ? v0 * Math.pow(2, (dy * fine) / 60) : v0 + Math.round((dy * fine) / 3) * span;
+      const q = Math.abs(v) >= 1000 ? 100 : Math.abs(v) >= 100 ? 10 : 1;   // round Hz-sized values to tidy numbers
+      const txt = fmt(Math.abs(v0) >= 40 && !dec ? Math.round(v / q) * q : v, dec);
+      this._set(i, txt);
+    };
+    const up = () => {
+      el.removeEventListener('pointermove', move);
+      if (!moved) {
+        if (REST.test(c.text)) { let j = i - 1; while (j >= 0 && numOf(this.cells[j].text) == null) j--; this._set(i, j >= 0 ? this.cells[j].text : '0'); }
+        else this._set(i, '.');
+      } else { this.paint = null; this._commit(); }
+    };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up, { once: true }); el.addEventListener('pointercancel', up, { once: true });
   }
   _rebuild(cells) {
     // keep the spacing and the | of the original: replace each step in place, from the end
