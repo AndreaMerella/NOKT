@@ -16,6 +16,8 @@ const MAX_SECS = 180;
 // phones: fewer frames and a lighter encode, so the recorder never starves the music
 export const PHONE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const FPS = PHONE ? 24 : 30;
+// phones draw the clip at 720p (the same picture, 2/3 the size): 2.25x fewer pixels a frame, so it stays smooth
+const SCALE = PHONE ? 2 / 3 : 1;
 const LOGOS = { light: 'brand/nokt-logo-light.svg', dark: 'brand/nokt-logo-dark.svg' };
 
 function pickMime() {
@@ -43,7 +45,7 @@ export function createVideo({ engine, editor, info }) {
     PAL = LOOKS[look] || LOOKS.NIGHT;
     const logo = logoFor(PAL.logo);
     const tall = shape === '9:16', W = tall ? 1080 : 1920, H = tall ? 1920 : 1080;
-    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const cv = document.createElement('canvas'); cv.width = Math.round(W * SCALE); cv.height = Math.round(H * SCALE);
     const g = cv.getContext('2d');
     const glows = [];   // { ln, col, len, t }
     editor.onGlow = (sp) => glows.push({ ...sp, t: performance.now() });
@@ -77,13 +79,13 @@ export function createVideo({ engine, editor, info }) {
     }
     // the code text is drawn once into its own layer and only redrawn when the code changes:
     // the glows move every frame, the letters don't
-    const layerCv = document.createElement('canvas'); layerCv.width = codeBox.w + 24; layerCv.height = codeBox.h + 16;
+    const layerCv = document.createElement('canvas'); layerCv.width = Math.round((codeBox.w + 24) * SCALE); layerCv.height = Math.round((codeBox.h + 16) * SCALE);
     const c = layerCv.getContext('2d');
     let layerFor = null;
     function codeLayer(L, at) {
       if (layerFor === L && layerKey === laidFor) return layerCv;
       layerFor = L; layerKey = laidFor;
-      c.clearRect(0, 0, layerCv.width, layerCv.height); c.textBaseline = 'top';
+      c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, layerCv.width, layerCv.height); c.setTransform(SCALE, 0, 0, SCALE, 0, 0); c.textBaseline = 'top';
       L.lines.forEach((toks, ln) => {
         let col = 0;
         for (const t of toks) {
@@ -106,7 +108,7 @@ export function createVideo({ engine, editor, info }) {
     // a frame, drawn from a clean state each time: if anything in it fails, the next frame starts fresh
     // (a failure halfway used to leave the canvas clipped to the code, and the rest of the picture stood still)
     function draw() {
-      g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+      g.setTransform(SCALE, 0, 0, SCALE, 0, 0); g.globalAlpha = 1;
       g.save();
       try { frame(); } finally { g.restore(); }
     }
@@ -137,7 +139,7 @@ export function createVideo({ engine, editor, info }) {
         pill(p.x - 3, p.y + L.lh * 0.08, gl.len * L.cw + 6, L.lh * 0.84, 6);
       }
       g.globalAlpha = 1;
-      g.drawImage(codeLayer(L, at), codeBox.x - 12, codeBox.y - 8);
+      g.drawImage(codeLayer(L, at), codeBox.x - 12, codeBox.y - 8, codeBox.w + 24, codeBox.h + 16);
       if (PAL.ink) {   // SIGNAL: the sounding step is written in black on its white chip, so it reads at a glance
         const src = laidFor.split('\n');
         g.fillStyle = PAL.ink;
@@ -179,7 +181,7 @@ export function createVideo({ engine, editor, info }) {
     const push = vt && typeof vt.requestFrame === 'function' ? () => vt.requestFrame() : null;
     const stream = new MediaStream([...(push ? vs : cv.captureStream(FPS)).getVideoTracks(), ...dest.stream.getAudioTracks()]);
     const mime = pickMime();
-    const mr = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: PHONE ? 6e6 : tall ? 8e6 : 10e6, audioBitsPerSecond: 256e3 });
+    const mr = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: PHONE ? 5e6 : tall ? 8e6 : 10e6, audioBitsPerSecond: 256e3 });
     const chunks = []; mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     const t0 = performance.now();
     // the clock: a worker's timer, because the browser stops animation frames (and slows the page's own timers)
