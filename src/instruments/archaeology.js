@@ -559,7 +559,8 @@ class Archaeology {
     P('BAND', 'len', 0.04, 1.5, { log: true }); P('BAND', 'peak', 0, 7, { step: 1 }); P('BAND', 'q', 1, 60, { log: true });
     // the envelope: atk = how long it takes to come in (a click … a swell), hold = how much of len it stays up before it
     // decays (0 = a pluck that dies at once, 1 = a gate that cuts at the end). The SUB kick keeps its own punch.
-    for (const v of ['HIT', 'SUB', 'BAND']) { P(v, 'atk', 0.001, 1.5, { log: true }); P(v, 'hold', 0, 1); }
+    // A slow attack stretches the sound, so HIT's stops at HIT's longest len: fast hits must not pile up.
+    for (const v of ['HIT', 'SUB', 'BAND']) { P(v, 'atk', 0.001, v === 'HIT' ? 0.4 : 1.5, { log: true }); P(v, 'hold', 0, 1); }
     P('GRAIN', 'spray', 0, 1); P('GRAIN', 'dens', 1, 16, { step: 1 }); P('GRAIN', 'size', 0.005, 0.25, { log: true });
     this.synth('hum', 7);
   }

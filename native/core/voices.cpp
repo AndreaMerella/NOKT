@@ -43,10 +43,11 @@ void Archaeology::define(Params& p) {
   p.define("BAND.PEAK", &v[V_BAND].peak, 0, 7, 0, 1);
   p.define("BAND.Q", &v[V_BAND].q, 1, 60, 18, 0, true);
   // the envelope (as archaeology.js): atk = how slowly it comes in, hold = how much of len it stays up (the kick keeps its punch)
-  const float atk0[3] = {0.002f, 0.004f, 0.004f}; const int ev[3] = {V_HIT, V_SUB, V_BAND};
+  // a slow attack stretches the sound, so HIT's stops at HIT's longest len: fast hits must not pile up
+  const float atk0[3] = {0.002f, 0.004f, 0.004f}, atkMax[3] = {0.4f, 1.5f, 1.5f}; const int ev[3] = {V_HIT, V_SUB, V_BAND};
   for (int k = 0; k < 3; k++) {
     const std::string n = kVoiceNames[ev[k]];
-    p.define(n + ".ATK", &v[ev[k]].atk, 0.001f, 1.5f, atk0[k], 0, true);
+    p.define(n + ".ATK", &v[ev[k]].atk, 0.001f, atkMax[k], atk0[k], 0, true);
     p.define(n + ".HOLD", &v[ev[k]].hold, 0, 1, 0);
   }
   p.define("GRAIN.SPRAY", &v[V_GRAIN].spray, 0, 1, 0.3f);
@@ -254,7 +255,8 @@ const std::map<std::string, std::vector<int>>& qualities() {
       {"add9", {0, 4, 7, 14}}, {"madd9", {0, 3, 7, 14}}, {"m11", {0, 3, 7, 10, 14, 17}}, {"maj7s11", {0, 4, 7, 11, 18}},
       {"dim", {0, 3, 6}}, {"m7b5", {0, 3, 6, 10}}, {"aug", {0, 4, 8}}, {"5", {0, 7, 12}},
       {"11", {0, 7, 10, 14, 17}}, {"13", {0, 4, 10, 14, 21}}, {"maj13", {0, 4, 11, 14, 21}}, {"m13", {0, 3, 10, 14, 21}}, {"m69", {0, 3, 7, 9, 14}},
-      {"7b9", {0, 4, 7, 10, 13}}, {"7s9", {0, 4, 7, 10, 15}}, {"dim7", {0, 3, 6, 9}}, {"mmaj7", {0, 3, 7, 11}}, {"maj7s5", {0, 4, 8, 11}}};
+      {"7b9", {0, 4, 7, 10, 13}}, {"7s9", {0, 4, 7, 10, 15}}, {"dim7", {0, 3, 6, 9}}, {"mmaj7", {0, 3, 7, 11}}, {"maj7s5", {0, 4, 8, 11}},
+      {"7alt", {0, 4, 10, 13, 15, 20}}, {"alt", {0, 4, 10, 13, 15, 20}}, {"7s9b13", {0, 4, 10, 15, 20}}, {"7s11", {0, 4, 7, 10, 18}}, {"7b13", {0, 4, 7, 10, 20}}};
   return Q;
 }
 struct Chord { int root, bass; std::vector<int> iv; };
@@ -269,6 +271,7 @@ Chord parseChord(std::string name) {
   const int root = (ROOT[name[0] - 'A'] + acc + 12) % 12;
   const size_t slash = name.find('/', i);
   std::string q = name.substr(i, slash == std::string::npos ? std::string::npos : slash - i);
+  const std::string typed = q;
   for (size_t h = q.find('#'); h != std::string::npos; h = q.find('#')) q[h] = 's';
   int bass = root;
   if (slash != std::string::npos) {
@@ -277,7 +280,7 @@ Chord parseChord(std::string name) {
     bass = (ROOT[b[0] - 'A'] + (b.size() == 2 ? (b[1] == '#' ? 1 : -1) : 0) + 12) % 12;
   }
   auto it = qualities().find(q);
-  if (it == qualities().end()) throw std::runtime_error("unknown chord type \"" + q + "\" in \"" + name + "\" — try m, maj7, m7, 7, m9, maj9, sus2, add9");
+  if (it == qualities().end()) throw std::runtime_error("unknown chord type \"" + typed + "\" in \"" + name + "\" — try m, 7, maj7, m7, m9, m11, 13, sus4, 7b9, 7#9, 7alt, m7b5, dim7");
   return {root, bass, it->second};
 }
 }  // namespace

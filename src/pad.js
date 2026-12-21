@@ -4,6 +4,7 @@
 //
 // Chord names: root (C, F#, Bb…) + quality, optional /bass:
 //   (none) m  maj7 m7 7  maj9 m9 9  6 m6 69  sus2 sus4 7sus4  add9 madd9  m11  dim m7b5 aug
+//   11 13 m13 7b9 7#9 7#11 7b13 7#9b13 7alt  dim7 mmaj7
 // Styles: pad (warm detuned saws) · keys (electric piano) · stab (short + plucky)
 //         glass (soft bells) · choir (formant voices)
 // Voicing is automatic: each chord picks the inversion closest to the last one,
@@ -21,6 +22,7 @@ const Q = {
   dim: [0, 3, 6], m7b5: [0, 3, 6, 10], aug: [0, 4, 8], 5: [0, 7, 12],
   11: [0, 7, 10, 14, 17], 13: [0, 4, 10, 14, 21], maj13: [0, 4, 11, 14, 21], m13: [0, 3, 10, 14, 21], m69: [0, 3, 7, 9, 14],
   '7b9': [0, 4, 7, 10, 13], '7s9': [0, 4, 7, 10, 15], dim7: [0, 3, 6, 9], mmaj7: [0, 3, 7, 11], maj7s5: [0, 4, 8, 11],
+  '7alt': [0, 4, 10, 13, 15, 20], alt: [0, 4, 10, 13, 15, 20], '7s9b13': [0, 4, 10, 15, 20], '7s11': [0, 4, 7, 10, 18], '7b13': [0, 4, 7, 10, 20],
 };
 const ROOT = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
@@ -28,7 +30,7 @@ export function parseChord(name) {
   const m = /^([A-G])([#b]?)([^/]*)(?:\/([A-G][#b]?))?$/.exec(String(name).trim());
   if (!m) throw new Error(`can't read chord "${name}" — try Am9, Fmaj7, C, G7, Dsus2`);
   const q = m[3].replace(/#/g, 's');
-  if (!(q in Q)) throw new Error(`unknown chord type "${m[3]}" in "${name}" — try m, maj7, m7, 7, m9, maj9, sus2, add9`);
+  if (!(q in Q)) throw new Error(`unknown chord type "${m[3]}" in "${name}" — try m, 7, maj7, m7, m9, m11, 13, sus4, 7b9, 7#9, 7alt, m7b5, dim7`);
   const pc = (r, acc) => (ROOT[r] + (acc === '#' ? 1 : acc === 'b' ? -1 : 0) + 12) % 12;
   const root = pc(m[1], m[2]);
   return { root, iv: Q[q], bass: m[4] ? pc(m[4][0], m[4][1]) : root };

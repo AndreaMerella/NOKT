@@ -16,7 +16,7 @@ juce::AudioProcessor::BusesProperties DrisProcessor::busLayout() {
 // Each one sets the engine parameter of the same name; a patch that loads keeps them until the host moves them again.
 struct ShapeParam { const char* id; const char* key; const char* name; float min, max, def; bool log; };
 static const ShapeParam kShape[] = {
-  {"HIT_ATK", "HIT.ATK", "HIT attack (s)", 0.001f, 1.5f, 0.002f, true},   {"HIT_HOLD", "HIT.HOLD", "HIT hold (pluck - gate)", 0, 1, 0, false},
+  {"HIT_ATK", "HIT.ATK", "HIT attack (s)", 0.001f, 0.4f, 0.002f, true},   {"HIT_HOLD", "HIT.HOLD", "HIT hold (pluck - gate)", 0, 1, 0, false},
   {"SUB_ATK", "SUB.ATK", "SUB attack (s)", 0.001f, 1.5f, 0.004f, true},   {"SUB_HOLD", "SUB.HOLD", "SUB hold (pluck - gate)", 0, 1, 0, false},
   {"BAND_ATK", "BAND.ATK", "BAND attack (s)", 0.001f, 1.5f, 0.004f, true}, {"BAND_HOLD", "BAND.HOLD", "BAND hold (pluck - gate)", 0, 1, 0, false},
   {"SYN_RES", "MONO.RES", "SYNTH resonance (+)", -12, 18, 0, false},       {"SYN_ENV", "MONO.ENV", "SYNTH filter env (x)", 0, 3, 1, false},

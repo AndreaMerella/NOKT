@@ -303,9 +303,10 @@ function newCycle(bar, step) {
   const fresh = swapping || S.fresh; S.fresh = false;
   let res = null;
   if (fn) {
-    try { res = runCycle(fn, env(bar, false, fresh)); }
+    try { res = runCycle(fn, env(bar, false, fresh)); S.lastErr = ''; }
     catch (e) {
-      log(`✗ bar ${bar}: ${e.message}`, 'err');
+      if (swapping || e.message !== S.lastErr) log(`✗ bar ${bar}: ${e.message}`, 'err');   // once, not every bar
+      S.lastErr = e.message;
       if (swapping && S.fn) { try { res = runCycle(S.fn, env(bar)); } catch (_) {} }
       if (swapping) { S.pending = null; editor.flash('err'); }
     }

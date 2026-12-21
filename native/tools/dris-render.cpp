@@ -47,12 +47,13 @@ static Stats analyse(const std::vector<float>& L, const std::vector<float>& R, d
 
 static std::vector<std::pair<std::string, double>> gSets;  // --set KEY=VALUE (any param, e.g. MIX.HIT.LEVEL=-6)
 static Json gSwitch;   // --switch: load this preset 45% of the way in, while playing (tests the preset-change fade)
+static bool gCodeFailed = false;   // the code didn't run: say so, don't hand back a preset under its name
 static Stats renderOne(Engine& e, const Json& patch, int bars, double sr, const std::vector<std::pair<int, float>>& macros, double bpmOverride,
                        const std::string& code, SampleRef sample, std::vector<float>& L, std::vector<float>& R) {
   e.applyPatchNow(patch);
   if (sample) e.setSample(sample);
   if (bpmOverride > 0) e.setBpm(bpmOverride);
-  if (!code.empty()) { const std::string err = e.evaluate(code); if (!err.empty()) fprintf(stderr, "✗ %s\n", err.c_str()); }
+  if (!code.empty()) { const std::string err = e.evaluate(code); if (!err.empty()) { fprintf(stderr, "✗ %s\n", err.c_str()); gCodeFailed = true; } }
   for (auto& [m, v] : macros) e.applyMacro(m, v);
   for (auto& [k, v] : gSets) if (k == "ENERGY" || k == "energy") e.energy = float(v); else if (!e.setParam(k, v)) fprintf(stderr, "unknown param %s\n", k.c_str());
   e.start();
@@ -145,7 +146,9 @@ int main(int argc, char** argv) {
       smp = makeFromAudio(mono, ssr, sampleFile);
     }
     Stats s = renderOne(e, patch, bars, sr, macros, bpm, code, smp, L, R);
-    const std::string name = j.str("name", "patch");
+    if (gCodeFailed) { fprintf(stderr, "%s didn't run, so nothing was written — fix the line above\n", codeFile.c_str()); return 2; }
+    std::string name = j.str("name", "patch");
+    if (!code.empty()) { name = codeFile.substr(codeFile.find_last_of("/\\") + 1); name = name.substr(0, name.find('.')); }
     if (stats || all)
       printf("%-18s peak %.3f  rms %.3f  >8k %.2f%%  clip %d  %5.1fx realtime\n", name.c_str(), s.peak, s.rms, s.hf * 100, s.clipped, s.rt);
     if (s.peak < 0.02 || s.clipped > 0 || !std::isfinite(s.rms)) fails++;
