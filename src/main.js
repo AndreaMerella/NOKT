@@ -109,8 +109,14 @@ const PAD_NODE = {
 
 const MONO_NODE = {
   id: 'MONO', kind: 'src', output: monoOut, label: 'MONO · synth', tip: `MONO — the analog-style synth, one note at a time: seq('MONO', '0 . 3 .', { sound: 'bass' }) · sounds: ${SOUND_NAMES.join(' ')}`,
-  params: [{ key: 'MONO.tone', label: 'tone', fmt: (v) => (v > 0 ? '+' : '') + v.toFixed(1) }, { key: 'MONO.vol', label: 'vol', fmt: (v) => Math.round(v * 100) + '%' }],
+  params: [{ key: 'MONO.tone', label: 'tone', fmt: (v) => (v > 0 ? '+' : '') + v.toFixed(1) }, { key: 'MONO.res', label: 'res', fmt: (v) => (v >= 0 ? '+' : '') + v.toFixed(0) },
+    { key: 'MONO.decay', label: 'dec', fmt: (v) => '×' + v.toFixed(1) }, { key: 'MONO.glide', label: 'glide', fmt: (v) => (v ? Math.round(v * 1000) + 'ms' : 'own') },
+    { key: 'MONO.vol', label: 'vol', fmt: (v) => Math.round(v * 100) + '%' }],
 };
+// the voices' own knobs on their boxes in the patch too (so SIMPLE view can shape them): length and envelope
+const msF = (v) => (v >= 1 ? v.toFixed(2) + 's' : Math.round(v * 1000) + 'ms'), pctF = (v) => Math.round(v * 100) + '%';
+const VOICE_KNOBS = { len: ['len', msF], atk: ['atk', msF], hold: ['hold', pctF], dens: ['dens', (v) => Math.round(v) + '×'], size: ['size', msF] };
+const voiceKnobs = (v) => Object.entries(VOICE_KNOBS).filter(([k]) => params.has(`${v}.${k}`)).map(([k, [label, fmt]]) => ({ key: `${v}.${k}`, label, fmt }));
 
 // SYNTH and CHORDS: two more cards next to the instrument's voices, for the voices every instrument shares.
 // Click a card to hear it, drag its numbers; the button on top picks the sound (synth) or the style (chords),
@@ -146,7 +152,9 @@ function mountShared(body) {
   const chord = (t) => pad.trigger(t, { dur: 1.4, vel: 0.8 });
   card('MONO', 'SYNTH', 'your synth line', "the analog synth, one note at a time — seq('MONO', '0 . 3 .') in the code, + SYNTH adds one",
     cycle('MONO.sound', SOUND_NAMES, 'the sound of the synth lines (click for the next)', synthNote),
-    [val('MONO.tone', (v) => (v > 0 ? '+' : '') + v.toFixed(1), 'tone'), val('MONO.vol', (v) => Math.round(v * 100) + '%', 'vol')], synthNote);
+    [val('MONO.tone', (v) => (v > 0 ? '+' : '') + v.toFixed(1), 'tone'), val('MONO.res', (v) => (v >= 0 ? '+' : '') + v.toFixed(0), 'res'),
+      val('MONO.env', (v) => '×' + v.toFixed(1), 'env'), val('MONO.decay', (v) => '×' + v.toFixed(1), 'dec'), val('MONO.glide', (v) => (v ? Math.round(v * 1000) + 'ms' : 'own'), 'glide'),
+      val('MONO.attack', (v) => '+' + Math.round(v * 1000) + 'ms', 'atk'), val('MONO.release', (v) => '×' + v.toFixed(1), 'rel'), val('MONO.vol', (v) => Math.round(v * 100) + '%', 'vol')], synthNote);
   card('PAD', 'CHORDS', 'your chords', "the chord engine — chords('Am9 Fmaj7 C G') in the code, + CHORDS adds one",
     cycle('PAD.style', STYLES, 'how the chords are played (click for the next)', chord),
     [val('PAD.cut', (v) => (v >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v)), 'tone'), val('PAD.attack', (v) => v.toFixed(2) + 's', 'fade'), val('PAD.vol', (v) => Math.round(v * 100) + '%', 'vol')], chord);
@@ -181,7 +189,7 @@ async function loadInstrument(id, { code } = {}) {
   // each voice gets a channel strip; default pans spread them across the stereo field (low voices stay centred)
   inst.voices.forEach((v, i) => {
     const out = mixer.strip(v, inst.outputs[v], /SUB|BROWN|READ/.test(v) ? 0 : [-0.35, 0.3, -0.2, 0.45][i % 4]);
-    graph.addNode({ id: v, kind: 'src', output: out, label: v, tip: VOICE_TIPS[v] || v });
+    graph.addNode({ id: v, kind: 'src', output: out, label: v, tip: VOICE_TIPS[v] || v, params: voiceKnobs(v) });
   });
   graph.addNode(PAD_NODE);
   graph.addNode(MONO_NODE);
