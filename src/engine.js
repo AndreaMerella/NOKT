@@ -183,9 +183,9 @@ export class Engine {
     hp.connect(rHP).connect(rLP).connect(rSh).connect(rade).connect(g);
     hiss.connect(hBP).connect(hG).connect(g); hiss.start();
     let sum = null;
+    const mon = c.createGain();   // what is heard; micMonitor(false) cuts it (feedback) and the takes go on
     if (!monitor) { sum = c.createGain(); this.out.connect(sum); g.connect(sum); }   // not heard: mixed in for the take only
-    else if (to) g.connect(to);               // through the patch from that effect on
-    else { g.connect(this.glue); g.connect(room).connect(this.spaceSend); }   // after DRIFT, into glue + limiter → heard and in BOUNCE
+    else { g.connect(mon); if (to) mon.connect(to); else { mon.connect(this.glue); mon.connect(room).connect(this.spaceSend); } }   // through the patch, or after DRIFT into glue + limiter → heard and in BOUNCE
     // record while MIC IN is on: your voice alone, and the whole mix (music + you), as WAV in the
     // audio thread — no browser codecs, so the takes are exact and play everywhere
     const voice = this.capture(g), mix = this.capture(sum || this.out);
@@ -199,7 +199,7 @@ export class Engine {
     const buf = new Float32Array(an.fftSize);
     const level = () => { an.getFloatTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v)); return m; };
     this.micInfo = { line, label: (stream.getAudioTracks()[0] || {}).label || 'default input' };
-    this.mic = { stream, nodes: [src, hp, clean, rHP, rLP, rSh, rade, hiss, hBP, hG, g, room, an], sum, clean, rade, hG, rec, chunks, voice, mix, level, t0: performance.now() };
+    this.mic = { stream, nodes: [src, hp, clean, rHP, rLP, rSh, rade, hiss, hBP, hG, g, mon, room, an], sum, mon, monitor, clean, rade, hG, rec, chunks, voice, mix, level, t0: performance.now() };
     this.setMicRadio(radio);
   }
   setMicRadio(on) {
@@ -230,6 +230,9 @@ export class Engine {
     return (voice || mix) && secs > 0.5 ? { voice, mix, secs } : null;
   }
   micLevel() { return this.mic ? this.mic.level() : 0; }
+  // hear the input live, or not (the takes go on either way)
+  micMonitor(on) { const m = this.mic; if (!m) return; m.mon.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.01); m.muted = !on; }
+  get micHeard() { return !!(this.mic && this.mic.monitor && !this.mic.muted); }
   get micLive() { return !!this.mic; }
 
   // --- BOUNCE WAV (realtime capture of the master) ---

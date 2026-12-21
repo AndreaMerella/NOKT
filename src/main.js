@@ -468,12 +468,21 @@ async function startMic() {
     await engine.micOn({ radio, deviceId: P.dev || '', line: !!P.line, to: thru === 'OUT' ? null : fx[thru].input, monitor: !PHONE }); micBtn.classList.add('on', 'rec'); showRadio();
     const t0 = performance.now(), mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
     let k = 0;
+    // feedback guard: the input pinned near full scale for most of half a second is the speakers howling
+    // back into the mic, not a voice. Stop playing it back at once; the take goes on
+    const hot = [];
     micTick = setInterval(() => {
-      micBtn.style.setProperty('--lvl', Math.min(1, engine.micLevel() * 2.2).toFixed(2));   // the button fills with your level
+      const lv = engine.micLevel();
+      micBtn.style.setProperty('--lvl', Math.min(1, lv * 2.2).toFixed(2));   // the button fills with your level
+      hot.push(lv > 0.9); if (hot.length > 6) hot.shift();
+      if (engine.micHeard && hot.filter(Boolean).length >= 5) {
+        engine.micMonitor(false);
+        log('! feedback: the mic is no longer played back (it is still recording). Use headphones to hear yourself live', 'warn');
+      }
       if (k++ % 5 === 0) micBtn.textContent = `REC ${mmss((performance.now() - t0) / 1000)} · STOP`;
     }, 100);
     micBtn.textContent = 'REC 0:00 · STOP'; document.body.classList.add('recording');
-    log(`● AUDIO IN — ${engine.micInfo.label}${P.line ? ' · LINE' : ''}${thru !== 'OUT' ? ' → ' + thru : ''}${radio ? ' · RADIO VOICE' : ''} — ${PHONE ? 'recording (not played back on a phone: from the speaker it echoes; it is in the take)' : 'live in the mix and recording'}. Press ● REC · STOP to finish: the take lands in TAPES.`, 'ok');
+    log(`● AUDIO IN — ${engine.micInfo.label}${P.line ? ' · LINE' : ''}${thru !== 'OUT' ? ' → ' + thru : ''}${radio ? ' · RADIO VOICE' : ''} — ${PHONE ? 'recording (not played back on a phone: from the speaker it echoes; it is in the take)' : (P.line ? 'live in the mix and recording (LINE: use headphones)' : 'live in the mix and recording — with speakers, use headphones to avoid feedback')}. Press ● REC · STOP to finish: the take lands in TAPES.`, 'ok');
   } catch (e) {
     micIdle();
     log('✗ AUDIO IN: ' + (e.name === 'NotAllowedError' ? 'microphone blocked — allow it in the browser (lock icon in the address bar)' : e.name === 'NotFoundError' ? 'no input found' : e.message), 'err');
