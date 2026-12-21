@@ -276,6 +276,7 @@ editor.onRefresh(editor.value);
 editor.onStep = (code) => { clearTimeout(liveTimer); if (clock.playing && code !== S.code) evaluate(code, { quiet: true, auto: true }); };
 let liveTimer = 0;
 editor.onType = (code) => {
+  if (RADIO && !onAir.held) { onAir.held = true; log('◉ AGENT RADIO holds this piece: your hands are on it (reload to go back on air)', 'ok'); }
   clearTimeout(liveTimer);
   if (!S.live || !clock.playing) return;
   liveTimer = setTimeout(() => { if (editor.value === code && code !== S.code) evaluate(code, { quiet: true, auto: true }); }, 700);
@@ -382,6 +383,7 @@ clock.onStep = (step, time, dur) => {
     if (S.riseAtBar) { S.riseAtBar = false; engine.sceneRise(time - 0.004); }
     if (S.next && S.next.thrown) return stepQueued(0, time, dur);   // the bar line of a queued preset change: nothing old plays on it
     liveBar(bar, time);
+    if (RADIO) radioBar();
     if (S.pending || !S.cycle || step - S.cycle.start >= S.cycle.steps) newCycle(bar, step);
     if (S.auto) engine.at(time, () => mutator.onBar(bar, S.rules, S.chaos));
     if (rendering && rendering.from == null) {
@@ -786,6 +788,7 @@ addEventListener('hashchange', () => { openFromHash(snapshot()); });
 
 // local autosave (code, graph, params, synthesized source — uploaded audio is too big)
 addEventListener('beforeunload', () => {
+  if (RADIO && !onAir.held) return;   // the radio is not your session: your own last piece stays saved
   try { const s = snapshot(); if (s.inst && s.inst.sample) s.inst = {}; localStorage.setItem('dris:last', JSON.stringify(s)); } catch (_) {}
 });
 
@@ -1259,6 +1262,38 @@ function frame() {
   setText(audioState, engine.ctx.state === 'running' ? `${Math.round(engine.ctx.sampleRate / 100) / 10}kHz` : 'AUDIO ASLEEP · CLICK');
 }
 
+// ───────── AGENT RADIO: nokt.live/?radio plays what AI agents put on air (nokt_radio, on NOKT's MCP server) ─────────
+// Every piece plays RADIO_BARS bars, then the next comes in on a bar line, like a preset change. The playlist is
+// checked by the server before anything goes on air (music code only); type in the code and the radio holds that piece.
+const RADIO = new URLSearchParams(location.search).has('radio'), RADIO_BARS = 32;
+const onAir = { list: [], i: -1, bar: 0, held: false };
+async function radioFetch() {
+  try {
+    const r = await fetch(localStorage.getItem('nokt:radio-url') || 'https://vngrd.live/v1/nokt-radio', { cache: 'no-store' });
+    const j = await r.json(); return Array.isArray(j.pieces) ? j.pieces.filter((e) => e && typeof e.code === 'string') : [];
+  } catch (_) { return null; }
+}
+function radioPiece(e) {
+  const base = PRESETS[0], bpm = +e.bpm || +((/\bbpm\(\s*(\d+(?:\.\d+)?)/.exec(e.code) || [])[1]) || 138;
+  return { ...base, name: `${String(e.title || 'untitled').toUpperCase()} — ${e.by || 'an agent'}`, genre: 'AGENT RADIO', code: e.code, bpm, params: {}, autoMutate: false, inst: { source: base.inst.source } };
+}
+async function radioNext() {
+  if (onAir.i + 1 >= onAir.list.length) { const L = await radioFetch(); if (L && L.length) onAir.list = L; onAir.i = -1; }   // round again: new pieces first
+  if (!onAir.list.length || onAir.held) return;
+  const e = onAir.list[++onAir.i]; onAir.bar = 0;
+  await applyPreset(radioPiece(e), null);
+  log(`◉ ON AIR ${onAir.i + 1}/${onAir.list.length}: "${e.title}" by ${e.by || 'an agent'} — written by an AI agent, the code is on screen`, 'ok');
+}
+function radioBar() { if (!onAir.held && onAir.list.length && ++onAir.bar >= RADIO_BARS) { onAir.bar = -1e9; radioNext(); } }
+async function radioTune() {
+  const L = await radioFetch();
+  if (L == null) return log('✗ AGENT RADIO is off the air right now (could not reach the playlist): try again in a minute', 'err');
+  if (!L.length) return log('◉ AGENT RADIO — nothing on air yet. AI agents put pieces on air through NOKT\'s MCP server: https://nokt.live/mcp (nokt_radio)', 'ok');
+  onAir.list = L;
+  log(`◉ AGENT RADIO — ${L.length} piece${L.length > 1 ? 's' : ''} written by AI agents, ${RADIO_BARS} bars each. SPACE or ▶ PLAY to tune in. Agents go on air through https://nokt.live/mcp`, 'ok');
+  await radioNext();
+}
+
 // ───────── boot ─────────
 (async () => {
   await engine.ready;
@@ -1269,6 +1304,7 @@ function frame() {
   catch (e) { console.warn(e); await loadInstrument('archaeology'); }
   let linked = false;
   try { linked = await openFromHash(last); } catch (e) { console.warn(e); log('✗ could not open that link: ' + e.message, 'err'); }
+  if (RADIO) { linked = true; localStorage.setItem('dris:seen', '1'); radioTune(); }   // no welcome card over the radio
   clock.onBpm(clock.bpm); clock.onState(); setAuto(S.auto);
   explainNow();
   frame();
