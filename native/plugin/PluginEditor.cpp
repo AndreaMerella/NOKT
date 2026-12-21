@@ -316,10 +316,12 @@ DrisEditor::DrisEditor(DrisProcessor& p) : AudioProcessorEditor(p), proc(p) {
   renderBars.setSelectedId(8, juce::dontSendNotification);
   addAndMakeVisible(renderBars);
   energy.setTooltip(U("ENERGY — play the track with one hand: lines written with { energy: 0.6 } come in from there up, { energy: [0, 0.3] } only below. Automate it from the host or map it to a MIDI knob"));
-  energy.setTextValueSuffix("  ENERGY");
-  energy.setNumDecimalPlacesToDisplay(2);
   energy.setDoubleClickReturnValue(true, 1.0);
   energyAtt = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(proc.apvts, "ENERGY", energy);
+  // after the attachment, which would otherwise show the parameter's raw float (1.0000000)
+  energy.textFromValueFunction = [](double v) { return "ENERGY  " + juce::String(v, 2); };
+  energy.valueFromTextFunction = [](const juce::String& t) { return t.retainCharacters("0123456789.").getDoubleValue(); };
+  energy.updateText();
   addAndMakeVisible(energy);
   render.setTooltip(U("EXPORT LOOP — a seamless loop of exactly N bars of the current sound, as a 24-bit WAV in Music/NOKT. Doesn't stop the music."));
   render.onClick = [this] {
@@ -921,16 +923,19 @@ void DrisEditor::resized() {
   graphArea = body;
   r.removeFromTop(10);
   // source
-  sourceArea = r.removeFromTop(64);
+  sourceArea = r.removeFromTop(90);
   {
-    auto s = sourceArea.withTrimmedTop(24).removeFromTop(32);
-    auto tail = s.removeFromRight(take.isVisible() ? 362 : 276);
+    // the sources on two rows, so every name fits; VARIATION / SAMPLE / OWN SOUND on the right
+    auto s = sourceArea.withTrimmedTop(24).removeFromTop(62);
+    auto tail = s.removeFromRight(take.isVisible() ? 362 : 276).removeFromTop(30);
     variation.setBounds(tail.removeFromLeft(120)); tail.removeFromLeft(6);
     if (take.isVisible()) { take.setBounds(tail.removeFromLeft(80)); tail.removeFromLeft(6); }
     loadFile.setBounds(tail);
     s.removeFromRight(10);
-    const float w = s.getWidth() / float(juce::jmax(1, srcBtns.size()));
-    for (int i = 0; i < srcBtns.size(); i++) srcBtns[i]->setBounds(s.getX() + int(i * w), s.getY(), int(w) - 4, s.getHeight());
+    const int perRow = (srcBtns.size() + 1) / 2;
+    const float w = s.getWidth() / float(juce::jmax(1, perRow));
+    for (int i = 0; i < srcBtns.size(); i++)
+      srcBtns[i]->setBounds(s.getX() + int((i % perRow) * w), s.getY() + (i / perRow) * 32, int(w) - 4, 28);
   }
   // code (FULL)
   codeArea = full_ ? r.withTrimmedTop(6) : juce::Rectangle<int>();
