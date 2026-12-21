@@ -259,6 +259,7 @@ void Master::process(float* L, float* R, int n) {
   }
   glue_.process(L, R, n);
   for (int i = 0; i < n; i++) { L[i] *= 0.9f; R[i] *= 0.9f; }
+  lim_.ceiling = 0.97 / std::max(1.0, double(post));   // a boosted MASTER pushes into the limiter, never past full scale
   lim_.process(L, R, n);
   float pl = 0, pr = 0;
   for (int i = 0; i < n; i++) { pl = std::max(pl, std::abs(L[i])); pr = std::max(pr, std::abs(R[i])); }

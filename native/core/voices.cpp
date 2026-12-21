@@ -53,8 +53,8 @@ void Archaeology::setSample(SampleRef s, Params& p) {
 
 Archaeology::Voice* Archaeology::alloc() {
   Voice* oldest = &pool_[0];
-  for (auto& x : pool_) { if (!x.on) { x.wob = false; return &x; } if (x.start < oldest->start) oldest = &x; }
-  oldest->wob = false;
+  for (auto& x : pool_) { if (!x.on) { x.wob = false; x.sub = false; x.choke = INT64_MAX; return &x; } if (x.start < oldest->start) oldest = &x; }
+  oldest->wob = false; oldest->sub = false; oldest->choke = INT64_MAX;
   return oldest;  // steal
 }
 
@@ -69,7 +69,11 @@ void Archaeology::trigger(int voice, int64_t atS, const TrigOpts& o, const Drift
   auto slice = [&](Voice& x, double offSec, double r) {
     x.isOsc = false; x.smp = smp; x.rev = R; x.pos = offSec * smp->sr; x.step = r * smp->sr / sr_; x.loop = false; x.nf = 0; x.shaper = false;
   };
-  auto go = [&](Voice& x, double t0, double t1) { x.on = true; x.bus = voice; x.start = int64_t(t0 * sr_); x.stop = int64_t(t1 * sr_); };
+  auto go = [&](Voice& x, double t0, double t1) { x.on = true; x.bus = voice; x.sub = voice == V_SUB; x.start = int64_t(t0 * sr_); x.stop = int64_t(t1 * sr_); };
+
+  if (voice == V_SUB)   // monophonic like an 808: this note chokes the SUB still ringing (8 ms fade), mirrors archaeology.js
+    for (auto& x : pool_)
+      if (x.on && x.sub && x.start < atS && atS < x.choke) { x.choke = atS; x.stop = std::min(x.stop, atS + int64_t(0.008 * sr_) + 1); }
 
   if (voice == V_HIT && (o.slice >= 0 || o.cls >= 0)) {   // slices(): mirrors archaeology.js
     const double sl0 = smp->sliceFrac > 0 ? smp->sliceFrac * D : D / 32;
@@ -175,7 +179,9 @@ void Archaeology::render(int64_t t0, int n, float* const* out) {
       }
       for (int j = 0; j < x.nf; j++) s = x.f[j].process(s);
       if (x.shaper) s = drive(s, 0.12f);
-      o[i] += s * float(x.gain.at(t));
+      double gk = x.gain.at(t);
+      if (abs >= x.choke) gk *= std::max(0.0, 1.0 - double(abs - x.choke) / (0.008 * sr_));
+      o[i] += s * float(gk);
     }
   }
   for (int b = 0; b < V_COUNT; b++) for (int i = 0; i < n; i++) out[b][i] *= float(vol_[b].next());

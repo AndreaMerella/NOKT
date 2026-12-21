@@ -538,7 +538,7 @@ class Archaeology {
   // ---------- sound ----------
   trigger(voice, time, o = {}) {
     const v = this.v[voice], buf = this.buf; if (!v || !buf) return;
-    const c = this.c, D = buf.duration, out = this.outputs[voice];
+    const c = this.c, D = buf.duration; let out = this.outputs[voice];
     const vel = o.vel ?? 0.85;
     const rate = Math.pow(2, (this.e.driftCents() + (v.pitch + (o.pitch || 0)) * 100) / 1200);
     const R = v.rev >= 0.5 && this.bufR;
@@ -546,6 +546,15 @@ class Archaeology {
     // where a slice starts: mirrored when the voice plays reversed, so it digs the same spot
     const at = (pos, len) => (R ? clamp(D - pos * D - len, 0, D * 0.999) : pos * D * 0.999);
     const g = c.createGain();
+    if (voice === 'SUB') {
+      // SUB is monophonic, like an 808: a new note chokes the one still ringing (8 ms fade) instead of stacking on it.
+      // Overlapping sines summed past 2x full scale on walking bass lines and ground into the channel's drive stage:
+      // that was the distorted bass. Mirrored in native voices.cpp.
+      const ck = c.createGain(), live = this._subLive || [];
+      for (const p of live) if (p.t < time) { p.ck.gain.setValueAtTime(1, time); p.ck.gain.linearRampToValueAtTime(0, time + 0.008); }
+      this._subLive = live.filter((p) => p.t >= time).concat({ ck, t: time });
+      ck.connect(out); out = ck;
+    }
     if (voice === 'HIT' && (o.slice != null || o.cls)) {
       // slices(): the source as a chopped break — slice k on its step, re-pitched so a 16th of the
       // sample lasts a 16th of the song, gated at the step (or the slice end) with tiny fades

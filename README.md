@@ -102,6 +102,17 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000. Hosting on GitHub Pages works as-is.
 
+### Links
+
+A piece can travel as a link; nothing is uploaded, the piece is in the address itself.
+
+- **⧉ LINK** in the top bar copies `https://nokt.live/#p=…`: the whole patch (sound, cables, code, tempo).
+- **Code only:** `https://nokt.live/#c=<base64url of the code>&bpm=174&v=1`. Anyone can write one by hand, or ask a
+  chatbot to: write the code, base64url-encode it, put it after `#c=`. `bpm` and `v` are optional.
+- `v` is the language version the code was written for ([`src/link.js`](src/link.js) `LANG_VERSION`), so a link
+  written for a newer NOKT says so instead of failing quietly.
+- Opening a link replaces what is loaded: **◂ BACK** returns your own code, and your last session is kept.
+
 ### Install it (PWA)
 
 The site is a progressive web app: Chrome / Edge show **⤓ INSTALL** (on iPhone: Share → Add to Home

@@ -17,7 +17,9 @@ import { createGuide } from './ui/guide.js';
 import { createVideo, PHONE } from './ui/video.js';
 import { createKit } from './kit.js';
 import { compile, runCycle } from './lang.js';
+import { openLink, patchLink, LANG_VERSION } from './link.js';
 import { energyFader, gatesOf } from './ui/energy.js';
+import { levelMeter } from './ui/meter.js';
 import { Mutator, DEFAULT_RULES } from './mutate.js';
 import { Editor } from './ui/editor.js';
 import { INSTRUMENTS, byId } from './instruments/index.js';
@@ -50,6 +52,7 @@ loadRadioBank().then(() => { if (inst && inst.source && inst.source.kind === 'ra
 const pad = createPad(engine, params);
 const mixer = new Mixer(engine, params);   // channel strips + ROOM/ECHO returns + MASTER (mix() in the code)
 const padOut = mixer.strip('PAD', pad.output, 0);
+const meter = levelMeter({ ctx: engine.ctx, mixer, master: engine.out, limiter: engine.limiter, spy: $('#hot') });   // key L, or the blinking spy
 mixer.strip('RADIO', radio.out, 0).connect(engine.bus);   // radio() and say() voices: mix('RADIO', { level: -6 })
 const rot = {};
 const S = { fn: null, pending: null, cycle: null, rules: [], auto: true, warned: new Set(), density: 0.5, chaos: 1, late: [], energy: 1 };
@@ -657,6 +660,38 @@ loadIn.onchange = async () => {
   catch (e) { log('✗ ' + e.message, 'err'); }
   loadIn.value = '';
 };
+// ⧉ LINK: the whole patch in a link (nokt.live/#p=…), copied, to paste anywhere. Nothing is uploaded.
+$('#link').onclick = async () => {
+  try {
+    const url = await patchLink(snapshot());
+    try { await navigator.clipboard.writeText(url); log(`⧉ link copied (${Math.round(url.length / 100) / 10}k characters): paste it anywhere, it opens this piece`, 'ok'); }
+    catch (_) { log('⧉ copy this link: ' + url, 'ok'); }
+    if (url.length > 8000) log('! a long link: some apps cut links this long. SAVE gives a .dris file instead', 'warn');
+  } catch (e) { log('✗ could not make a link: ' + e.message, 'err'); }
+};
+// a link opened (nokt.live/#c=… code, or #p=… a whole patch): that piece replaces what was here. Your own code stays
+// one BACK away, and your last session is kept in dris:before-link.
+async function openFromHash(prev) {
+  let L;
+  try { L = await openLink(location.hash); } catch (e) { log('✗ ' + e.message, 'err'); window.history.replaceState(null, '', location.pathname + location.search); return false; }
+  if (!L) return false;
+  window.history.replaceState(null, '', location.pathname + location.search);   // a reload keeps your changes, not the link
+  try { if (prev) localStorage.setItem('dris:before-link', JSON.stringify(prev)); } catch (_) {}
+  const before = editor.value;
+  if (clock.playing) stopTransport();
+  if (L.kind === 'patch') await restore(L.patch);
+  else {
+    await loadInstrument('archaeology', { code: L.code });
+    if (L.bpm && clock.mode !== 'FOLLOWER') { clock.setBpm(L.bpm); S.fresh = false; }   // the link's tempo wins over bpm() in the code
+  }
+  if (before && before.trim() && before !== editor.value) remember(before);
+  localStorage.setItem('dris:seen', '1');
+  if (L.newer) log(`! this piece was written for a newer NOKT (language v${L.v}, this one reads v${LANG_VERSION}): reload to update, or some lines may not play`, 'warn');
+  log('▸ a piece from a link — SPACE or ▶ PLAY to hear it' + (prev && prev.code && prev.code !== editor.value ? ' · ◂ BACK returns to your own code' : ''), 'ok');
+  return true;
+}
+addEventListener('hashchange', () => { openFromHash(snapshot()); });
+
 // local autosave (code, graph, params, synthesized source — uploaded audio is too big)
 addEventListener('beforeunload', () => {
   try { const s = snapshot(); if (s.inst && s.inst.sample) s.inst = {}; localStorage.setItem('dris:last', JSON.stringify(s)); } catch (_) {}
@@ -1031,8 +1066,9 @@ document.addEventListener('keydown', (e) => {
   else if ((e.key === 'r' || e.key === 'R') && !e.shiftKey) randomBtn.click();
   else if (e.key === '?') openHelp();
   else if (e.key === 'b' || e.key === 'B') live.el.querySelector('.brk').click();
+  else if (e.key === 'l' || e.key === 'L') meter.toggle();
   else if (e.key === 'v' || e.key === 'V') setView(document.body.classList.contains('simple') ? 'FULL' : 'SIMPLE');
-  else if (e.key === 'Escape') guide.el.hidden = true;
+  else if (e.key === 'Escape') { guide.el.hidden = true; meter.close(); }
   else if (/^[a-c]$/i.test(e.key) && e.shiftKey) { const d = INSTRUMENTS[e.key.toUpperCase().charCodeAt(0) - 65]; if (d) loadInstrument(d.id); }
 });
 document.addEventListener('pointerdown', () => engine.resume(), { capture: true });
@@ -1040,7 +1076,7 @@ document.addEventListener('pointerdown', () => engine.resume(), { capture: true 
 // ───────── render loop (scope + instrument canvas + rec timer) ─────────
 const readCss = () => {
   const cs = getComputedStyle(document.documentElement), v = (n) => cs.getPropertyValue(n).trim();
-  return { fg: v('--fg'), dim: v('--dim'), line: v('--line'), wave: v('--wave'), sig: v('--sig'), sigA: v('--sig-a'), selA: v('--sel-a'), dimA: v('--dim-a'), mono: v('--mono'), glow: v('--glow-c') };
+  return { fg: v('--fg'), dim: v('--dim'), line: v('--line'), wave: v('--wave'), sig: v('--sig'), warn: v('--warn'), clip: v('--clip'), sigA: v('--sig-a'), selA: v('--sel-a'), dimA: v('--dim-a'), mono: v('--mono'), glow: v('--glow-c') };
 };
 let css = readCss();
 // colour scheme: lab console (default) · night receiver · tape room
@@ -1062,7 +1098,10 @@ function frame() {
   engine.analyser.getByteTimeDomainData(td);
   let peak = 0; for (const x of td) peak = Math.max(peak, Math.abs(x - 128));
   sg.clearRect(0, 0, W, H);
-  sg.strokeStyle = peak > 4 ? css.sig : css.dim; sg.lineWidth = dpr; sg.beginPath();
+  // running hot: the scope turns warn when the limiter works hard (or the output nears full scale), clip colour near the edge;
+  // the meter's check() also lights the blinking spy when the master hits the edge or a drive stage is fed too hot
+  const hot = meter.check(peak);
+  sg.strokeStyle = hot ? css[hot] || css.sig : peak > 4 ? css.sig : css.dim; sg.lineWidth = dpr; sg.beginPath();
   sg.shadowColor = css.glow || 'transparent'; sg.shadowBlur = peak > 4 ? 4 * dpr : 0;
   for (let i = 0; i < td.length; i += 4) { const x = (i / td.length) * W, y = (td[i] / 255) * H; i ? sg.lineTo(x, y) : sg.moveTo(x, y); }
   sg.stroke(); sg.shadowBlur = 0;
@@ -1078,10 +1117,13 @@ function frame() {
   try { last = JSON.parse(localStorage.getItem('dris:last') || 'null'); } catch (_) {}
   try { if (last) await restore(last); else await loadInstrument('archaeology'); }
   catch (e) { console.warn(e); await loadInstrument('archaeology'); }
+  let linked = false;
+  try { linked = await openFromHash(last); } catch (e) { console.warn(e); log('✗ could not open that link: ' + e.message, 'err'); }
   clock.onBpm(clock.bpm); clock.onState(); setAuto(S.auto);
   explainNow();
   frame();
-  if (!localStorage.getItem('dris:seen')) {
+  if (linked) { /* the link's own message is in the log: no welcome card over someone's piece */ }
+  else if (!localStorage.getItem('dris:seen')) {
     localStorage.setItem('dris:seen', '1');
     log('NOKT — pick a STYLE above, then a preset or ⚄ RANDOM · ? = tour');
     welcome({
