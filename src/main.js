@@ -4,6 +4,7 @@ import { Engine } from './engine.js';
 import { Params } from './params.js';
 import { Clock } from './clock.js';
 import { PatchGraph } from './graph.js';
+import { dragValue, h } from './ui/drag.js';
 import { createFX, FX_ORDER } from './fx.js';
 import { PRESETS, GENRES, randomPatch, hasRandom, SONGS, PACKS } from './presets.js';
 import { readPack } from './songs.js';
@@ -109,6 +110,46 @@ const MONO_NODE = {
   params: [{ key: 'MONO.tone', label: 'tone', fmt: (v) => (v > 0 ? '+' : '') + v.toFixed(1) }, { key: 'MONO.vol', label: 'vol', fmt: (v) => Math.round(v * 100) + '%' }],
 };
 
+// SYNTH and CHORDS: two more cards next to the instrument's voices, for the voices every instrument shares.
+// Click a card to hear it, drag its numbers; the button on top picks the sound (synth) or the style (chords),
+// used by every line of the code that does not name one.
+let sharedOffs = [];
+function mountShared(body) {
+  sharedOffs.forEach((f) => f()); sharedOffs = [];
+  let row = body.querySelector('.pads');
+  if (!row) { row = h('div', { class: 'pads' }); body.append(row); }
+  row.classList.add('with-shared');
+  const val = (key, fmt, lbl) => { const s = h('span'); sharedOffs.push(dragValue(s, params, key, fmt)); return h('label', {}, h('i', {}, lbl), s); };
+  // a button that steps through a list (the sound, the style)
+  const cycle = (key, names, tip, onPick) => {
+    const b = h('button', { class: 'btn mini pick', title: tip });
+    const draw = () => { b.textContent = String(names[Math.round(params.get(key))] || names[0]).toUpperCase() + ' ▸'; };
+    sharedOffs.push(params.on(key, draw)); draw();
+    b.addEventListener('pointerdown', (e) => e.stopPropagation());
+    b.onclick = (e) => { e.stopPropagation(); params.set(key, (Math.round(params.get(key)) + 1) % names.length); engine.resume(); onPick(engine.now + 0.01); };
+    return b;
+  };
+  const card = (id, name, what, tip, pick, vals, play) => {
+    const el = h('div', { class: 'pad shared', 'data-voice': id, title: `${tip} · click to play · drag the numbers` },
+      h('div', { class: 'pad-top' }, h('b', {}, name), h('span', { class: 'pad-what' }, what), pick),
+      h('div', { class: 'pad-vals' }, ...vals));
+    el.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.dv')) return;
+      engine.resume(); play(engine.now + 0.01);
+      el.classList.add('hot'); setTimeout(() => el.classList.remove('hot'), 200);
+    });
+    row.append(el);
+  };
+  const synthNote = (t) => mono.trigger(t, { dur: 0.4, vel: 0.9 });
+  const chord = (t) => pad.trigger(t, { dur: 1.4, vel: 0.8 });
+  card('MONO', 'SYNTH', 'your synth line', "the analog synth, one note at a time — seq('MONO', '0 . 3 .') in the code, + SYNTH adds one",
+    cycle('MONO.sound', SOUND_NAMES, 'the sound of the synth lines (click for the next)', synthNote),
+    [val('MONO.tone', (v) => (v > 0 ? '+' : '') + v.toFixed(1), 'tone'), val('MONO.vol', (v) => Math.round(v * 100) + '%', 'vol')], synthNote);
+  card('PAD', 'CHORDS', 'your chords', "the chord engine — chords('Am9 Fmaj7 C G') in the code, + CHORDS adds one",
+    cycle('PAD.style', STYLES, 'how the chords are played (click for the next)', chord),
+    [val('PAD.cut', (v) => (v >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v)), 'tone'), val('PAD.attack', (v) => v.toFixed(2) + 's', 'fade'), val('PAD.vol', (v) => Math.round(v * 100) + '%', 'vol')], chord);
+}
+
 // ───────── editor ─────────
 const editor = new Editor($('#editor'), { onEval: evaluate });
 editor.onBack = () => goBack();
@@ -141,6 +182,7 @@ async function loadInstrument(id, { code } = {}) {
   graph.load(inst.cables);
   const body = $('#inst-body'); body.innerHTML = '';
   inst.mount(body);
+  mountShared(body);
   $$('#inst-tabs .tab').forEach((t) => t.classList.toggle('on', t.dataset.inst === instDef.id));
   $('#voice-hint').textContent = inst.voices.map((v, i) => `${i + 1}:${v}`).join(' ');
   if (code != null) editor.value = code;

@@ -106,7 +106,7 @@ extern const char* const kPadStyles[5];
 // one, and with glide slides in from its pitch.
 class Mono {
  public:
-  float tone = 0, vol = 0.8f;
+  float tone = 0, vol = 0.8f, sound = 0;   // sound: of lines that name none (0 bass … 5 sub)
   struct Sound { float oct, cut, res, env, decay, sub, drive, det, attack, release, glide; };
   struct Opts { std::string sound; double dur = 0.2, hz = 0; float vel = 0.85f, pitch = 0; float v[11]; bool has[11] = {}; };
   static const char* const kSoundNames[6];

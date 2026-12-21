@@ -33,16 +33,18 @@ function satCurve(k) {
 export function createMono(engine, params) {
   const c = engine.ctx;
   const out = c.createGain();
-  const S = { tone: 0, vol: 0.8 };
+  const S = { tone: 0, vol: 0.8, sound: 0 };
   out.gain.value = S.vol;
   params.define('MONO.tone', { get: () => S.tone, set: (v) => { S.tone = v; }, min: -4, max: 4, def: 0 });   // octaves on the filter of any sound
+  // the sound of lines that name none (the SYNTH card): 0 bass · 1 lead · 2 acid · 3 brass · 4 pluck · 5 sub
+  params.define('MONO.sound', { get: () => S.sound, set: (v) => { S.sound = Math.round(v); }, min: 0, max: SOUND_NAMES.length - 1, def: 0, step: 1 });
   params.define('MONO.vol', { get: () => S.vol, set: (v) => { S.vol = v; out.gain.setTargetAtTime(v, c.currentTime, 0.03); }, min: 0, max: 1.5, def: 0.8 });
   const curves = new Map();
   const curve = (d) => { const k = Math.round(d * 20) / 20; if (!curves.has(k)) curves.set(k, satCurve(k)); return curves.get(k); };
   let last = null;   // the note still sounding: { f, end, ck }
 
   function trigger(t, o = {}) {
-    const name = o.sound == null ? 'bass' : String(o.sound).toLowerCase();
+    const name = o.sound == null ? SOUND_NAMES[S.sound] || 'bass' : String(o.sound).toLowerCase();
     const base = SOUNDS[name];
     if (!base) throw new Error(`MONO: no sound "${o.sound}" — try ${SOUND_NAMES.join(' ')}`);
     const P = {}; for (const k in base) P[k] = o[k] != null ? +o[k] : base[k];

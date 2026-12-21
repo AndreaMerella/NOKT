@@ -445,11 +445,12 @@ static const Mono::Sound kSounds[6] = {
 
 void Mono::define(Params& p) {
   p.define("MONO.TONE", &tone, -4, 4, 0);
+  p.define("MONO.SOUND", &sound, 0, 5, 0, 1);
   p.define("MONO.VOL", &vol, 0, 1.5f, 0.8f, 0, false, [this](float x) { volS_.to(x, 0.03, sr_); });
 }
 
 void Mono::trigger(int64_t atS, const Opts& o, const Drift& dr) {
-  int si = 0;
+  int si = std::clamp(int(std::lround(sound)), 0, 5);
   if (!o.sound.empty()) {
     si = -1; std::string s = o.sound; for (auto& ch : s) ch = char(std::tolower(ch));
     for (int i = 0; i < 6; i++) if (s == kSoundNames[i]) si = i;

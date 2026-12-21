@@ -115,6 +115,12 @@ input[type=range]::-moz-range-thumb { width: 7px; height: 14px; background: var(
 
 .pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .pads.three { grid-template-columns: repeat(3, 1fr); }
+.pads.with-shared { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.pad.shared { border-style: dashed; grid-template-columns: minmax(0, 1fr); }   /* shared by every instrument */
+.pad .pick { padding: 1px 6px; font-size: 10px; letter-spacing: 0.08em; }
+.pad.shared .pad-top { gap: 8px; }
+.pad.shared .pad-what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pad.shared .pick { flex: none; }
 .pad {
   border: 1px solid var(--line-2); padding: 6px 8px; cursor: pointer; user-select: none;
   display: grid; gap: 4px; touch-action: none; transition: border-color 0.12s;
