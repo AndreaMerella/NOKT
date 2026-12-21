@@ -7,7 +7,7 @@
 //   SUB   looped low segment, pitched down, low-passed + driven
 //   BAND  slice pushed through a resonant band carved at a detected spectral peak
 //   GRAIN windowed micro-grains sprayed around a dig point
-import { rng, normalize, fft, HANN, clamp, driveCurve, encodeWav } from '../dsp.js';
+import { rng, normalize, fft, HANN, clamp, driveCurve, encodeWav, audioSession } from '../dsp.js';
 import { dragValue, h } from '../ui/drag.js';
 import { chains } from '../chains.js';
 import { bank, RADIO_SR } from '../radio.js';
@@ -773,6 +773,7 @@ class Archaeology {
       // the input chosen in AUDIO IN (dris:in): its device, and LINE = no voice processing, stereo
       let P = {}; try { P = JSON.parse(localStorage.getItem('dris:in') || '{}') || {}; } catch (_) {}
       const want = { echoCancellation: !P.line, noiseSuppression: false, autoGainControl: false, ...(P.line ? { channelCount: 2 } : {}) };   // VOICE: echo cancelling keeps the speakers out
+      await audioSession(this.c, true);
       try { stream = await navigator.mediaDevices.getUserMedia({ audio: P.dev ? { ...want, deviceId: { exact: P.dev } } : want }); }
       catch (e) { if (!P.dev || e.name !== 'OverconstrainedError' && e.name !== 'NotFoundError') throw e; stream = await navigator.mediaDevices.getUserMedia({ audio: want }); }
       const rec = new MediaRecorder(stream), chunks = [];
@@ -812,6 +813,7 @@ class Archaeology {
       this._take = null;
       if (btn) btn.classList.remove('rec');
       if (stream) stream.getTracks().forEach((t) => t.stop());
+      audioSession(this.c, false);   // iPhone: back to full-volume playback
     }
   }
 

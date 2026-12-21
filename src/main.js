@@ -464,7 +464,7 @@ async function startMic() {
   const P = inPrefs(), thru = IN_THRU.includes(P.thru) ? P.thru : 'OUT';
   try {
     const radio = !P.line && inst && inst.source && inst.source.kind === 'radio';
-    await engine.micOn({ radio, deviceId: P.dev || '', line: !!P.line, to: thru === 'OUT' ? null : fx[thru].input }); micBtn.classList.add('on', 'rec'); showRadio();
+    await engine.micOn({ radio, deviceId: P.dev || '', line: !!P.line, to: thru === 'OUT' ? null : fx[thru].input, monitor: !PHONE }); micBtn.classList.add('on', 'rec'); showRadio();
     const t0 = performance.now(), mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
     let k = 0;
     micTick = setInterval(() => {
@@ -472,7 +472,7 @@ async function startMic() {
       if (k++ % 5 === 0) micBtn.textContent = `REC ${mmss((performance.now() - t0) / 1000)} · STOP`;
     }, 100);
     micBtn.textContent = 'REC 0:00 · STOP'; document.body.classList.add('recording');
-    log(`● AUDIO IN — ${engine.micInfo.label}${P.line ? ' · LINE' : ''}${thru !== 'OUT' ? ' → ' + thru : ''}${radio ? ' · RADIO VOICE' : ''} — live in the mix and recording. Press ● REC · STOP to finish: the take lands in TAPES.`, 'ok');
+    log(`● AUDIO IN — ${engine.micInfo.label}${P.line ? ' · LINE' : ''}${thru !== 'OUT' ? ' → ' + thru : ''}${radio ? ' · RADIO VOICE' : ''} — ${PHONE ? 'recording (not played back on a phone: from the speaker it echoes; it is in the take)' : 'live in the mix and recording'}. Press ● REC · STOP to finish: the take lands in TAPES.`, 'ok');
   } catch (e) {
     micIdle();
     log('✗ AUDIO IN: ' + (e.name === 'NotAllowedError' ? 'microphone blocked — allow it in the browser (lock icon in the address bar)' : e.name === 'NotFoundError' ? 'no input found' : e.message), 'err');
@@ -943,7 +943,7 @@ const midimap = createMidiMap({ clock, params, setMacro: (n, v) => simple.setMac
 let markRaf = 0;  // controls come and go (presets, instruments): re-mark the mapped ones
 new MutationObserver(() => { cancelAnimationFrame(markRaf); markRaf = requestAnimationFrame(midimap.mark); }).observe(document.body, { childList: true, subtree: true });
 $('#getapp').onclick = showGetApp;
-setupInstall($('#install'), log);
+setupInstall($('#install'), log, () => clock.playing || !!video.active || !!rec || engine.micLive || !!rendering);
 
 let rendering = null;
 async function render(bars) {
