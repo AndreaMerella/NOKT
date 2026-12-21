@@ -18,6 +18,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: node tests/patterns.test.mjs
+      - run: node tests/link.test.mjs
       - run: node native/scripts/bundle-js.mjs
       - name: lang.js / presets.js changed? re-run the bundle script and commit the header
         run: git diff --exit-code native/core/generated/dris_js.h

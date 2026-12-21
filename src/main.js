@@ -17,6 +17,7 @@ import { createGuide } from './ui/guide.js';
 import { createVideo, PHONE } from './ui/video.js';
 import { createKit } from './kit.js';
 import { compile, runCycle } from './lang.js';
+import { openLink, patchLink, LANG_VERSION } from './link.js';
 import { Mutator, DEFAULT_RULES } from './mutate.js';
 import { Editor } from './ui/editor.js';
 import { INSTRUMENTS, byId } from './instruments/index.js';
@@ -645,6 +646,38 @@ loadIn.onchange = async () => {
   catch (e) { log('✗ ' + e.message, 'err'); }
   loadIn.value = '';
 };
+// ⧉ LINK: the whole patch in a link (nokt.live/#p=…), copied, to paste anywhere. Nothing is uploaded.
+$('#link').onclick = async () => {
+  try {
+    const url = await patchLink(snapshot());
+    try { await navigator.clipboard.writeText(url); log(`⧉ link copied (${Math.round(url.length / 100) / 10}k characters): paste it anywhere, it opens this piece`, 'ok'); }
+    catch (_) { log('⧉ copy this link: ' + url, 'ok'); }
+    if (url.length > 8000) log('! a long link: some apps cut links this long. SAVE gives a .dris file instead', 'warn');
+  } catch (e) { log('✗ could not make a link: ' + e.message, 'err'); }
+};
+// a link opened (nokt.live/#c=… code, or #p=… a whole patch): that piece replaces what was here. Your own code stays
+// one BACK away, and your last session is kept in dris:before-link.
+async function openFromHash(prev) {
+  let L;
+  try { L = await openLink(location.hash); } catch (e) { log('✗ ' + e.message, 'err'); window.history.replaceState(null, '', location.pathname + location.search); return false; }
+  if (!L) return false;
+  window.history.replaceState(null, '', location.pathname + location.search);   // a reload keeps your changes, not the link
+  try { if (prev) localStorage.setItem('dris:before-link', JSON.stringify(prev)); } catch (_) {}
+  const before = editor.value;
+  if (clock.playing) stopTransport();
+  if (L.kind === 'patch') await restore(L.patch);
+  else {
+    await loadInstrument('archaeology', { code: L.code });
+    if (L.bpm && clock.mode !== 'FOLLOWER') { clock.setBpm(L.bpm); S.fresh = false; }   // the link's tempo wins over bpm() in the code
+  }
+  if (before && before.trim() && before !== editor.value) remember(before);
+  localStorage.setItem('dris:seen', '1');
+  if (L.newer) log(`! this piece was written for a newer NOKT (language v${L.v}, this one reads v${LANG_VERSION}): reload to update, or some lines may not play`, 'warn');
+  log('▸ a piece from a link — SPACE or ▶ PLAY to hear it' + (prev && prev.code && prev.code !== editor.value ? ' · ◂ BACK returns to your own code' : ''), 'ok');
+  return true;
+}
+addEventListener('hashchange', () => { openFromHash(snapshot()); });
+
 // local autosave (code, graph, params, synthesized source — uploaded audio is too big)
 addEventListener('beforeunload', () => {
   try { const s = snapshot(); if (s.inst && s.inst.sample) s.inst = {}; localStorage.setItem('dris:last', JSON.stringify(s)); } catch (_) {}
@@ -1066,10 +1099,13 @@ function frame() {
   try { last = JSON.parse(localStorage.getItem('dris:last') || 'null'); } catch (_) {}
   try { if (last) await restore(last); else await loadInstrument('archaeology'); }
   catch (e) { console.warn(e); await loadInstrument('archaeology'); }
+  let linked = false;
+  try { linked = await openFromHash(last); } catch (e) { console.warn(e); log('✗ could not open that link: ' + e.message, 'err'); }
   clock.onBpm(clock.bpm); clock.onState(); setAuto(S.auto);
   explainNow();
   frame();
-  if (!localStorage.getItem('dris:seen')) {
+  if (linked) { /* the link's own message is in the log: no welcome card over someone's piece */ }
+  else if (!localStorage.getItem('dris:seen')) {
     localStorage.setItem('dris:seen', '1');
     log('NOKT — pick a STYLE above, then a preset or ⚄ RANDOM · ? = tour');
     welcome({
