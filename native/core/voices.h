@@ -58,6 +58,7 @@ class Archaeology {
     SampleRef smp; bool rev = false; double pos = 0, step = 1; bool loop = false; double ls = 0, le = 0;
     int nf = 0; Biquad f[2]; bool shaper = false;
     Auto gain;
+    bool sub = false; int64_t choke = INT64_MAX;   // SUB is monophonic: a later SUB note fades this one out from `choke`
     bool wob = false; double wT0 = 0, wCps = 0, wCut = 160, wRes = 6, wDepth = 0.75, wPre = 1, wGain = 1; int wk = 0, wShape = 0;
   };
   Voice* alloc();

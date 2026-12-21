@@ -191,6 +191,7 @@ void Engine::process(float* L, float* R, int n, const HostTime* host) {
     std::memcpy(L + done, busL_[N_OUT].data(), m * 4);
     std::memcpy(R + done, busR_[N_OUT].data(), m * 4);
     if (sceneState_ || sceneG_ < 1) sceneFade(L + done, R + done, m, t0);
+    master_.post = mix_.masterGainMax();
     master_.process(L + done, R + done, m);
     mix_.masterFader(L + done, R + done, m);
     { int w = scopeW.load(std::memory_order_relaxed);

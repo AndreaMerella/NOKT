@@ -125,6 +125,7 @@ struct Master {
   void process(float* L, float* R, int n);
   void tick(double nowSec, double& wow);  // ~every 90 ms: tape wow + wandering top end
   float peakL = 0, peakR = 0;
+  float post = 1;   // the MASTER fader gain that follows: above unity, the limiter's ceiling comes down by as much
 
  private:
   double sr_ = 44100;
