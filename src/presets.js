@@ -544,7 +544,7 @@ rule('dig', { every: 4, voice: 'GRAIN' })
   P({
     name: 'POOL LOBBY', genre: 'VAPORWAVE', instrument: 'archaeology', inst: { source: { kind: 'waves', seed: 2, fx: ['slow', 'warm'] } }, bpm: 72, space: 0.35, drift: 0.5,
     chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['VERB'], PAD: ['DLY', 'VERB'] },
-    params: { 'VERB.mix': 0.5, 'VERB.size': 6, 'DLY.div': 5, 'DLY.fb': 0.5, 'DLY.wet': 0.35, 'GRAIN.size': 0.25, 'GRAIN.dens': 2, 'GRAIN.spray': 1, 'SUB.len': 1.2, 'HIT.tone': 200, 'HIT.len': 0.25,
+    params: { 'MIX.MASTER': 0.5, 'VERB.mix': 0.5, 'VERB.size': 6, 'DLY.div': 5, 'DLY.fb': 0.5, 'DLY.wet': 0.35, 'GRAIN.size': 0.25, 'GRAIN.dens': 2, 'GRAIN.spray': 1, 'SUB.len': 1.2, 'HIT.tone': 200, 'HIT.len': 0.25,
       'PAD.style': 1, 'PAD.vol': 0.9, 'PAD.cut': 2200 },
     code: `// POOL LOBBY — slowed surf, smooth jazz keys, nobody here
 bpm(72)
@@ -586,6 +586,28 @@ for (const p of PRESETS) if (TRIM[p.name] != null && p.params['MIX.MASTER'] == n
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const r = (a, b) => +(a + Math.random() * (b - a)).toFixed(2);
 const chance = (p) => Math.random() < p;
+// the wobble styles: on bar 5 a plain sub answers the wobble, in the notes of the chord playing there
+// (with chords at 2 bars each, the third chord of the line; a dash keeps the one before)
+const NOTE_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const pcOf = (c) => (NOTE_PC[c[0]] + (c[1] === '#' ? 1 : c[1] === 'b' ? -1 : 0) + 12) % 12;
+const ANSWERS = [
+  ['a slide into the root and home', '0 - - - | - - - - | - - - . | . . . . | 0 - - - | - - . . | 0 - - - | - - - -', 'R F R', 0.2],
+  ['short notes in threes', '0 . . | 0 . 0 | . . 0 | . 0 . | 0 . . | 0 . 0 | . . 0 | 0 - -', 'R R O R F R O R F R', 0],
+  ['an offbeat sub that jumps the octave', '0 - . . | . . 0 . | 0 - - . | . . 0 . | 0 - . . | . . 0 . | 0 - - - | - - - -', 'R O R T R O F', 0.03],
+  ['one long note and a step back', '0 - - - | - - - - | - - - - | - - - - | . . . . | . . . . | 0 - - - | - - 0 -', 'R F R', 0.12],
+];
+function bassAnswer(prog) {
+  const toks = String(prog).split(/\s+/).filter(Boolean);
+  let at = toks[Math.min(2, toks.length - 1)];
+  for (let i = Math.min(2, toks.length - 1); i >= 0 && at === '-'; i--) at = toks[i];
+  if (!at || at === '-') at = toks[0];
+  let r = (pcOf(at) - pcOf(toks[0]) + 12) % 12; if (r > 5) r -= 12;      // the chord's root from the key, nearest way
+  const q = at.replace(/^[A-G][#b]?/, ''), third = /^sus4|^7sus4/.test(q) ? 5 : /^sus2/.test(q) ? 2 : /^m(?!aj)/.test(q) ? 3 : 4;
+  const deg = { R: r, F: r - 5, O: r + 12, T: r + third };
+  const [what, rhythm, shape, glide] = pick(ANSWERS);
+  const notes = shape.split(' ').map((d) => deg[d]).join(' ');
+  return [`// bar 5, under ${at}: the sub answers with ${what}`, 'beat(16)', `wob('${rhythm}', { notes: '${notes}', ${glide ? `glide: ${glide}, ` : ''}bars: 2, once: true })`];
+}
 
 const PROGS = {
   AMBIENT: ['Cmaj9 Am9 Fmaj9 G6', 'Dmaj9 Bm9 Gmaj9 Aadd9', 'Ebmaj9 Cm9 Abmaj9 Bbsus2', 'Fmaj9 Dm9 Bbmaj7s11 C6', 'Am9 Fmaj7 Cmaj9 Gadd9',
@@ -658,7 +680,7 @@ const G = {
       'FILT.mode': 0, 'FILT.cut': pick([800, 1100, 1400]), 'FILT.res': r(2, 4), 'FILT.lfo': r(0.2, 0.4), 'FILT.rate': pick([0, 1, 2]),
       'GRAIN.size': r(0.03, 0.06), 'GRAIN.dens': 2, 'CHOP.div': 1, 'CHOP.depth': r(0.3, 0.5), 'STUT.len': pick([62, 90]),
       'VERB.mix': r(0.3, 0.42), 'VERB.size': r(3, 4.5), 'VERB.damp': r(0.5, 0.7), 'DLY.div': pick([2, 4, 5]), 'DLY.fb': r(0.4, 0.58), 'DLY.wet': r(0.22, 0.35), 'BAND.q': r(18, 30),
-      'MIX.ECHO.FB': r(0.45, 0.6), 'MIX.MASTER': -2.0, 'PAD.cut': pick([900, 1300, 1700]), 'PAD.vol': r(0.3, 0.45) }),
+      'MIX.ECHO.FB': r(0.45, 0.6), 'MIX.MASTER': -1.0, 'PAD.cut': pick([900, 1300, 1700]), 'PAD.vol': r(0.3, 0.45) }),
     nudges: [['FILT.cut', 500, 1600], ['DLY.fb', 0.35, 0.6]],
   },
   JUNGLE: {
@@ -763,7 +785,7 @@ export function randomPatch(genre, keep = {}) {
   // the busy break styles come out hotter than the presets: trim them so a switch never jumps in level
   const TRIM = { JUNGLE: -2, DRILLNBASS: -2.5, BREAKCORE: -2.5 };
   if (TRIM[id] != null && params['MIX.MASTER'] == null) params['MIX.MASTER'] = TRIM[id];
-  const withChords = !!keep.prog || chance(g.chordChance ?? 1);   // chords carried over from the last piece always play
+  const withChords = !!keep.prog || !!g.wob || chance(g.chordChance ?? 1);   // carried-over chords always play; so do the wobble styles' (the bass answers them)
   const L = [];
   const add = (...x) => L.push(...x);
   add(`// RANDOM ${GENRES.find((x) => x.id === id).label || id} #${seed} — ${src}${fx.length ? ' (' + fx.join(' + ') + ')' : ''} · ${bpm} bpm`,
@@ -810,7 +832,7 @@ export function randomPatch(genre, keep = {}) {
   }
   if (!(g.deep && (src === 'jungle' || src === 'break'))) add(seqLine('GRAIN', pick(g.hats)));
   add('');
-  if (g.wob) { const [w, o] = pick(g.wob); add('// the bass: each number is a held note and how many times it wobbles per bar (0 = no wobble, just the sub)', ...(withChords ? ['// follow: true moves it with the chords'] : []), `wob('${w}', { ${o}${withChords ? ', follow: true' : ''} })`, ''); }
+  if (g.wob) { const [w, o] = pick(g.wob); add('// the wobble: each number is a held note and how many times it wobbles per bar (0 = no wobble, just the sub)', '// once: it plays at the top of the 8 bars, then leaves space', `wob('${w}', { ${o}, once: true })`, ''); }
   add(g.deep ? '// the melody (numbers = semitones above the key)' : '// the melody (numbers = semitones above the note BAND found)');
   const n = pick([16, 16, 12]);
   add(seqLine('BAND', melody(scale, r(...(g.melDens || [0.2, 0.4])), n), g.melBars ? `{ bars: ${g.melBars} }` : null));
@@ -821,6 +843,7 @@ export function randomPatch(genre, keep = {}) {
   add(`rule('dig',   { every: ${pick([4, 8])}, voice: 'GRAIN' })`);
   if (g.shift) add(`rule('shift', { every: ${pick([2, 4])}, voice: 'GRAIN' })`);
   if (g.rewire || (g.rewireChance && chance(g.rewireChance))) add(`rule('rewire', { every: ${g.rewire ? 4 : 8}, prob: ${g.rewire ? 0.5 : 0.4} })`);
+  if (g.wob) add('', ...bassAnswer(prog));
   return P({
     name: `${GENRES.find((x) => x.id === id).label || id} #${seed}`, genre: id, instrument: 'archaeology', bpm, drift: r(...g.drift), space: r(...g.space),
     inst: { source: { kind: src, seed, fx } }, chains: g.chains(), params, code: L.join('\n') + '\n', random: true,
