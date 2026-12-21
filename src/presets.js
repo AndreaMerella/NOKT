@@ -113,7 +113,7 @@ loop(4, (i) => { radio(i === 3 ? 'numbers' : 'nightjar'); beat(8) })
   // ───────────── IDM ─────────────
   P({
     name: 'BIRD MACHINE', genre: 'IDM', instrument: 'archaeology', inst: { source: { kind: 'forest', seed: 11 } }, bpm: 122, space: 0.2, drift: 0.12,
-    chains: { SUB: [], HIT: ['CHOP', 'VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['FILT', 'DLY', 'VERB'], PAD: ['DLY', 'VERB'] },
+    chains: { SUB: [], HIT: ['CHOP', 'VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['FILT', 'DLY', 'VERB'], PAD: ['DLY', 'VERB'], MONO: ['DLY', 'VERB'] },
     params: { 'CHOP.div': 3, 'CHOP.depth': 0.8, 'CHOP.drop': 0.2, 'DLY.div': 4, 'DLY.fb': 0.4, 'DLY.wet': 0.3, 'VERB.mix': 0.35, 'VERB.size': 3, 'FILT.mode': 1, 'FILT.cut': 900, 'FILT.res': 3,
       'GRAIN.size': 0.03, 'GRAIN.dens': 4, 'HIT.len': 0.06, 'HIT.tone': 500, 'BAND.q': 30, 'PAD.style': 1, 'PAD.cut': 3200, 'PAD.release': 0.8 },
     code: `// BIRD MACHINE — birdsong cut into rotating triplet grids
@@ -126,6 +126,7 @@ seq('SUB',   'X . . . | . . x? . | X . . . | . . . .')
 seq('HIT',   '. . . . | X . . . | . . . . | X . x*3 .')     // x*3 = a quick triplet roll
 seq('GRAIN', euclidean(12, 5))                               // 5 hits spread evenly over 12 triplet steps
 seq('BAND',  '0 . . 3 | . . 7 . | . 10 . . | 12 . 7 .')
+seq('MONO',  '0 . 0 12 | . 0 . 7 | 0 . 12 . | 0 _ 10 .', { sound: 'acid', follow: true, pitch: 9, vel: 0.6 })   // the synth: an acid line in A, moving with the chords
 
 rule('shift', { every: 4, voice: 'GRAIN' })   // rotate the grain pattern — it never sits still
 rule('dig',   { every: 8, voice: 'BAND' })
@@ -167,7 +168,7 @@ rule('shift', { every: 3, voice: 'GRAIN' })
   }),
   P({
     name: 'ROTOR', genre: 'IDM', instrument: 'archaeology', inst: { source: { kind: 'metal', seed: 41 } }, bpm: 97, space: 0.16, drift: 0.05,
-    chains: { SUB: ['FILT'], HIT: ['CRUSH', 'VERB'], BAND: ['FOLD', 'DLY', 'VERB'], GRAIN: ['CHOP', 'STUT', 'VERB'], PAD: ['FILT', 'VERB'] },
+    chains: { SUB: ['FILT'], HIT: ['CRUSH', 'VERB'], BAND: ['FOLD', 'DLY', 'VERB'], GRAIN: ['CHOP', 'STUT', 'VERB'], PAD: ['FILT', 'VERB'], MONO: ['FILT', 'DLY'] },
     params: { 'MIX.MASTER': -0.5, 'CRUSH.bits': 11, 'CRUSH.sr': 2, 'CRUSH.mix': 0.3, 'FOLD.amt': 0.22, 'FOLD.mix': 0.35, 'CHOP.div': 4, 'CHOP.depth': 0.9, 'CHOP.drop': 0.3, 'CHOP.duty': 0.45, 'STUT.len': 45,
       'DLY.div': 4, 'DLY.fb': 0.35, 'DLY.wet': 0.25, 'VERB.mix': 0.22, 'VERB.size': 2.2, 'FILT.mode': 0, 'FILT.cut': 900, 'FILT.res': 3, 'FILT.lfo': 0.3,
       'HIT.len': 0.05, 'HIT.tone': 1200, 'GRAIN.size': 0.015, 'GRAIN.dens': 6, 'BAND.q': 45, 'BAND.len': 0.35, 'SUB.len': 0.35, 'PAD.style': 3, 'PAD.cut': 1800, 'PAD.vol': 0.45 },
@@ -179,6 +180,8 @@ seq('HIT',   euclidean(13, 4))          // 13 steps against 16: drifts a step ev
 seq('GRAIN', euclidean(11, 7))          // and 11 against both
 seq('BAND',  '0 . 1 . | . 6 . . | 13 . . 1 | . . . . | 6 .')   // 18 steps: a melody that never repeats where you expect
 seq('STUT',  '. . . . | . . . . | . . . x*3? | . . . .')
+seq('MONO',  '0 0 12 0 | 0 3 0 0 | 0 0 15 0 | 10 0 7 0', { sound: 'acid', pitch: 2, vel: 0.38 })   // a 16-step acid line under the 5, 13 and 11
+set('MONO.tone', '-1 0 1 0', { glide: true, bars: 4 })   // its filter opens and closes over 4 bars
 every(2, () => set('FILT.cut', rand(500, 2400)))
 rule('shift',  { every: 2, voice: 'HIT' })
 rule('shift',  { every: 3, voice: 'GRAIN' })
@@ -226,7 +229,7 @@ rule('nudge', { every: 2, target: 'FILT.cut', range: [700, 2600] })
   }),
   P({
     name: 'SUB PRESSURE', genre: 'JUNGLE', instrument: 'archaeology', inst: { source: { kind: 'rain', seed: 33 } }, bpm: 172, drift: 0.1,
-    chains: { SUB: [], HIT: ['CHOP', 'VERB'], GRAIN: ['FILT', 'DLY'], BAND: ['VERB'], PAD: ['DLY', 'VERB'] },
+    chains: { SUB: [], HIT: ['CHOP', 'VERB'], GRAIN: ['FILT', 'DLY'], BAND: ['VERB'], PAD: ['DLY', 'VERB'], MONO: [] },
     params: { 'CHOP.div': 2, 'CHOP.depth': 0.7, 'CHOP.drop': 0.2, 'FILT.mode': 1, 'FILT.cut': 3000, 'FILT.lfo': 0.5, 'DLY.div': 2, 'DLY.wet': 0.25, 'VERB.mix': 0.3, 'SUB.len': 0.6, 'HIT.len': 0.14, 'HIT.tone': 400,
       'PAD.style': 1, 'PAD.vol': 0.7 },
     code: `// SUB PRESSURE — 172 rolls made from rain, clean sub, keys on top
@@ -236,6 +239,7 @@ seq('SUB',   'X . . . | . . . . | . . X . | . . . .')
 seq('HIT',   '. . . . | X . . x? | . . x . | X . x*3 .')
 seq('GRAIN', 'x . x x | x . x x*2 | x . x x | x x*3 x x')
 seq('SUB',   '. . . . | . . . . | . . . . | . . . -5?0.5')
+seq('MONO',  '0 _ _ _ | . . . . | 0 _ 3 _ | . . -2 _', { sound: 'sub', follow: true, pitch: 2, vel: 0.8 })   // the deep sub line, under the kick
 rule('nudge', { every: 2, target: 'CHOP.drop', range: [0, 0.5] })
 rule('shift', { every: 8, voice: 'GRAIN' })
 `,
@@ -345,7 +349,7 @@ chords('Fm - Dbmaj7 -', { style: 'choir', bars: 2, vel: 0.35 })
   // ───────────── DRILL'N'BASS ─────────────
   P({
     name: 'SUGAR DRILL', genre: 'DRILLNBASS', instrument: 'archaeology', inst: { source: { kind: 'jungle', seed: 58 } }, bpm: 178, drift: 0.04, space: 0.18,
-    chains: { SUB: [], HIT: ['STUT', 'VERB'], GRAIN: ['CHOP', 'STUT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['VERB'] },
+    chains: { SUB: [], HIT: ['STUT', 'VERB'], GRAIN: ['CHOP', 'STUT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['VERB'], MONO: ['DLY', 'VERB'] },
     params: { 'HIT.tone': 40, 'HIT.vol': 1, 'STUT.len': 45, 'SUB.vol': 1.4, 'SUB.cut': 90, 'CHOP.div': 4, 'CHOP.depth': 0.85, 'CHOP.drop': 0.2, 'GRAIN.size': 0.04, 'GRAIN.dens': 3, 'GRAIN.spray': 0.1,
       'SUB.len': 1.1, 'VERB.mix': 0.18, 'VERB.size': 2.5, 'DLY.div': 1, 'DLY.fb': 0.3, 'DLY.wet': 0.2, 'BAND.q': 40, 'PAD.style': 3, 'PAD.cut': 3200, 'PAD.release': 1.2, 'PAD.vol': 0.7 },
     code: `// SUGAR DRILL — the break holds, then shatters at the end of each phrase; a music-box tune on top
@@ -361,6 +365,7 @@ slices(cut(), { bars: 2 })
 seq('SUB',   '0 . . . | . . . . | . . 0 . | . . . . | -5 . . . | . . . . | -3 . . . | . . . .', { bars: 2 })
 seq('BAND',  '12 . 7 . | 9 . 7 4 | 12 . 7 . | 16 . 14 12')
 seq('STUT',  '. . . . | . . . . | . . . . | . . x*4 .')
+seq('MONO',  '0 . 12 0 | . 0 7 . | 0 12 . 0 | 3 . 0 .', { sound: 'acid', follow: true, vel: 0.8 })   // a squelching acid line, moving with the chords
 `,
   }),
   P({
@@ -387,7 +392,7 @@ rule('nudge', { every: 2, target: 'FILT.cut', range: [600, 2400] })
   // ───────────── BREAKCORE ─────────────
   P({
     name: 'LULLABY CORE', genre: 'BREAKCORE', instrument: 'archaeology', inst: { source: { kind: 'break', seed: 12 } }, bpm: 174, drift: 0.08, space: 0.22,
-    chains: { SUB: [], HIT: ['VERB'], GRAIN: ['STUT', 'FILT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['VERB'] },
+    chains: { SUB: [], HIT: ['VERB'], GRAIN: ['STUT', 'FILT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['VERB'], MONO: ['DLY', 'VERB'] },
     params: { 'HIT.len': 0.16, 'HIT.tone': 90, 'HIT.vol': 1.1, 'GRAIN.size': 0.09, 'GRAIN.spray': 0.15, 'GRAIN.dens': 2, 'VERB.mix': 0.35, 'VERB.size': 5, 'FILT.mode': 1, 'FILT.cut': 700,
       'SUB.len': 0.5, 'PAD.style': 0, 'PAD.attack': 0.4, 'PAD.release': 2, 'PAD.cut': 2400, 'PAD.vol': 0.75 },
     code: `// LULLABY CORE — a breakbeat chopped at 174 under huge sad chords
@@ -402,6 +407,7 @@ every(1, () => set('HIT.pos', choose([0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0
 seq('SUB',   'X . . . | . . . . | . . X . | . . . .')
 seq('GRAIN', '. . . . | . . x*4 . | . . . . | x*8?0.5 . . .')   // x*8 = machine-gun roll
 seq('STUT',  '. . . . | . . . . | . . . . | . . x*3 .')
+seq('MONO',  '12 _ _ _ | 7 _ _ _ | 10 _ 12 _ | 7 _ _ _', { sound: 'lead', follow: true, pitch: 9, bars: 2, vel: 0.45 })   // a lead holding over the chaos (_ holds)
 rule('dig', { every: 4, voice: 'GRAIN' })
 `,
   }),
@@ -461,7 +467,7 @@ rule('dig', { every: 4, voice: 'BAND' })
   }),
   P({
     name: 'BROKEN TAPE', genre: 'GLITCH', instrument: 'archaeology', inst: { source: { kind: 'rhodes', seed: 6, fx: ['rev', 'warm'] } }, bpm: 96, space: 0.22, drift: 0.4,
-    chains: { SUB: [], HIT: ['STUT', 'VERB'], BAND: ['CRUSH', 'DLY', 'VERB'], GRAIN: ['CHOP', 'VERB'], PAD: ['VERB'] },
+    chains: { SUB: [], HIT: ['STUT', 'VERB'], BAND: ['CRUSH', 'DLY', 'VERB'], GRAIN: ['CHOP', 'VERB'], PAD: ['VERB'], MONO: ['CHOP', 'DLY', 'VERB'] },
     params: { 'MIX.MASTER': 1.5, 'STUT.len': 90, 'CHOP.div': 4, 'CHOP.depth': 1, 'CHOP.drop': 0.45, 'CHOP.duty': 0.5, 'CRUSH.bits': 9, 'CRUSH.sr': 3, 'CRUSH.mix': 0.4, 'DLY.div': 4, 'DLY.fb': 0.4,
       'VERB.mix': 0.35, 'GRAIN.size': 0.05, 'GRAIN.dens': 6, 'HIT.rev': 1, 'HIT.len': 0.12, 'HIT.tone': 300, 'BAND.q': 20 },
     code: `// BROKEN TAPE — a reversed piano chewed by the stutter buffer
@@ -472,6 +478,7 @@ seq('HIT',   '. . . . | X . . x?0.3 | . . . . | X . . .')
 seq('GRAIN', 'x x x x | x x x x | x x x x | x x x x')
 seq('BAND',  '. 7 . . | . . 3 . | . . . 10 | . . . .')
 seq('STUT',  '. . . . | . . . x?0.5 | . . . . | . . x*2 .')
+seq('MONO',  '0 . 7 . | . 12 . 3 | 0 . . 7 | . 5 . .', { sound: 'pluck', vel: 0.55 })   // plucked notes, chopped up by the patch
 every(2, () => set('STUT.len', choose([30, 60, 90, 125])))
 rule('rewire', { every: 4, prob: 0.5 })   // move one cable in the patch
 rule('dig',    { every: 2, voice: 'GRAIN' })
@@ -507,7 +514,7 @@ every(2, () => set('NOISE.cutoff', choose([600, 900, 1400, 2200])))
   // ───────────── VAPORWAVE ─────────────
   P({
     name: 'MALL AT 3AM', genre: 'VAPORWAVE', instrument: 'archaeology', inst: { source: { kind: 'rhodes', seed: 3, fx: ['vapor'] } }, bpm: 78, space: 0.32, drift: 0.55,
-    chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['FILT', 'VERB'], PAD: ['FILT', 'DLY', 'VERB'] },
+    chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['FILT', 'VERB'], PAD: ['FILT', 'DLY', 'VERB'], MONO: ['DLY', 'VERB'] },
     params: { 'MIX.MASTER': -0.5, 'VERB.mix': 0.5, 'VERB.size': 5.5, 'VERB.damp': 0.75, 'DLY.div': 5, 'DLY.fb': 0.45, 'DLY.wet': 0.3, 'FILT.cut': 2800, 'FILT.lfo': 0.25,
       'HIT.len': 0.2, 'HIT.tone': 250, 'HIT.rev': 1, 'SUB.len': 0.9, 'GRAIN.size': 0.2, 'GRAIN.dens': 2, 'GRAIN.spray': 0.4, 'BAND.q': 18, 'BAND.len': 0.8,
       'PAD.style': 1, 'PAD.cut': 2600, 'PAD.release': 1.6, 'PAD.vol': 0.85 },
@@ -521,12 +528,13 @@ seq('SUB',   'X . . . | . . . . | . . X . | . . . .')
 seq('HIT',   '. . . . | . . . . | X . . . | . . . .')        // the snare: a reversed slice
 seq('GRAIN', 'x . . . | x . . . | x . . . | x . . .')
 seq('BAND',  '. . . . | . . 7 . | . . . . | 12 . . .', { bars: 2 })
+seq('MONO',  '0 _ _ _ | . . . . | 0 _ . . | -2 _ . .', { sound: 'bass', follow: true, pitch: 5, vel: 0.55 })   // a round bass under the mall chords
 rule('dig', { every: 4, voice: 'GRAIN' })
 `,
   }),
   P({
     name: 'SUNSET.EXE', genre: 'VAPORWAVE', instrument: 'archaeology', inst: { source: { kind: 'chord', seed: 3, fx: ['vapor'] } }, bpm: 84, space: 0.3, drift: 0.45,
-    chains: { SUB: [], BAND: ['DLY', 'VERB'], GRAIN: ['CHOP', 'VERB'], HIT: ['FILT', 'VERB'], PAD: ['CHOP', 'VERB'] },
+    chains: { SUB: [], BAND: ['DLY', 'VERB'], GRAIN: ['CHOP', 'VERB'], HIT: ['FILT', 'VERB'], PAD: ['CHOP', 'VERB'], MONO: ['DLY', 'VERB'] },
     params: { 'MIX.MASTER': 1.5, 'BAND.q': 30, 'BAND.len': 0.9, 'GRAIN.size': 0.12, 'GRAIN.dens': 4, 'GRAIN.spray': 0.6, 'CHOP.div': 1, 'CHOP.depth': 0.5, 'CHOP.duty': 0.6, 'CHOP.drop': 0.05, 'DLY.div': 3, 'DLY.fb': 0.5,
       'VERB.mix': 0.55, 'VERB.size': 5, 'SUB.len': 1.6, 'PAD.style': 0, 'PAD.cut': 1800, 'PAD.vol': 0.7 },
     code: `// SUNSET.EXE — a slowed chord sample, gated pads in 1/8 triplets
@@ -537,6 +545,7 @@ seq('BAND',  '0 . . . | 3 . . . | 7 . . 0 | . . 12 .')
 seq('GRAIN', 'x x x | x x x | x x x | x x x')
 seq('SUB',   'X . . . | . . . . | . . . . | . . . .')
 seq('HIT',   '. . . . | . . . . | x . . . | . . . .')
+seq('MONO',  '7 _ _ _ | _ _ 5 _ | 3 _ _ _ | 2 _ _ _', { sound: 'brass', follow: true, pitch: 3, bars: 2, vel: 0.4 })   // slow brass, gliding with the chords
 every(1, () => set('BAND.peak', choose([0, 1, 2, 3, 4, 5])))
 rule('dig', { every: 4, voice: 'GRAIN' })
 `,
