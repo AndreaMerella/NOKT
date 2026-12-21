@@ -18,6 +18,8 @@
 // slices('0 1 2 3 4 5 6 7 | …', { bars: 2 }) — a breakbeat sequencer: numbers are 16th slices of
 //   the source (break, jungle, or your own 1- or 2-bar loop from FILE), re-pitched to the tempo.
 //   '0 1 2 … 31' plays it straight; repeat, reorder or ratchet slices (12*4) to edit it.
+//   k s h play the kick, snare and hat NOKT finds in the source (any source, your own SAMPLE too):
+//   slices('k . h . s . h k | . k h . s . h .') · K S H accented · k2 s3 the 2nd, 3rd strongest.
 //   opts: bars, of (number of slices in the sample, default 32), fit (false = no re-pitch), voice.
 //
 // chords('Am9 Fmaj7 - G', { style: 'pad', bars: 1, rhythm: 'x . . x | ...' })
@@ -82,7 +84,7 @@ export function mixKey(channel, field) {
 }
 
 const GHOST = new Set(['GRAIN', 'HIT', 'CRACK', 'PINK', 'SCAN']);
-const TOKEN = /^([+-]?\d+|[xXo]|[.\-~_])(?:\*(\d+))?(?:\?(\d*\.?\d+)?)?(?:\((\d+),(\d+)(?:,(-?\d+))?\))?$/;
+const TOKEN = /^([+-]?\d+|[xXo]|[kshKSH]\d?|[.\-~_])(?:\*(\d+))?(?:\?(\d*\.?\d+)?)?(?:\((\d+),(\d+)(?:,(-?\d+))?\))?$/;
 const patCache = new Map();
 // Pattern grammar (one string = one bar, or `bars` bars):
 //   step   x X . 7 -12, with *N ratchet, ?P probability, (k,n[,r]) euclidean: x(3,8) = 8 steps, 3 hits
@@ -97,11 +99,12 @@ export function parsePattern(src) {
   const atom = (t, at) => {
     const m = TOKEN.exec(t);
     if (!m) fail(`bad step "${t}"`);
-    const head = m[1];
+    const head = m[1], cls = /^[kshKSH]/.test(head) ? head[0].toLowerCase() : null;
     const one = '.-~_'.includes(head) ? null : {
-      num: /\d/.test(head),   // a note number (follow: true moves it with the chords), not a plain hit
-      vel: head === 'X' ? 1 : 0.75,
-      pitch: /\d/.test(head) ? parseInt(head, 10) : 0,
+      num: !cls && /\d/.test(head),   // a note number (follow: true moves it with the chords), not a plain hit
+      vel: /^[XKSH]/.test(head) ? 1 : 0.75,
+      pitch: !cls && /\d/.test(head) ? parseInt(head, 10) : 0,
+      cls, ci: cls ? Math.max(0, (parseInt(head.slice(1), 10) || 1) - 1) : 0,   // k s h: a kick, snare or hat found in the source (k2 = the second strongest)
       ratchet: m[2] ? Math.max(1, Math.min(16, +m[2])) : 1,
       prob: t.includes('?') ? (m[3] != null ? +m[3] : 0.5) : 1,
       at,
@@ -306,6 +309,7 @@ export function runCycle(fn, env) {
       if (!tok) return;
       if (tok.alt) return emit(tok.alt[((round % tok.alt.length) + tok.alt.length) % tok.alt.length], pos, w, Math.floor(round / tok.alt.length));
       if (tok.sub) { const m = tok.sub.length; tok.sub.forEach((t, k) => emit(t, pos + (k * w) / m, w / m, round)); return; }
+      if (tok.cls && !sl) throw new Error(`"${tok.cls}" plays a ${({ k: 'kick', s: 'snare', h: 'hat' })[tok.cls]} found in the source: use it in slices('k . s .'), or x for a plain hit`);
       if (Math.random() >= tok.prob) return;
       if (dens < 0.45 && tok.vel < 1 && Math.random() < (0.5 - dens) * 2) return;
       const hl = tok.at ? [s.src, tok.at[0], tok.at[1]] : undefined;
@@ -314,7 +318,7 @@ export function runCycle(fn, env) {
           pos: pos + (r * w) / tok.ratchet,
           target: s.target, hl,
           opts: sl
-            ? { ...s.opts, slice: tok.pitch, vel: (tok.vel === 1 ? 1 : 0.9) * (s.opts.vel ?? 1) * (r ? 0.85 : 1), pitch: s.opts.pitch || 0, steps: w / tok.ratchet }
+            ? { ...s.opts, ...(tok.cls ? { cls: tok.cls, ci: tok.ci } : { slice: tok.pitch }), vel: (tok.vel === 1 ? 1 : 0.9) * (s.opts.vel ?? 1) * (r ? 0.85 : 1), pitch: s.opts.pitch || 0, steps: w / tok.ratchet }
             : { ...s.opts, follow: !!(s.opts.follow && tok.num), vel: tok.vel * (s.opts.vel ?? 1) * (r ? 0.85 : 1), pitch: tok.pitch + (s.opts.pitch || 0), steps: w / tok.ratchet },
         });
       }

@@ -17,6 +17,18 @@ ok('slices group', run("slices('[0 1] 2 . .')"), ['HIT@0.00 s0 p0', 'HIT@2.00 s1
 ok('old syntax 16', run("seq('HIT','x . . . | x . . . | x . . . | x . . .')").length, 4);
 ok('euclid array', run("seq('HIT', euclidean(8,3))").length, 3);
 ok('chords rhythm group', run("chords('Am', { rhythm: 'x [x x] . .' })").length, 2);
+const cls = runCycle(compile("slices('k . S s3 | h2 . [k k] .')"), { bar: 1, rot: {}, bpm: () => 120, setBpm() {}, log() {} }).events.map((e) => `${e.opts.cls}${e.opts.ci}${e.opts.vel === 1 ? '!' : ''}${e.opts.slice ?? ''}`);
+ok('slices by name', cls, ['k0', 's0!', 's2', 'h1', 'k0', 'k0']);
+let thrown = ''; try { run("seq('HIT','k . s .')"); } catch (e) { thrown = e.message; }
+ok('k s h only in slices', /slices/.test(thrown), true);
+import('../src/ui/steps.js').then(({ patternAt, cellsOf }) => {
+  const v = "seq('SUB', 'x . [x x] <0 7> | x(3,8)')\nslices('k . s .', { bars: 1 })";
+  ok('strip: pattern of seq', patternAt(v, 13)?.call, 'seq');
+  ok('strip: not the voice', patternAt(v, 6), null);
+  ok('strip: slices', patternAt(v, v.indexOf('k .') + 1)?.call, 'slices');
+  ok('strip: cells', cellsOf('x . [x x] <0 7> | x(3,8)').map((c) => c.text + (c.bar ? '|' : '')), ['x', '.', '[x x]', '<0 7>', 'x(3,8)|']);
+  if (failed) { console.log(failed + ' failed'); process.exit(1); }
+});
 for (const bad of ["x [x", "x ]", "x <>", "q"]) { try { parsePattern(bad); console.log('FAIL no error for', bad); failed++; } catch (e) { console.log('ok   error:', e.message); } }
 const hl = runCycle(compile("seq('HIT','x [x X]')"), { bar: 1, rot: {}, bpm: () => 120, setBpm() {}, log() {} }).events.map((e) => e.hl);
 ok('glow spans', hl, [['x [x X]', 0, 1], ['x [x X]', 3, 1], ['x [x X]', 5, 1]]);

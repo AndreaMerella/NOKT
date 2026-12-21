@@ -2,6 +2,7 @@
 #include "sources.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <functional>
 #include <map>
@@ -445,6 +446,58 @@ Analysis analyze(const Buf& d, double sr) {
   return A;
 }
 
+// slices('k . s . h'): find the kicks, snares and hats among the 16th slices (mirrors src/hitfind.js)
+void findHits(const Buf& d, double sr, double sliceSec, std::vector<int> out[3]) {
+  const size_t n = d.size(); const double L = sliceSec * sr;
+  const int N = std::max(1, int(std::floor(n / L + 1e-6)));
+  auto one = [&](double fc) { return 1 - std::exp(-TAU * fc / sr); };
+  const double aL = one(150), aM1 = one(200), aM2 = one(4000), aH = one(5000);
+  std::vector<float> low(n), mid(n), high(n);
+  double l1 = 0, l2 = 0, m1 = 0, m2 = 0, h1 = 0, h2 = 0;
+  for (size_t i = 0; i < n; i++) {
+    const double x = d[i];
+    l1 += aL * (x - l1); l2 += aL * (l1 - l2); low[i] = float(l2);
+    m1 += aM1 * (x - m1); m2 += aM2 * (x - m1 - m2); mid[i] = float(m2);
+    h1 += aH * (x - h1); h2 += aH * (h1 - h2); high[i] = float(x - h2);
+  }
+  auto rms = [&](const float* a, double s0, double e0) {
+    const long s = std::max(0L, long(std::floor(s0))), e = std::min(long(n), long(std::floor(e0)));
+    double q = 0; for (long i = s; i < e; i++) q += double(a[i]) * a[i];
+    return e > s ? std::sqrt(q / double(e - s)) : 0.0;
+  };
+  const double W = std::min(L, 0.05 * sr), P = 0.01 * sr;
+  struct F { double E, att, attH, lr, mr, hr; };
+  std::vector<F> f(N); double maxE = 0;
+  for (int k = 0; k < N; k++) {
+    const double s = k * L, E = rms(d.data(), s, s + W), pre = rms(d.data(), s - P, s), H = rms(high.data(), s, s + W), preH = rms(high.data(), s - P, s);
+    f[k] = {E, clampv((E - pre * 1.4) / (E + 1e-9), 0.0, 1.0), clampv((H - preH * 1.4) / (H + 1e-9), 0.0, 1.0),
+            rms(low.data(), s, s + W) / (E + 1e-9), rms(mid.data(), s, s + W) / (E + 1e-9), H / (E + 1e-9)};
+    maxE = std::max(maxE, E);
+  }
+  std::vector<std::array<double, 3>> sc(N);
+  double top[3] = {1e-9, 1e-9, 1e-9};
+  for (int k = 0; k < N; k++) {
+    const F& x = f[k]; const double loud = std::sqrt(x.E / (maxE + 1e-9));
+    sc[k] = {x.att * x.lr * loud,
+             x.att * (x.mr + 0.5 * x.hr) * std::max(0.0, 1 - x.lr) * loud,
+             std::max(0.3, x.attH) * x.hr * std::max(0.0, 1 - 4 * x.lr) * std::max(0.0, 1.15 - loud) * (x.hr / (x.hr + x.mr + 1e-9))};
+    for (int c = 0; c < 3; c++) top[c] = std::max(top[c], sc[k][c]);
+  }
+  std::vector<std::pair<double, int>> kit[3];
+  for (int k = 0; k < N; k++) {
+    const F& x = f[k];
+    if (x.E < maxE * 0.06 || (std::max(x.att, x.attH) < 0.15 && !(x.hr > 0.8 && x.lr < 0.05 && x.E > maxE * 0.12))) continue;
+    int best = -1; double bv = 0;
+    for (int c = 0; c < 3; c++) { const double v = sc[k][c] / top[c]; if (v > bv) { bv = v; best = c; } }
+    if (best >= 0 && bv > 0.25) kit[best].push_back({sc[k][best], k});
+  }
+  for (int c = 0; c < 3; c++) {
+    if (kit[c].empty()) { int bi = 0; for (int k = 0; k < N; k++) if (sc[k][c] > sc[bi][c]) bi = k; kit[c].push_back({sc[bi][c], bi}); }
+    std::stable_sort(kit[c].begin(), kit[c].end(), [](auto& a, auto& b) { return a.first > b.first || (a.first == b.first && a.second < b.second); });
+    out[c].clear(); for (auto& e : kit[c]) out[c].push_back(e.second);
+  }
+}
+
 std::shared_ptr<Sample> finish(Buf d, double sr, std::shared_ptr<Sample> s) {
   for (size_t i = 0; i < s->fx.size(); i++) {
     Rng r(uint32_t((s->seed ? s->seed : 1) * 31 + int(i)));
@@ -457,6 +510,7 @@ std::shared_ptr<Sample> finish(Buf d, double sr, std::shared_ptr<Sample> s) {
   s->sr = sr;
   s->rev.assign(d.rbegin(), d.rend());
   s->an = analyze(d, sr);
+  findHits(d, sr, s->sliceFrac > 0 ? s->sliceFrac * (d.size() / sr) : (d.size() / sr) / 32, s->hits);
   float low = 0;
   for (float f : s->an.peaks) if (f >= 38 && f <= 110 && (low == 0 || f < low)) low = f;
   s->subF = low ? low : 55;

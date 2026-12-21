@@ -16,6 +16,7 @@ struct TrigOpts {
   float pitch = 0;     // semitones
   double dur = 0;      // seconds (seq step length × ratchet)
   int slice = -1;      // slices(): which 16th of the source to play (HIT)
+  int cls = -1, ci = 0;   // slices('k s h'): play the ci-th strongest kick (0), snare (1) or hat (2) found in the source
   int of = 0;          // slices(): how many slices the sample holds (0 = from the source)
   bool fit = true;     // slices(): re-pitch so a sample 16th lasts a song 16th
   double step16 = 0;   // seconds per 16th at the current tempo

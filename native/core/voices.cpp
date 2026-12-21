@@ -71,11 +71,16 @@ void Archaeology::trigger(int voice, int64_t atS, const TrigOpts& o, const Drift
   };
   auto go = [&](Voice& x, double t0, double t1) { x.on = true; x.bus = voice; x.start = int64_t(t0 * sr_); x.stop = int64_t(t1 * sr_); };
 
-  if (voice == V_HIT && o.slice >= 0) {   // slices(): mirrors archaeology.js
+  if (voice == V_HIT && (o.slice >= 0 || o.cls >= 0)) {   // slices(): mirrors archaeology.js
     const double sl0 = smp->sliceFrac > 0 ? smp->sliceFrac * D : D / 32;
     const int N = o.of > 0 ? o.of : std::max(1, int(std::floor(D / sl0 + 1e-6)));
     const double sl = o.of > 0 ? D / N : sl0;
-    const int k = ((o.slice % N) + N) % N;
+    int want = o.slice;
+    if (o.cls >= 0 && o.cls < 3) {   // a kick, snare or hat found in the source (on its own 16th grid)
+      const auto& h = smp->hits[o.cls];
+      want = h.empty() ? 0 : int(std::lround(h[size_t(o.ci) % h.size()] * sl0 / sl));
+    }
+    const int k = ((want % N) + N) % N;
     const double r = rate * (!o.fit || o.step16 <= 0 ? 1.0 : sl / o.step16);
     const double gate = std::max(0.012, std::min(o.dur > 0 ? o.dur : sl / r, sl / r));
     Voice& x = *alloc(); slice(x, R ? clampv(D - (k + 1) * sl, 0.0, D * 0.999) : k * sl, r);
