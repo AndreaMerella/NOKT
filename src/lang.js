@@ -377,6 +377,8 @@ export function runCycle(fn, env) {
     const dens = env.density ?? 0.5, ghost = GHOST.has(s.target), sl = s.opts.sliced;
     let held = null;   // the last note of this line, which a _ lengthens
     // one step (atom, [group] or <alternation>) over [pos, pos+w)
+    // a roll builds into the next beat, as a drummer plays it: x*4 = 0.7 0.8 0.9 1, x*2 = 0.8 1 (all the same was a machine gun)
+    const roll = (r, n) => (n > 1 ? 1 - 0.4 * (1 - (r + 1) / n) : 1);
     const emit = (tok, pos, w, round) => {
       if (!tok) return;
       if (tok.alt) return emit(tok.alt[((round % tok.alt.length) + tok.alt.length) % tok.alt.length], pos, w, Math.floor(round / tok.alt.length));
@@ -391,8 +393,8 @@ export function runCycle(fn, env) {
           pos: pos + (r * w) / tok.ratchet,
           target: s.target, hl, ...(s.gate ? { lo: s.gate[0], hi: s.gate[1] } : {}),
           opts: sl
-            ? { ...s.opts, ...(tok.cls ? { cls: tok.cls, ci: tok.ci } : { slice: tok.pitch }), vel: (tok.vel === 1 ? 1 : 0.9) * (s.opts.vel ?? 1) * (r ? 0.85 : 1), pitch: s.opts.pitch || 0, steps: w / tok.ratchet }
-            : { ...s.opts, follow: !!(s.opts.follow && tok.num), note: tok.num, vel: tok.vel * (s.opts.vel ?? 1) * (r ? 0.85 : 1), pitch: tok.pitch + (s.opts.pitch || 0), steps: w / tok.ratchet },
+            ? { ...s.opts, ...(tok.cls ? { cls: tok.cls, ci: tok.ci } : { slice: tok.pitch }), vel: (tok.vel === 1 ? 1 : 0.9) * (s.opts.vel ?? 1) * roll(r, tok.ratchet), pitch: s.opts.pitch || 0, steps: w / tok.ratchet }
+            : { ...s.opts, follow: !!(s.opts.follow && tok.num), note: tok.num, vel: tok.vel * (s.opts.vel ?? 1) * roll(r, tok.ratchet), pitch: tok.pitch + (s.opts.pitch || 0), steps: w / tok.ratchet },
         });
       }
     };
