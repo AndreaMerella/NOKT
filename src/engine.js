@@ -8,7 +8,8 @@ export class Engine {
     const phone = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     const c = (this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: phone ? 'balanced' : 'interactive' }));
     // clean master: DC/rumble high-pass -> DRIFT tone -> de-harsh shelf + air LP -> glue comp -> brickwall
-    this.bus = c.createGain(); this.bus.gain.value = 0.72;   // patch graph OUT lands here
+    this.bus = c.createGain(); this.bus.gain.value = 0.55;   // patch graph OUT lands here: -2.3 dB from 0.72, so a preset sits near
+    // streaming level (Spotify plays at -14 LUFS) and the limiter only catches peaks instead of squashing every hit
     this.hp = c.createBiquadFilter(); this.hp.type = 'highpass'; this.hp.frequency.value = 28; this.hp.Q.value = 0.6;
     this.tone = c.createBiquadFilter();              // DRIFT wobbles this
     this.tone.type = 'lowpass'; this.tone.frequency.value = 18000; this.tone.Q.value = 0.4;
@@ -50,7 +51,7 @@ export class Engine {
     { const n = 2048, cu = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; cu[i] = 0.6 * Math.tanh(2 * x) + 0.4 * (Math.abs(x) - 0.5); } this.bhSh.curve = cu; }   // odd + even harmonics
     this.bhHP = c.createBiquadFilter(); this.bhHP.type = 'highpass'; this.bhHP.frequency.value = 150; this.bhHP.Q.value = 0.7;
     this.bhHP2 = c.createBiquadFilter(); this.bhHP2.type = 'highpass'; this.bhHP2.frequency.value = 150; this.bhHP2.Q.value = 0.7;
-    this.bhTop = c.createBiquadFilter(); this.bhTop.type = 'lowpass'; this.bhTop.frequency.value = 700; this.bhTop.Q.value = 0.5;
+    this.bhTop = c.createBiquadFilter(); this.bhTop.type = 'lowpass'; this.bhTop.frequency.value = 480; this.bhTop.Q.value = 0.5;
     this.bh = c.createGain(); this.bh.gain.value = 0;
     this.air.connect(this.bhLP).connect(this.bhLP2).connect(this.bhPre).connect(this.bhSh).connect(this.bhHP).connect(this.bhHP2).connect(this.bhTop).connect(this.bh).connect(this.glue);
 

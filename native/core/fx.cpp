@@ -244,7 +244,7 @@ void Master::tick(double now, double& wow) {
 
 void Master::process(float* L, float* R, int n) {
   for (int i = 0; i < n; i++) {
-    float l = hp_[0].process(L[i] * 0.72f), r = hp_[1].process(R[i] * 0.72f);
+    float l = hp_[0].process(L[i] * 0.55f), r = hp_[1].process(R[i] * 0.55f);   // as the web bus: near -14 LUFS, the limiter only on peaks
     const float s = float(sendS_.next());
     sl_[i] = l * s; sr2_[i] = r * s;
     if ((toneCount_++ & 31) == 0) { const double f = toneF_.next(); tone_[0].set(Biquad::LP, f, 0.4, sr_); tone_[1] = Biquad{tone_[0].b0, tone_[0].b1, tone_[0].b2, tone_[0].a1, tone_[0].a2, tone_[1].x1, tone_[1].x2, tone_[1].y1, tone_[1].y2}; }
