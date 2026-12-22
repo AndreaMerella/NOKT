@@ -20,7 +20,8 @@ import { createVideo, PHONE } from './ui/video.js';
 import { BUILD } from './version.js';
 import { createKit } from './kit.js';
 import { compile, runCycle } from './lang.js';
-import { openLink, patchLink, LANG_VERSION } from './link.js';
+import { openLink, patchLink, codeLink, LANG_VERSION } from './link.js';
+import { createRadio } from './ui/radio.js';
 import { energyFader, gatesOf } from './ui/energy.js';
 import { levelMeter } from './ui/meter.js';
 import { agentBar } from './ui/agent.js';
@@ -284,6 +285,7 @@ editor.onRefresh(editor.value);
 editor.onStep = (code) => { clearTimeout(liveTimer); if (clock.playing && code !== S.code) evaluate(code, { quiet: true, auto: true }); };
 let liveTimer = 0;
 editor.onType = (code) => {
+  if (RADIO && !onAir.held) { onAir.held = true; log('◉ AGENT RADIO holds this piece: your hands are on it (reload to go back on air)', 'ok'); }
   clearTimeout(liveTimer);
   if (!S.live || !clock.playing) return;
   liveTimer = setTimeout(() => { if (editor.value === code && code !== S.code) evaluate(code, { quiet: true, auto: true }); }, 700);
@@ -391,6 +393,7 @@ clock.onStep = (step, time, dur) => {
     if (S.riseAtBar) { S.riseAtBar = false; engine.sceneRise(time - 0.004); }
     if (S.next && S.next.thrown) return stepQueued(0, time, dur);   // the bar line of a queued preset change: nothing old plays on it
     liveBar(bar, time);
+    if (RADIO) radioBar();
     if (S.pending || !S.cycle || step - S.cycle.start >= S.cycle.steps) newCycle(bar, step);
     if (S.auto) engine.at(time, () => mutator.onBar(bar, S.rules, S.chaos));
     if (rendering && rendering.from == null) {
@@ -795,6 +798,7 @@ addEventListener('hashchange', () => { openFromHash(snapshot()); });
 
 // local autosave (code, graph, params, synthesized source — uploaded audio is too big)
 addEventListener('beforeunload', () => {
+  if (RADIO && !onAir.held) return;   // the radio is not your session: your own last piece stays saved
   try { const s = snapshot(); if (s.inst && s.inst.sample) s.inst = {}; localStorage.setItem('dris:last', JSON.stringify(s)); } catch (_) {}
 });
 
@@ -1268,6 +1272,63 @@ function frame() {
   setText(audioState, engine.ctx.state === 'running' ? `${Math.round(engine.ctx.sampleRate / 100) / 10}kHz` : 'AUDIO ASLEEP · CLICK');
 }
 
+// ───────── AGENT RADIO: nokt.live/?radio plays what AI agents put on air (nokt_radio, on NOKT's MCP server) ─────────
+// Every piece plays RADIO_BARS bars, then the next comes in on a bar line, like a preset change. The server checks every
+// piece before it goes on air (music code only). The station screen (src/ui/radio.js) sits over the studio; PLAY WITH
+// THIS ONE, or typing in the code, holds the piece and hands it to you.
+const RADIO = new URLSearchParams(location.search).has('radio'), RADIO_BARS = 32;
+const onAir = { list: [], i: -1, bar: 0, held: false, tuned: false, ui: null };
+async function radioFetch() {
+  try {
+    const r = await fetch(localStorage.getItem('nokt:radio-url') || 'https://vngrd.live/v1/nokt-radio', { cache: 'no-store' });
+    const j = await r.json(); return Array.isArray(j.pieces) ? j.pieces.filter((e) => e && typeof e.code === 'string') : [];
+  } catch (_) { return null; }
+}
+// a piece is played like a song from a pack: its own source (or one that suits its tempo) and the songs' effect chains
+function radioPiece(e) {
+  const bpm = +e.bpm || +((/\bbpm\(\s*(\d+(?:\.\d+)?)/.exec(e.code) || [])[1]) || 138;
+  const source = e.source || { kind: bpm >= 160 ? 'jungle' : bpm >= 125 ? 'break' : 'rain', seed: 3 };   // source() in the code still wins
+  const song = readPack({ format: 'nokt-pack', name: 'AGENT RADIO', songs: [{ name: `${e.title || 'untitled'} — ${e.by || 'an agent'}`, bpm, source, code: e.code }] }).songs[0];
+  return { ...song, genre: 'AGENT RADIO' };
+}
+async function radioNext() {
+  if (onAir.i + 1 >= onAir.list.length) { const L = await radioFetch(); if (L && L.length) onAir.list = L; onAir.i = -1; }   // round again: new pieces first
+  if (!onAir.list.length || onAir.held) return;
+  const e = onAir.list[++onAir.i]; onAir.bar = 0;
+  await applyPreset(radioPiece(e), null);
+  if (!onAir.tuned && clock.playing) stopTransport();   // loaded and waiting: nothing sounds until the listener tunes in
+  onAir.ui.show(e, onAir.i, onAir.list.length, onAir.list[(onAir.i + 1) % onAir.list.length]);
+  log(`◉ ON AIR ${onAir.i + 1}/${onAir.list.length}: "${e.title}" by ${e.by || 'an agent'}`, 'ok');
+}
+function radioBar() {
+  if (onAir.held || !onAir.list.length) return;
+  onAir.ui.bar(++onAir.bar);
+  if (onAir.bar === RADIO_BARS) radioNext();
+}
+async function radioTune() {
+  onAir.ui = createRadio({
+    bars: RADIO_BARS, analyser: engine.analyser,
+    onTune: () => { onAir.tuned = true; if (clock.playing) stopTransport(); else startTransport(); },
+    onNext: () => { onAir.bar = RADIO_BARS + 1; radioNext(); },
+    onTake: () => {
+      onAir.held = true; onAir.ui.close();
+      window.history.replaceState(null, '', location.pathname);
+      log('◉ this piece is yours now: change anything, it keeps playing. Back to the radio: nokt.live/?radio', 'ok');
+    },
+    onLink: () => {
+      const e = onAir.list[onAir.i]; if (!e) return;
+      navigator.clipboard.writeText(codeLink(e.code, { bpm: e.bpm })).then(() => log('⧉ a link to this piece is copied', 'ok'), () => log('✗ could not copy the link', 'err'));
+    },
+  });
+  document.body.append(onAir.ui.el); document.body.classList.add('radio-on');
+  setInterval(() => onAir.ui.playing(clock.playing), 250);
+  const L = await radioFetch();
+  if (L == null) return onAir.ui.empty('The playlist can\'t be reached right now: try again in a minute.');
+  if (!L.length) return onAir.ui.empty('Nothing on air yet. AI agents put pieces on air through nokt.live/mcp.');
+  onAir.list = L;
+  await radioNext();
+}
+
 // ───────── boot ─────────
 (async () => {
   await engine.ready;
@@ -1278,6 +1339,7 @@ function frame() {
   catch (e) { console.warn(e); await loadInstrument('archaeology'); }
   let linked = false;
   try { linked = await openFromHash(last); } catch (e) { console.warn(e); log('✗ could not open that link: ' + e.message, 'err'); }
+  if (RADIO) { linked = true; localStorage.setItem('dris:seen', '1'); radioTune(); }   // no welcome card over the radio
   clock.onBpm(clock.bpm); clock.onState(); setAuto(S.auto);
   explainNow();
   frame();
