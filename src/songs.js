@@ -41,7 +41,7 @@ export const SONGS = [
     params: { 'HIT.tone': 40, 'HIT.vol': 1, 'GRAIN.size': 0.07, 'GRAIN.spray': 0.12, 'GRAIN.dens': 2, 'GRAIN.vol': 0.6, 'STUT.len': 62,
       'SUB.len': 1.2, 'SUB.vol': 1.4, 'SUB.cut': 90, 'VERB.mix': 0.18, 'VERB.size': 2.8, 'DLY.div': 3, 'DLY.fb': 0.4, 'DLY.wet': 0.28,
       'FILT.mode': 0, 'FILT.res': 1.5, 'FILT.lfo': 0, 'FILT.cut': 16000, 'BAND.q': 26, 'BAND.len': 0.7,
-      'PAD.style': 0, 'PAD.attack': 1.2, 'PAD.release': 2.8, 'PAD.cut': 1800, 'PAD.vol': 0.6, 'MIX.MASTER': -1 },
+      'PAD.style': 0, 'PAD.attack': 1.2, 'PAD.release': 2.8, 'PAD.cut': 1800, 'PAD.vol': 0.6, 'MIX.MASTER': 0.7 },
     code: `// LAST TRAIN — jungle: a filtered intro, a half-time switch, a break with bells, a rise and a last drop a tone higher.
 // Everything below can be changed while it plays: edit a line and press RUN (Ctrl+Enter).
 // The comments are only notes for you — delete them once you know what each line does.
@@ -146,7 +146,7 @@ if (part === 'drop' || part === 'drop2') {
     chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['FILT', 'VERB'], PAD: ['FILT', 'VERB'] },
     params: { 'HIT.tone': 60, 'HIT.vol': 1.1, 'SUB.len': 0.5, 'SUB.vol': 1.1, 'VERB.mix': 0.42, 'VERB.size': 4.2, 'VERB.damp': 0.6, 'DLY.div': 4, 'DLY.fb': 0.55, 'DLY.wet': 0.35,
       'BAND.q': 22, 'BAND.len': 0.5, 'BAND.vol': 0.55, 'GRAIN.vol': 0.5, 'FILT.cut': 900, 'FILT.res': 2, 'FILT.lfo': 0.25, 'PAD.style': 0, 'PAD.cut': 900, 'PAD.attack': 2, 'PAD.release': 4, 'PAD.vol': 0.3,
-      'MIX.ECHO.FB': 0.6, 'MIX.MASTER': -2.5 },
+      'MIX.ECHO.FB': 0.6, 'MIX.MASTER': 1.5 },
     code: `// RIVER SOUND SYSTEM — deep 140: sub weight, a snare in a big room, a dub section and a last drop whose wobble changes shape.
 // Everything below can be changed while it plays: edit a line and press RUN (Ctrl+Enter).
 // The comments are only notes for you — delete them once you know what each line does.
@@ -241,7 +241,7 @@ if ((part === 'drop' || part === 'drop2') && left() % 8 === 4) {
   S({
     name: 'GLASS HOURS', instrument: 'archaeology', inst: { source: { kind: 'rain', seed: 4 } }, bpm: 76, space: 0.3, drift: 0.25,
     chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['FILT', 'VERB'], PAD: ['DLY', 'VERB'] },
-    params: { 'VERB.mix': 0.55, 'VERB.size': 6.5, 'VERB.damp': 0.7, 'DLY.div': 3, 'DLY.fb': 0.45, 'DLY.wet': 0.3, 'FILT.cut': 3200, 'FILT.lfo': 0.3,
+    params: { 'MIX.MASTER': 1.0, 'VERB.mix': 0.55, 'VERB.size': 6.5, 'VERB.damp': 0.7, 'DLY.div': 3, 'DLY.fb': 0.45, 'DLY.wet': 0.3, 'FILT.cut': 3200, 'FILT.lfo': 0.3,
       'GRAIN.size': 0.16, 'GRAIN.dens': 3, 'GRAIN.spray': 0.9, 'GRAIN.vol': 0.8, 'BAND.q': 34, 'BAND.len': 1.1, 'SUB.len': 1.8, 'SUB.vol': 0.7, 'HIT.len': 0.3, 'HIT.tone': 300,
       'PAD.cut': 1900, 'PAD.attack': 1.6, 'PAD.release': 3 },
     code: `// GLASS HOURS — slow and wide: rain, then chords, a soft pulse, a bloom with voices and bells, then the rain alone.
@@ -306,7 +306,7 @@ if (part === 'fade') {
   S({
     name: 'MALL AT DAWN', instrument: 'archaeology', inst: { source: { kind: 'rhodes', seed: 3, fx: ['vapor'] } }, bpm: 78, space: 0.32, drift: 0.55,
     chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['FILT', 'VERB'], PAD: ['FILT', 'DLY', 'VERB'] },
-    params: { 'VERB.mix': 0.5, 'VERB.size': 5.5, 'VERB.damp': 0.75, 'DLY.div': 5, 'DLY.fb': 0.45, 'DLY.wet': 0.3, 'FILT.cut': 2800, 'FILT.lfo': 0.25,
+    params: { 'MIX.MASTER': -2.3, 'VERB.mix': 0.5, 'VERB.size': 5.5, 'VERB.damp': 0.75, 'DLY.div': 5, 'DLY.fb': 0.45, 'DLY.wet': 0.3, 'FILT.cut': 2800, 'FILT.lfo': 0.25,
       'HIT.len': 0.2, 'HIT.tone': 250, 'HIT.rev': 1, 'SUB.len': 0.9, 'GRAIN.size': 0.2, 'GRAIN.dens': 2, 'GRAIN.spray': 0.4, 'BAND.q': 18, 'BAND.len': 0.8,
       'PAD.style': 1, 'PAD.cut': 2600, 'PAD.release': 1.6, 'PAD.vol': 0.85 },
     code: `// MALL AT DAWN — slowed electric piano: the shop opens, a verse, a chorus, a pause, and the chorus again a tone higher.

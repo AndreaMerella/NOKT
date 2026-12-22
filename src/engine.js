@@ -35,7 +35,9 @@ export class Engine {
     this.scene = c.createGain();
     this.bus.connect(this.scene).connect(this.hp); this.hp.connect(this.clear).connect(this.tone).connect(this.shelf).connect(this.air).connect(this.glue);
     this.hp.connect(this.spaceSend).connect(this.reverb).connect(this.revHP).connect(this.revLP).connect(this.glue);
-    this.glue.connect(this.limiter).connect(this.out).connect(c.destination);
+    // MASTER (the mixer's fader) sits before the limiter: turned up, it pushes into the limiter and never past full scale
+    this.master = c.createGain();
+    this.glue.connect(this.master).connect(this.limiter).connect(this.out).connect(c.destination);
     this.out.connect(this.analyser);
 
     // bass you can hear on a phone: its speaker makes almost nothing below ~150 Hz, so a sub at 50 Hz is silent.

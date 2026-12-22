@@ -28,7 +28,7 @@ export const PRESETS = [
   P({
     name: 'RAIN ON GLASS', genre: 'AMBIENT', instrument: 'archaeology', inst: { source: { kind: 'rain', seed: 4 } }, bpm: 76, space: 0.3, drift: 0.25,
     chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['FILT', 'VERB'], PAD: ['DLY', 'VERB'] },
-    params: { 'MIX.MASTER': 1.0, 'VERB.mix': 0.6, 'VERB.size': 6.5, 'VERB.damp': 0.7, 'DLY.div': 3, 'DLY.fb': 0.45, 'DLY.wet': 0.3, 'FILT.cut': 3200, 'FILT.lfo': 0.3,
+    params: { 'MIX.MASTER': -0.6, 'VERB.mix': 0.6, 'VERB.size': 6.5, 'VERB.damp': 0.7, 'DLY.div': 3, 'DLY.fb': 0.45, 'DLY.wet': 0.3, 'FILT.cut': 3200, 'FILT.lfo': 0.3,
       'GRAIN.size': 0.16, 'GRAIN.dens': 3, 'GRAIN.spray': 0.9, 'GRAIN.vol': 0.8, 'BAND.q': 34, 'BAND.len': 1.1, 'SUB.len': 1.8, 'SUB.vol': 0.7, 'PAD.cut': 1900, 'PAD.attack': 1.6, 'PAD.release': 3 },
     code: `// RAIN ON GLASS — a rain recording becomes the room, chords drift through it
 bpm(76)
@@ -52,7 +52,7 @@ rule('nudge', { every: 2, target: 'PAD.cut', range: [1200, 3200] }) // slowly op
   P({
     name: 'TIDE CHOIR', genre: 'AMBIENT', instrument: 'archaeology', inst: { source: { kind: 'waves', seed: 9 } }, bpm: 70, space: 0.35, drift: 0.3,
     chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['VERB'], PAD: ['CHOP', 'VERB'] },
-    params: { 'MIX.MASTER': 1.5, 'VERB.mix': 0.55, 'VERB.size': 7.5, 'VERB.damp': 0.75, 'DLY.div': 6, 'DLY.fb': 0.5, 'DLY.wet': 0.35, 'CHOP.div': 1, 'CHOP.depth': 0.35, 'CHOP.drop': 0.1, 'CHOP.duty': 0.9,
+    params: { 'MIX.MASTER': 0.8, 'VERB.mix': 0.55, 'VERB.size': 7.5, 'VERB.damp': 0.75, 'DLY.div': 6, 'DLY.fb': 0.5, 'DLY.wet': 0.35, 'CHOP.div': 1, 'CHOP.depth': 0.35, 'CHOP.drop': 0.1, 'CHOP.duty': 0.9,
       'GRAIN.size': 0.22, 'GRAIN.dens': 2, 'GRAIN.spray': 1, 'BAND.q': 40, 'BAND.len': 1.4, 'BAND.vol': 0.8, 'SUB.len': 2.2, 'SUB.vol': 0.6, 'PAD.style': 4, 'PAD.attack': 2.2, 'PAD.release': 4, 'PAD.cut': 2400 },
     code: `// TIDE CHOIR — surf breathing under a slow vowel choir
 bpm(70)
@@ -84,7 +84,7 @@ rule('nudge', { every: 4, target: 'FILT.cut', range: [900, 5000] })
   P({
     name: 'INTERCEPT', genre: 'AMBIENT', instrument: 'archaeology', inst: { source: { kind: 'radio', seed: 7 } }, bpm: 88, space: 0.3, drift: 0.3,
     chains: { SUB: ['FILT'], HIT: ['CRUSH', 'VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['DLY', 'VERB'], PAD: ['CHOP', 'VERB'] },
-    params: { 'MIX.MASTER': 1.5, 'VERB.mix': 0.5, 'VERB.size': 5.5, 'VERB.damp': 0.7, 'DLY.div': 3, 'DLY.fb': 0.55, 'DLY.wet': 0.4, 'CRUSH.bits': 8, 'CRUSH.sr': 3, 'CRUSH.mix': 0.5,
+    params: { 'MIX.MASTER': 3.0, 'VERB.mix': 0.5, 'VERB.size': 5.5, 'VERB.damp': 0.7, 'DLY.div': 3, 'DLY.fb': 0.55, 'DLY.wet': 0.4, 'CRUSH.bits': 8, 'CRUSH.sr': 3, 'CRUSH.mix': 0.5,
       'FILT.cut': 420, 'CHOP.div': 2, 'CHOP.depth': 0.25, 'CHOP.drop': 0.15, 'CHOP.duty': 0.8,
       'GRAIN.size': 0.24, 'GRAIN.dens': 2, 'GRAIN.spray': 0.6, 'GRAIN.vol': 0.9, 'BAND.q': 30, 'BAND.len': 0.9, 'BAND.vol': 0.7, 'SUB.len': 1.6, 'SUB.vol': 0.6,
       'PAD.style': 4, 'PAD.cut': 1400, 'PAD.attack': 1.8, 'PAD.release': 3.5, 'PAD.vol': 0.45 },
@@ -135,7 +135,7 @@ rule('dig',   { every: 8, voice: 'BAND' })
   P({
     name: 'TRIPLET MACHINE', genre: 'IDM', instrument: 'archaeology', inst: { source: { kind: 'glass', seed: 21 } }, bpm: 138,
     chains: { SUB: [], HIT: ['CRUSH', 'VERB'], GRAIN: ['CHOP', 'FILT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['FILT', 'VERB'] },
-    params: { 'CHOP.div': 3, 'CHOP.depth': 0.9, 'CHOP.drop': 0.25, 'CHOP.duty': 0.55, 'DLY.div': 1, 'DLY.fb': 0.35, 'VERB.mix': 0.3, 'CRUSH.bits': 10, 'CRUSH.mix': 0.35, 'FILT.mode': 0, 'FILT.cut': 2600,
+    params: { 'MIX.MASTER': 2.0, 'CHOP.div': 3, 'CHOP.depth': 0.9, 'CHOP.drop': 0.25, 'CHOP.duty': 0.55, 'DLY.div': 1, 'DLY.fb': 0.35, 'VERB.mix': 0.3, 'CRUSH.bits': 10, 'CRUSH.mix': 0.35, 'FILT.mode': 0, 'FILT.cut': 2600,
       'GRAIN.dens': 3, 'PAD.style': 2, 'PAD.cut': 2200, 'PAD.vol': 0.7 },
     code: `// TRIPLET MACHINE — 12-step grids, 1/16T chops, stabbed chords
 bpm(138)
@@ -169,7 +169,7 @@ rule('shift', { every: 3, voice: 'GRAIN' })
   P({
     name: 'ROTOR', genre: 'IDM', instrument: 'archaeology', inst: { source: { kind: 'metal', seed: 41 } }, bpm: 97, space: 0.16, drift: 0.05,
     chains: { SUB: ['FILT'], HIT: ['CRUSH', 'VERB'], BAND: ['FOLD', 'DLY', 'VERB'], GRAIN: ['CHOP', 'STUT', 'VERB'], PAD: ['FILT', 'VERB'], MONO: ['FILT', 'DLY'] },
-    params: { 'MIX.MASTER': -0.5, 'CRUSH.bits': 11, 'CRUSH.sr': 2, 'CRUSH.mix': 0.3, 'FOLD.amt': 0.22, 'FOLD.mix': 0.35, 'CHOP.div': 4, 'CHOP.depth': 0.9, 'CHOP.drop': 0.3, 'CHOP.duty': 0.45, 'STUT.len': 45,
+    params: { 'MIX.MASTER': -2.7, 'CRUSH.bits': 11, 'CRUSH.sr': 2, 'CRUSH.mix': 0.3, 'FOLD.amt': 0.22, 'FOLD.mix': 0.35, 'CHOP.div': 4, 'CHOP.depth': 0.9, 'CHOP.drop': 0.3, 'CHOP.duty': 0.45, 'STUT.len': 45,
       'DLY.div': 4, 'DLY.fb': 0.35, 'DLY.wet': 0.25, 'VERB.mix': 0.22, 'VERB.size': 2.2, 'FILT.mode': 0, 'FILT.cut': 900, 'FILT.res': 3, 'FILT.lfo': 0.3,
       'HIT.len': 0.05, 'HIT.tone': 1200, 'GRAIN.size': 0.015, 'GRAIN.dens': 6, 'BAND.q': 45, 'BAND.len': 0.35, 'SUB.len': 0.35, 'PAD.style': 3, 'PAD.cut': 1800, 'PAD.vol': 0.45 },
     code: `// ROTOR — cold metal on grids that never line up; the machine rewires itself
@@ -192,7 +192,7 @@ rule('rewire', { every: 8, prob: 0.4 })
   P({
     name: 'NIGHT BUS 170', genre: 'JUNGLE', instrument: 'archaeology', inst: { source: { kind: 'jungle', seed: 3 } }, bpm: 170, drift: 0.05, space: 0.2,
     chains: { SUB: [], HIT: ['VERB'], GRAIN: ['STUT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['DLY', 'VERB'] },
-    params: { 'MIX.MASTER': 0.5, 'HIT.tone': 40, 'HIT.vol': 1, 'GRAIN.size': 0.07, 'GRAIN.spray': 0.12, 'GRAIN.dens': 2, 'STUT.len': 62,
+    params: { 'MIX.MASTER': -1.8, 'HIT.tone': 40, 'HIT.vol': 1, 'GRAIN.size': 0.07, 'GRAIN.spray': 0.12, 'GRAIN.dens': 2, 'STUT.len': 62,
       'SUB.len': 1.2, 'SUB.vol': 1.45, 'SUB.cut': 90, 'VERB.mix': 0.16, 'VERB.size': 2.5, 'DLY.div': 3, 'DLY.fb': 0.35, 'DLY.wet': 0.25, 'PAD.style': 0, 'PAD.attack': 1, 'PAD.release': 2.5, 'PAD.cut': 1800, 'PAD.vol': 0.6 },
     code: `// NIGHT BUS 170 — the break at 170, a deep rolling sub
 bpm(170)
@@ -210,7 +210,7 @@ seq('BAND',  '. . . . | . . 7 . | . . . . | 3 . . .', { bars: 2 })
   P({
     name: 'DUB SIREN', genre: 'JUNGLE', instrument: 'archaeology', inst: { source: { kind: 'jungle', seed: 19, fx: ['warm'] } }, bpm: 166, drift: 0.1, space: 0.28,
     chains: { SUB: [], HIT: ['VERB'], GRAIN: ['FILT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['CHOP', 'DLY', 'VERB'] },
-    params: { 'MIX.MASTER': 0.5, 'HIT.tone': 40, 'HIT.vol': 1, 'SUB.len': 1.3, 'SUB.vol': 1.45, 'SUB.cut': 90, 'GRAIN.size': 0.08, 'GRAIN.dens': 2, 'FILT.mode': 2, 'FILT.cut': 1400, 'FILT.res': 3, 'FILT.lfo': 0.4,
+    params: { 'MIX.MASTER': -1.8, 'HIT.tone': 40, 'HIT.vol': 1, 'SUB.len': 1.3, 'SUB.vol': 1.45, 'SUB.cut': 90, 'GRAIN.size': 0.08, 'GRAIN.dens': 2, 'FILT.mode': 2, 'FILT.cut': 1400, 'FILT.res': 3, 'FILT.lfo': 0.4,
       'DLY.div': 2, 'DLY.fb': 0.6, 'DLY.wet': 0.4, 'VERB.mix': 0.3, 'VERB.size': 5, 'CHOP.div': 0, 'CHOP.depth': 0.5, 'BAND.q': 35, 'BAND.len': 0.5, 'PAD.style': 2, 'PAD.cut': 2200, 'PAD.vol': 0.55 },
     code: `// DUB SIREN — ragga-jungle: the break, stabs into long echoes, a walking sub
 bpm(166)
@@ -248,7 +248,7 @@ rule('shift', { every: 8, voice: 'GRAIN' })
   P({
     name: 'SOUTH OF THE RIVER', genre: 'DUBSTEP', instrument: 'archaeology', inst: { source: { kind: 'break', seed: 12 } }, bpm: 140, drift: 0.08, space: 0.3,
     chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['FILT', 'VERB'], PAD: ['FILT', 'VERB'] },
-    params: { 'HIT.tone': 60, 'HIT.vol': 1.1, 'SUB.len': 0.5, 'SUB.vol': 1.1, 'VERB.mix': 0.42, 'VERB.size': 4.2, 'VERB.damp': 0.6, 'DLY.div': 4, 'DLY.fb': 0.55, 'DLY.wet': 0.35,
+    params: { 'MIX.MASTER': 3.0, 'HIT.tone': 60, 'HIT.vol': 1.1, 'SUB.len': 0.5, 'SUB.vol': 1.1, 'VERB.mix': 0.42, 'VERB.size': 4.2, 'VERB.damp': 0.6, 'DLY.div': 4, 'DLY.fb': 0.55, 'DLY.wet': 0.35,
       'BAND.q': 22, 'BAND.len': 0.5, 'BAND.vol': 0.55, 'GRAIN.vol': 0.5, 'FILT.cut': 900, 'FILT.res': 2, 'FILT.lfo': 0.25, 'PAD.style': 0, 'PAD.cut': 900, 'PAD.attack': 2, 'PAD.release': 4, 'PAD.vol': 0.3,
       'MIX.ECHO.FB': 0.6 },
     code: `// SOUTH OF THE RIVER — 140, halftime, almost nothing: a kick, one snare in a big room, and the sub.
@@ -277,7 +277,7 @@ wob('0 - - - | - - - - | - - - . | . . . . | 0 - - - | - - . . | 0 - - - | - - -
   P({
     name: 'TRIBAL FOG', genre: 'DUBSTEP', instrument: 'archaeology', inst: { source: { kind: 'break', seed: 21 } }, bpm: 140, drift: 0.1, space: 0.28,
     chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['CHOP', 'VERB'], PAD: ['VERB'] },
-    params: { 'HIT.tone': 80, 'HIT.vol': 1.05, 'SUB.len': 0.45, 'SUB.vol': 1.1, 'VERB.mix': 0.36, 'VERB.size': 3.6, 'DLY.div': 2, 'DLY.fb': 0.4, 'DLY.wet': 0.22,
+    params: { 'MIX.MASTER': 1.5, 'HIT.tone': 80, 'HIT.vol': 1.05, 'SUB.len': 0.45, 'SUB.vol': 1.1, 'VERB.mix': 0.36, 'VERB.size': 3.6, 'DLY.div': 2, 'DLY.fb': 0.4, 'DLY.wet': 0.22,
       'BAND.q': 9, 'BAND.len': 0.16, 'BAND.vol': 0.85, 'GRAIN.vol': 0.45, 'CHOP.div': 1, 'CHOP.depth': 0.5, 'PAD.style': 4, 'PAD.cut': 1300, 'PAD.attack': 2.5, 'PAD.release': 4, 'PAD.vol': 0.32 },
     code: `// TRIBAL FOG — hand drums in threes over a halftime beat, an eastern minor, a sub that bends.
 bpm(140)
@@ -304,7 +304,7 @@ wob('0 . . | 0 . 0 | . . 0 | . 0 . | 0 . . | 0 . 0 | . . 0 | 0 - -', { notes: '1
   P({
     name: 'DUBPLATE PRESSURE', genre: 'DUBSTEP', instrument: 'archaeology', inst: { source: { kind: 'break', seed: 7 } }, bpm: 140, drift: 0.06, space: 0.24,
     chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['VERB'], PAD: ['DLY', 'VERB'] },
-    params: { 'HIT.tone': 90, 'HIT.vol': 1.1, 'SUB.len': 0.5, 'SUB.vol': 1.05, 'VERB.mix': 0.32, 'VERB.size': 3.2, 'DLY.div': 5, 'DLY.fb': 0.5, 'DLY.wet': 0.3,
+    params: { 'MIX.MASTER': 2.2, 'HIT.tone': 90, 'HIT.vol': 1.1, 'SUB.len': 0.5, 'SUB.vol': 1.05, 'VERB.mix': 0.32, 'VERB.size': 3.2, 'DLY.div': 5, 'DLY.fb': 0.5, 'DLY.wet': 0.3,
       'BAND.q': 26, 'BAND.len': 0.4, 'BAND.vol': 0.6, 'PAD.style': 2, 'PAD.cut': 1700, 'PAD.vol': 0.45, 'MIX.ECHO.FB': 0.55 },
     code: `// DUBPLATE PRESSURE — a slow rolling wobble (one or two per note), skanking hats, stabs into the echo.
 bpm(140)
@@ -329,7 +329,7 @@ wob('0 - . . | . . 0 . | 0 - - . | . . 0 . | 0 - . . | . . 0 . | 0 - - - | - - -
   P({
     name: 'WOBBLE DOCTRINE', genre: 'DUBSTEP', instrument: 'archaeology', inst: { source: { kind: 'break', seed: 31 } }, bpm: 140, drift: 0.05, space: 0.2,
     chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['STUT', 'VERB'], PAD: ['FILT', 'VERB'] },
-    params: { 'HIT.tone': 100, 'HIT.vol': 1.1, 'SUB.len': 0.45, 'SUB.vol': 1, 'VERB.mix': 0.28, 'VERB.size': 2.8, 'DLY.div': 1, 'DLY.fb': 0.35, 'DLY.wet': 0.2,
+    params: { 'MIX.MASTER': 3.0, 'HIT.tone': 100, 'HIT.vol': 1.1, 'SUB.len': 0.45, 'SUB.vol': 1, 'VERB.mix': 0.28, 'VERB.size': 2.8, 'DLY.div': 1, 'DLY.fb': 0.35, 'DLY.wet': 0.2,
       'FILT.mode': 0, 'FILT.cut': 1100, 'FILT.res': 4, 'FILT.lfo': 0.4, 'FILT.rate': 2, 'PAD.style': 4, 'PAD.cut': 1500, 'PAD.vol': 0.3 },
     code: `// WOBBLE DOCTRINE — four kinds of wobble, one per bar: sine (wub), down (opens hard, closes slow),
 // up (yoy) and square (gated). Same notes, same key; only the movement changes.
@@ -350,7 +350,7 @@ chords('Fm - Dbmaj7 -', { style: 'choir', bars: 2, vel: 0.35 })
   P({
     name: 'SUGAR DRILL', genre: 'DRILLNBASS', instrument: 'archaeology', inst: { source: { kind: 'jungle', seed: 58 } }, bpm: 178, drift: 0.04, space: 0.18,
     chains: { SUB: [], HIT: ['STUT', 'VERB'], GRAIN: ['CHOP', 'STUT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['VERB'], MONO: ['DLY', 'VERB'] },
-    params: { 'HIT.tone': 40, 'HIT.vol': 1, 'STUT.len': 45, 'SUB.vol': 1.4, 'SUB.cut': 90, 'CHOP.div': 4, 'CHOP.depth': 0.85, 'CHOP.drop': 0.2, 'GRAIN.size': 0.04, 'GRAIN.dens': 3, 'GRAIN.spray': 0.1,
+    params: { 'MIX.MASTER': -2.7, 'HIT.tone': 40, 'HIT.vol': 1, 'STUT.len': 45, 'SUB.vol': 1.4, 'SUB.cut': 90, 'CHOP.div': 4, 'CHOP.depth': 0.85, 'CHOP.drop': 0.2, 'GRAIN.size': 0.04, 'GRAIN.dens': 3, 'GRAIN.spray': 0.1,
       'SUB.len': 1.1, 'VERB.mix': 0.18, 'VERB.size': 2.5, 'DLY.div': 1, 'DLY.fb': 0.3, 'DLY.wet': 0.2, 'BAND.q': 40, 'PAD.style': 3, 'PAD.cut': 3200, 'PAD.release': 1.2, 'PAD.vol': 0.7 },
     code: `// SUGAR DRILL — the break holds, then shatters at the end of each phrase; a music-box tune on top
 bpm(178)
@@ -393,7 +393,7 @@ rule('nudge', { every: 2, target: 'FILT.cut', range: [600, 2400] })
   P({
     name: 'LULLABY CORE', genre: 'BREAKCORE', instrument: 'archaeology', inst: { source: { kind: 'break', seed: 12 } }, bpm: 174, drift: 0.08, space: 0.22,
     chains: { SUB: [], HIT: ['VERB'], GRAIN: ['STUT', 'FILT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['VERB'], MONO: ['DLY', 'VERB'] },
-    params: { 'HIT.len': 0.16, 'HIT.tone': 90, 'HIT.vol': 1.1, 'GRAIN.size': 0.09, 'GRAIN.spray': 0.15, 'GRAIN.dens': 2, 'VERB.mix': 0.35, 'VERB.size': 5, 'FILT.mode': 1, 'FILT.cut': 700,
+    params: { 'MIX.MASTER': -2.0, 'HIT.len': 0.16, 'HIT.tone': 90, 'HIT.vol': 1.1, 'GRAIN.size': 0.09, 'GRAIN.spray': 0.15, 'GRAIN.dens': 2, 'VERB.mix': 0.35, 'VERB.size': 5, 'FILT.mode': 1, 'FILT.cut': 700,
       'SUB.len': 0.5, 'PAD.style': 0, 'PAD.attack': 0.4, 'PAD.release': 2, 'PAD.cut': 2400, 'PAD.vol': 0.75 },
     code: `// LULLABY CORE — a breakbeat chopped at 174 under huge sad chords
 bpm(174)
@@ -414,7 +414,7 @@ rule('dig', { every: 4, voice: 'GRAIN' })
   P({
     name: 'BREAK SURGERY', genre: 'BREAKCORE', instrument: 'archaeology', inst: { source: { kind: 'break', seed: 77, fx: ['shuf'] } }, bpm: 180, drift: 0.06,
     chains: { SUB: [], HIT: ['CHOP', 'VERB'], GRAIN: ['STUT', 'FILT', 'VERB'], BAND: ['CRUSH', 'DLY', 'VERB'], PAD: ['VERB'] },
-    params: { 'HIT.len': 0.18, 'HIT.tone': 120, 'CHOP.div': 3, 'CHOP.depth': 0.6, 'CHOP.drop': 0.15, 'GRAIN.size': 0.09, 'GRAIN.spray': 0.2, 'VERB.mix': 0.25, 'DLY.div': 1, 'FILT.mode': 1, 'FILT.cut': 900,
+    params: { 'MIX.MASTER': 0.3, 'HIT.len': 0.18, 'HIT.tone': 120, 'CHOP.div': 3, 'CHOP.depth': 0.6, 'CHOP.drop': 0.15, 'GRAIN.size': 0.09, 'GRAIN.spray': 0.2, 'VERB.mix': 0.25, 'DLY.div': 1, 'FILT.mode': 1, 'FILT.cut': 900,
       'CRUSH.bits': 9, 'CRUSH.mix': 0.4, 'PAD.style': 4, 'PAD.vol': 0.7 },
     code: `// BREAK SURGERY — shuffled break, 180 bpm, a choir holding on
 bpm(180)
@@ -451,7 +451,7 @@ seq('STUT',  '. . . . | . . . . | . . . . | . . x*4 .')
   P({
     name: 'GLITCH CHOIR', genre: 'GLITCH', instrument: 'archaeology', inst: { source: { kind: 'glitch', seed: 5, fx: ['warm'] } }, bpm: 110, space: 0.3,
     chains: { SUB: ['FILT'], HIT: ['STUT', 'VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['FOLD', 'VERB'], PAD: ['VERB'] },
-    params: { 'MIX.MASTER': 1.5, 'BAND.q': 40, 'BAND.len': 0.6, 'DLY.div': 3, 'DLY.fb': 0.55, 'DLY.wet': 0.5, 'VERB.mix': 0.6, 'VERB.size': 5.5, 'FOLD.amt': 0.3, 'FOLD.mix': 0.35, 'FILT.cut': 600, 'FILT.lfo': 0.1, 'STUT.len': 60,
+    params: { 'MIX.MASTER': 0.7, 'BAND.q': 40, 'BAND.len': 0.6, 'DLY.div': 3, 'DLY.fb': 0.55, 'DLY.wet': 0.5, 'VERB.mix': 0.6, 'VERB.size': 5.5, 'FOLD.amt': 0.3, 'FOLD.mix': 0.35, 'FILT.cut': 600, 'FILT.lfo': 0.1, 'STUT.len': 60,
       'HIT.tone': 700, 'PAD.style': 4, 'PAD.vol': 0.5 },
     code: `// GLITCH CHOIR — resonant peaks sung through long echoes
 bpm(110)
@@ -468,7 +468,7 @@ rule('dig', { every: 4, voice: 'BAND' })
   P({
     name: 'BROKEN TAPE', genre: 'GLITCH', instrument: 'archaeology', inst: { source: { kind: 'rhodes', seed: 6, fx: ['rev', 'warm'] } }, bpm: 96, space: 0.22, drift: 0.4,
     chains: { SUB: [], HIT: ['STUT', 'VERB'], BAND: ['CRUSH', 'DLY', 'VERB'], GRAIN: ['CHOP', 'VERB'], PAD: ['VERB'], MONO: ['CHOP', 'DLY', 'VERB'] },
-    params: { 'MIX.MASTER': 1.5, 'STUT.len': 90, 'CHOP.div': 4, 'CHOP.depth': 1, 'CHOP.drop': 0.45, 'CHOP.duty': 0.5, 'CRUSH.bits': 9, 'CRUSH.sr': 3, 'CRUSH.mix': 0.4, 'DLY.div': 4, 'DLY.fb': 0.4,
+    params: { 'MIX.MASTER': 0.6, 'STUT.len': 90, 'CHOP.div': 4, 'CHOP.depth': 1, 'CHOP.drop': 0.45, 'CHOP.duty': 0.5, 'CRUSH.bits': 9, 'CRUSH.sr': 3, 'CRUSH.mix': 0.4, 'DLY.div': 4, 'DLY.fb': 0.4,
       'VERB.mix': 0.35, 'GRAIN.size': 0.05, 'GRAIN.dens': 6, 'HIT.rev': 1, 'HIT.len': 0.12, 'HIT.tone': 300, 'BAND.q': 20 },
     code: `// BROKEN TAPE — a reversed piano chewed by the stutter buffer
 bpm(96)
@@ -515,7 +515,7 @@ every(2, () => set('NOISE.cutoff', choose([600, 900, 1400, 2200])))
   P({
     name: 'MALL AT 3AM', genre: 'VAPORWAVE', instrument: 'archaeology', inst: { source: { kind: 'rhodes', seed: 3, fx: ['vapor'] } }, bpm: 78, space: 0.32, drift: 0.55,
     chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['FILT', 'VERB'], PAD: ['FILT', 'DLY', 'VERB'], MONO: ['DLY', 'VERB'] },
-    params: { 'MIX.MASTER': -0.5, 'VERB.mix': 0.5, 'VERB.size': 5.5, 'VERB.damp': 0.75, 'DLY.div': 5, 'DLY.fb': 0.45, 'DLY.wet': 0.3, 'FILT.cut': 2800, 'FILT.lfo': 0.25,
+    params: { 'MIX.MASTER': -3.0, 'VERB.mix': 0.5, 'VERB.size': 5.5, 'VERB.damp': 0.75, 'DLY.div': 5, 'DLY.fb': 0.45, 'DLY.wet': 0.3, 'FILT.cut': 2800, 'FILT.lfo': 0.25,
       'HIT.len': 0.2, 'HIT.tone': 250, 'HIT.rev': 1, 'SUB.len': 0.9, 'GRAIN.size': 0.2, 'GRAIN.dens': 2, 'GRAIN.spray': 0.4, 'BAND.q': 18, 'BAND.len': 0.8,
       'PAD.style': 1, 'PAD.cut': 2600, 'PAD.release': 1.6, 'PAD.vol': 0.85 },
     code: `// MALL AT 3AM — slowed electric piano, tape wobble (DRIFT), reversed hits
@@ -535,7 +535,7 @@ rule('dig', { every: 4, voice: 'GRAIN' })
   P({
     name: 'SUNSET.EXE', genre: 'VAPORWAVE', instrument: 'archaeology', inst: { source: { kind: 'chord', seed: 3, fx: ['vapor'] } }, bpm: 84, space: 0.3, drift: 0.45,
     chains: { SUB: [], BAND: ['DLY', 'VERB'], GRAIN: ['CHOP', 'VERB'], HIT: ['FILT', 'VERB'], PAD: ['CHOP', 'VERB'], MONO: ['DLY', 'VERB'] },
-    params: { 'MIX.MASTER': 1.5, 'BAND.q': 30, 'BAND.len': 0.9, 'GRAIN.size': 0.12, 'GRAIN.dens': 4, 'GRAIN.spray': 0.6, 'CHOP.div': 1, 'CHOP.depth': 0.5, 'CHOP.duty': 0.6, 'CHOP.drop': 0.05, 'DLY.div': 3, 'DLY.fb': 0.5,
+    params: { 'MIX.MASTER': -0.6, 'BAND.q': 30, 'BAND.len': 0.9, 'GRAIN.size': 0.12, 'GRAIN.dens': 4, 'GRAIN.spray': 0.6, 'CHOP.div': 1, 'CHOP.depth': 0.5, 'CHOP.duty': 0.6, 'CHOP.drop': 0.05, 'DLY.div': 3, 'DLY.fb': 0.5,
       'VERB.mix': 0.55, 'VERB.size': 5, 'SUB.len': 1.6, 'PAD.style': 0, 'PAD.cut': 1800, 'PAD.vol': 0.7 },
     code: `// SUNSET.EXE — a slowed chord sample, gated pads in 1/8 triplets
 bpm(84)
@@ -553,7 +553,7 @@ rule('dig', { every: 4, voice: 'GRAIN' })
   P({
     name: 'POOL LOBBY', genre: 'VAPORWAVE', instrument: 'archaeology', inst: { source: { kind: 'waves', seed: 2, fx: ['slow', 'warm'] } }, bpm: 72, space: 0.35, drift: 0.5,
     chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['VERB'], PAD: ['DLY', 'VERB'] },
-    params: { 'MIX.MASTER': 0.5, 'VERB.mix': 0.5, 'VERB.size': 6, 'DLY.div': 5, 'DLY.fb': 0.5, 'DLY.wet': 0.35, 'GRAIN.size': 0.25, 'GRAIN.dens': 2, 'GRAIN.spray': 1, 'SUB.len': 1.2, 'HIT.tone': 200, 'HIT.len': 0.25,
+    params: { 'MIX.MASTER': -0.4, 'VERB.mix': 0.5, 'VERB.size': 6, 'DLY.div': 5, 'DLY.fb': 0.5, 'DLY.wet': 0.35, 'GRAIN.size': 0.25, 'GRAIN.dens': 2, 'GRAIN.spray': 1, 'SUB.len': 1.2, 'HIT.tone': 200, 'HIT.len': 0.25,
       'PAD.style': 1, 'PAD.vol': 0.9, 'PAD.cut': 2200 },
     code: `// POOL LOBBY — slowed surf, smooth jazz keys, nobody here
 bpm(72)

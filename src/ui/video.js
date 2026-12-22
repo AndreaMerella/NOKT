@@ -69,22 +69,25 @@ export function createVideo({ engine, editor, info }) {
       if (src === laidFor && layout) return layout;
       laidFor = src;
       const lines = tokenLines(src.replace(/\s+$/, '')), texts = lines.map((l) => l.map((t) => t.text).join(''));
-      for (let fs = tall ? 40 : 30; fs >= 14; fs -= 2) {
+      // a long song never shrinks past a size you can read on a phone: it scrolls instead (see the camera below)
+      const least = tall ? 24 : 20;
+      for (let fs = tall ? 40 : 30; fs >= least; fs -= 2) {
         g.font = `${fs}px ${mono}`;
         const cw = g.measureText('0').width, cols = Math.max(12, Math.floor(codeBox.w / cw)), lh = fs * 1.55;
         const brk = texts.map((t) => breaksOf(t, cols)), rowOf = [];
         let rows = 0; for (const b of brk) { rowOf.push(rows); rows += b.length; }
-        if (rows * lh <= codeBox.h || fs <= 14) return (layout = { lines, fs, cw, cols, lh, brk, rowOf });
+        if (rows * lh <= codeBox.h || fs <= least) return (layout = { lines, fs, cw, cols, lh, brk, rowOf, height: rows * lh });
       }
     }
     // the code text is drawn once into its own layer and only redrawn when the code changes:
     // the glows move every frame, the letters don't
-    const layerCv = document.createElement('canvas'); layerCv.width = Math.round((codeBox.w + 24) * SCALE); layerCv.height = Math.round((codeBox.h + 16) * SCALE);
+    const layerCv = document.createElement('canvas'); layerCv.width = Math.round((codeBox.w + 24) * SCALE);
     const c = layerCv.getContext('2d');
     let layerFor = null;
     function codeLayer(L, at) {
       if (layerFor === L && layerKey === laidFor) return layerCv;
       layerFor = L; layerKey = laidFor;
+      layerCv.height = Math.round((Math.max(codeBox.h, L.height) + 16) * SCALE);   // the whole score; the frame shows a window of it
       c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, layerCv.width, layerCv.height); c.setTransform(SCALE, 0, 0, SCALE, 0, 0); c.textBaseline = 'top';
       L.lines.forEach((toks, ln) => {
         let col = 0;
@@ -101,6 +104,16 @@ export function createVideo({ engine, editor, info }) {
         }
       });
       return layerCv;
+    }
+    // the camera: when the score is taller than the frame, it follows the lines that are sounding
+    let scroll = 0;
+    function follow(L, now) {
+      const room = L.height - codeBox.h;
+      if (room <= 0) return (scroll = 0);
+      let sum = 0, n = 0;
+      for (const gl of glows) if (now - gl.t < 420 && gl.ln < L.rowOf.length) { sum += L.rowOf[gl.ln] * L.lh; n++; }
+      if (n) { const want = Math.max(0, Math.min(room, sum / n - codeBox.h * 0.4)); scroll += (want - scroll) * 0.08; }
+      return scroll;
     }
     let envMax = 0;
     const env = [];   // rolling level, one value per frame (about 4 s on screen)
@@ -131,20 +144,21 @@ export function createVideo({ engine, editor, info }) {
         const b = L.brk[ln] || [0]; let r = b.length - 1; while (r > 0 && b[r] > col) r--;
         return { x: codeBox.x + (col - b[r]) * L.cw, y: codeBox.y + (L.rowOf[ln] + r) * L.lh };
       };
+      const sy = follow(L, now);
       for (let i = glows.length - 1; i >= 0; i--) {
         const gl = glows[i], age = (now - gl.t) / 420;
         if (age >= 1 || gl.ln >= L.rowOf.length) { glows.splice(i, 1); continue; }
-        const p = at(gl.ln, gl.col);
+        const p = at(gl.ln, gl.col); p.y -= sy;
         g.globalAlpha = (PAL.ink ? 1 : 0.85) * (1 - age); g.fillStyle = PAL.sig;
         pill(p.x - 3, p.y + L.lh * 0.08, gl.len * L.cw + 6, L.lh * 0.84, 6);
       }
       g.globalAlpha = 1;
-      g.drawImage(codeLayer(L, at), codeBox.x - 12, codeBox.y - 8, codeBox.w + 24, codeBox.h + 16);
+      g.drawImage(codeLayer(L, at), 0, sy * SCALE, layerCv.width, (codeBox.h + 16) * SCALE, codeBox.x - 12, codeBox.y - 8, codeBox.w + 24, codeBox.h + 16);
       if (PAL.ink) {   // SIGNAL: the sounding step is written in black on its white chip, so it reads at a glance
         const src = laidFor.split('\n');
         g.fillStyle = PAL.ink;
         for (const gl of glows) {
-          const age = (now - gl.t) / 420, text = (src[gl.ln] || '').slice(gl.col, gl.col + gl.len), p = at(gl.ln, gl.col);
+          const age = (now - gl.t) / 420, text = (src[gl.ln] || '').slice(gl.col, gl.col + gl.len), p = at(gl.ln, gl.col); p.y -= sy;
           if (!text.trim()) continue;
           g.globalAlpha = 1 - age; g.font = `600 ${L.fs}px ${mono}`;
           g.fillText(text, p.x, p.y + L.lh * 0.18);
