@@ -335,6 +335,9 @@ body.simple .inst-body { padding-bottom: 4px; }
 #render-top.rec { background: var(--mut); border-color: var(--mut); color: var(--on-sig); animation: blink 1s steps(2) infinite; }
 .macros { gap: 28px; align-items: center; padding: 8px 14px 14px; flex-wrap: wrap; }
 .knobs { display: flex; gap: 18px; }
+.knobs.shape { display: none; }
+.macros.shape-open .knobs.shape { display: flex; }
+.shape-btn { align-self: center; font-size: 10px; letter-spacing: 0.14em; }
 .knob { display: grid; justify-items: center; gap: 1px; width: 104px; cursor: ns-resize; user-select: none; touch-action: none; padding: 6px 0; border: 1px solid transparent; }
 .knob:hover { border-color: var(--line); }
 .knob svg { width: 66px; height: 66px; }
