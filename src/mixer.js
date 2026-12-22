@@ -48,7 +48,7 @@ export class Mixer {
     P.define('MIX.ROOM.SIZE', { ...num(() => this.v.roomSize, (x) => { this.v.roomSize = x; this._size(); }, 0.6, 8, 2.8), log: true });
     P.define('MIX.ECHO.LEVEL', num(() => this.v.echoLevel, (x) => { this.v.echoLevel = x; this._ramp(this.echoRet.gain, db(x)); }, -60, 6, 0));
     P.define('MIX.ECHO.FB', num(() => this.v.echoFb, (x) => { this.v.echoFb = x; this._ramp(this.fbL.gain, x); this._ramp(this.fbR.gain, x); }, 0, 0.85, 0.38));
-    P.define('MIX.MASTER', num(() => this.v.master, (x) => { this.v.master = x; this._ramp(engine.out.gain, this.masterBase * db(x)); }, -60, 6, 0));
+    P.define('MIX.MASTER', num(() => this.v.master, (x) => { this.v.master = x; this._ramp(engine.master.gain, db(x)); }, -60, 6, 0));
     for (const k of ['MIX.ROOM.LEVEL', 'MIX.ECHO.LEVEL', 'MIX.ECHO.FB', 'MIX.MASTER']) P.set(k, P.spec(k).def);
     this.setBpm(120);
   }
