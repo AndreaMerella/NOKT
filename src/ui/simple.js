@@ -10,6 +10,11 @@ const MAP = {
   MOOD: [['PAD.cut', 'log', 3], ['FILT.cut', 'log', 3], ['HIT.tone', 'log', 2], ['VERB.damp', 'lin', -0.35], ['BAND.q', 'log', 1.6]],
   DENSITY: [['GRAIN.dens', 'log', 2.2], ['CHOP.duty', 'lin', 0.3]],
   SPACE: [['VERB.mix', 'lin', 0.45, 0, 0.8], ['VERB.size', 'log', 2.2], ['DLY.wet', 'lin', 0.35, 0, 0.6], ['DLY.fb', 'lin', 0.3, 0, 0.72], ['PAD.release', 'log', 2.5]],
+  // SHAPE (folded away until you open it): how the notes themselves are shaped
+  ATTACK: [['HIT.atk', 'log', 25], ['SUB.atk', 'log', 12], ['BAND.atk', 'log', 30], ['MONO.attack', 'lin', 0.25, 0, 1]],
+  LENGTH: [['HIT.len', 'log', 2.5], ['BAND.len', 'log', 2.5], ['HIT.hold', 'lin', 0.6], ['BAND.hold', 'lin', 0.6], ['MONO.release', 'log', 3]],
+  BASS: [['SUB.len', 'log', 2], ['SUB.cut', 'log', 1.8], ['SUB.hold', 'lin', 0.5]],
+  ACID: [['MONO.res', 'lin', 14], ['MONO.env', 'log', 2], ['MONO.decay', 'log', 1.8]],
   CHAOS: [['CHOP.depth', 'lin', 0.9], ['CHOP.drop', 'lin', 0.45, 0, 0.55], ['FOLD.amt', 'lin', 0.35, 0, 0.45], ['CRUSH.mix', 'lin', 0.25, 0, 0.45], ['STUT.len', 'log', -2.5]],
 };
 export const KNOBS = [
@@ -19,8 +24,15 @@ export const KNOBS = [
   ['CHAOS', 'calm ↔ broken', 'chops, glitches, tape wobble and how often the patch mutates itself'],
 ];
 
+export const SHAPE_KNOBS = [
+  ['ATTACK', 'snap ↔ swell', 'how the notes come in: a click … a slow swell (hits, bass, melody, synth)'],
+  ['LENGTH', 'short ↔ long', 'how long the notes ring, and how much of it they hold before they fade'],
+  ['BASS', 'tight ↔ boom', 'the sub: short and dark … long, open and heavy'],
+  ['ACID', 'soft ↔ squelch', 'the synth line: resonance, how far its filter jumps, how long it sweeps'],
+];
+
 export function createSimple({ params, master, onMacro, onRender }) {
-  const vals = { MOOD: 0.5, DENSITY: 0.5, SPACE: 0.5, CHAOS: 0.5 };
+  const vals = { MOOD: 0.5, DENSITY: 0.5, SPACE: 0.5, CHAOS: 0.5, ATTACK: 0.5, LENGTH: 0.5, BASS: 0.5, ACID: 0.5 };
   let base = {};
   const capture = () => {
     base = { master: master.get() };
@@ -31,7 +43,8 @@ export function createSimple({ params, master, onMacro, onRender }) {
   const apply = (name) => {
     const m = (vals[name] - 0.5) * 2; // -1 … 1
     for (const [k, kind, amt, lo, hi] of MAP[name]) {
-      if (!(k in base) || !params.has(k)) continue;
+      if (!params.has(k)) continue;
+      if (!(k in base)) base[k] = params.get(k);   // defined after the last capture (the instrument loads later): start from it now
       const sp = params.spec(k);
       let v = kind === 'log' ? base[k] * Math.pow(Math.abs(amt), Math.sign(amt) * m) : base[k] + amt * m;
       v = clamp(v, lo ?? sp.min, hi ?? sp.max);
@@ -90,13 +103,18 @@ export function createSimple({ params, master, onMacro, onRender }) {
   const mark = () => barBtns.forEach((b) => b.classList.toggle('on', +b.dataset.bars === bars));
   const fill = h('i'), status = h('span', { class: 'r-status' }, '');
   const go = h('button', { class: 'btn big sig', title: 'waits for the next bar line, records exactly the chosen number of bars, saves a WAV and adds it to TAPES', onclick: () => onRender(bars) }, '⤓ EXPORT LOOP');
+  // SHAPE: four more knobs, folded away until you want them (remembered)
+  const shapeBox = h('div', { class: 'knobs shape' }, ...SHAPE_KNOBS.map(knob));
+  const shapeBtn = h('button', { class: 'btn shape-btn', title: 'four more knobs that shape the notes: attack, length, bass, acid' });
+  const showShape = (on) => { el.classList.toggle('shape-open', on); shapeBtn.textContent = on ? '◂ SHAPE' : 'SHAPE ▸'; localStorage.setItem('dris:shape', on ? '1' : ''); };
+  shapeBtn.onclick = () => showShape(!el.classList.contains('shape-open'));
   const el = h('div', { class: 'macros' },
-    h('div', { class: 'knobs' }, ...KNOBS.map(knob)),
+    h('div', { class: 'knobs' }, ...KNOBS.map(knob)), shapeBtn, shapeBox,
     h('div', { class: 'render' },
       h('div', { class: 'row' }, h('span', { class: 'lbl step' }, 'EXPORT'), ...barBtns, h('span', { class: 'lbl' }, 'BARS'), h('span', { class: 'hint' }, 'EXPORT LOOP waits for the next bar, records exactly that many bars of what is playing, and saves a WAV that loops perfectly. It lands in TAPES.')),
       h('div', { class: 'row' }, go),
       h('div', { class: 'r-bar' }, fill), status));
-  mark();
+  mark(); showShape(!!localStorage.getItem('dris:shape'));
   return {
     el, capture, vals,
     setMacro(name, v) { if (draw[name]) { vals[name] = clamp(v, 0, 1); draw[name](); apply(name); } },
