@@ -6,7 +6,7 @@
 //   FILT   resonant LP/HP/BP with a bar-synced sweep or wobble (rate BAR … 1/32)
 //   DLY    ping-pong delay, straight / triplet / dotted times, filtered feedback
 //   VERB   smooth stereo reverb, size + damping
-import { makeIR } from './dsp.js';
+import { reverbNode, setReverb } from './dsp.js';
 
 const f2 = (v) => v.toFixed(2).replace(/^0/, '');
 export const CHOP_DIVS = [[2, '1/8'], [3, '1/8T'], [4, '1/16'], [6, '1/16T'], [8, '1/32']];
@@ -136,14 +136,14 @@ export function createFX(engine, params) {
 
   // VERB — its own room, separate from the master SPACE send
   const vin = c.createGain(), vout = c.createGain(), vdry = c.createGain(), vwet = c.createGain();
-  const conv = c.createConvolver(), vhp = c.createBiquadFilter();
+  const conv = reverbNode(c), vhp = c.createBiquadFilter();
   vhp.type = 'highpass'; vhp.frequency.value = 280;   // the room stays out of the bass and the low mids
   vin.connect(vdry).connect(vout); vin.connect(conv).connect(vhp).connect(vwet).connect(vout);
   const V = { mix: 0.4, size: 2.6, damp: 0.5 };
   const mixVerb = () => { vdry.gain.setTargetAtTime(Math.cos(V.mix * Math.PI / 2), now(), 0.02); vwet.gain.setTargetAtTime(Math.sin(V.mix * Math.PI / 2) * 1.2, now(), 0.02); };
   let irT = null;
-  const buildIR = () => { clearTimeout(irT); irT = setTimeout(() => (conv.buffer = makeIR(c, V.size, V.damp, 0.012)), 120); };
-  conv.buffer = makeIR(c, V.size, V.damp, 0.012); mixVerb();
+  const buildIR = () => { clearTimeout(irT); irT = setTimeout(() => setReverb(conv, V.size, V.damp, 0.012), 120); };
+  setReverb(conv, V.size, V.damp, 0.012); mixVerb();
   def('VERB.mix', () => V.mix, (v) => { V.mix = v; mixVerb(); }, 0, 1, 0.4);
   def('VERB.size', () => V.size, (v) => { V.size = v; buildIR(); }, 0.4, 8, 2.6, { log: true });
   def('VERB.damp', () => V.damp, (v) => { V.damp = v; buildIR(); }, 0, 1, 0.5);

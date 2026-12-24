@@ -1,8 +1,9 @@
-// HIT and BAND levels, BAND's tuning and the six MONO sounds, measured on rendered notes in the real browser engine. Serve the repo on :8767 first:
+// HIT and BAND levels, BAND's tuning, the six MONO sounds and the reverb, measured on rendered notes in the real browser engine;
+// then the app itself plays GLITCH CHOIR, whose sub goes through FILT. Serve the repo on :8767 first:
 //   python3 -m http.server 8767 & node tests/levels.e2e.mjs [out.json]
 import { createRequire } from 'module'; const require = createRequire(import.meta.url);
 const { chromium } = require('playwright'); const { writeFileSync } = require('fs');
-const b = await chromium.launch(), p = await b.newPage();
+const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }), p = await b.newPage();
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 p.on('pageerror', (e) => ok(false, 'page error: ' + e.message));
 await p.goto('http://localhost:8767/manual/index.html');   // any page of the site: the modules are loaded by hand
@@ -51,7 +52,36 @@ const rows = await p.evaluate(async () => {
     const d = (await c.startRendering()).getChannelData(0); let s = 0; for (let i = 0; i < SR * 0.4; i++) s += d[i] ** 2;
     mono.push({ sound, err, rms: 10 * Math.log10(s / (SR * 0.4) + 1e-12) });
   }
-  return { rows: out, level: A.LEVEL, mono };
+  // the reverb against the plugin's (native Reverb, same noise bands, measured there): how much louder the tail is than what goes in
+  const { reverbNode, setReverb } = await import('/src/dsp.js'), verb = [];
+  for (const [f, want] of [[150, 6.1], [600, 5.7], [2400, 1.0], [5000, -3.8]]) {
+    const N = SR * 10, c = new OfflineAudioContext(4, N, SR), n = c.createBuffer(1, N, SR), d = n.getChannelData(0), s = c.createBufferSource(), bp = c.createBiquadFilter(), v = reverbNode(c), m = c.createChannelMerger(4), sp = c.createChannelSplitter(2);
+    let q = 1; for (let i = 0; i < N; i++) { q = (q * 16807) % 2147483647; d[i] = q / 2147483647 - 0.5; }
+    s.buffer = n; bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 2; setReverb(v, 5.5, 0.5, 0.012);
+    s.connect(bp); bp.connect(m, 0, 0); bp.connect(v).connect(sp); sp.connect(m, 0, 1); sp.connect(m, 1, 2); m.connect(c.destination); s.start();
+    const o = await c.startRendering(), e = (ch) => { const x = o.getChannelData(ch); let t = 0; for (let i = SR * 5; i < N; i++) t += x[i] ** 2; return t; };
+    verb.push({ f, want, got: 10 * Math.log10((e(1) + e(2)) / 2 / e(0)) });
+  }
+  return { rows: out, level: A.LEVEL, mono, verb };
+});
+// the app: play GLITCH CHOIR and listen to what reaches the speakers
+const a = await b.newPage({ viewport: { width: 1280, height: 900 } });
+await a.addInitScript(() => {
+  localStorage.setItem('dris:seen', '1'); localStorage.setItem('dris:view', 'FULL');
+  const connect = AudioNode.prototype.connect;
+  AudioNode.prototype.connect = function (to, ...x) {
+    if (to instanceof AudioDestinationNode && !(this.context instanceof OfflineAudioContext) && !window.tap) { window.tap = this.context.createAnalyser(); window.tap.fftSize = 8192; window.tap.smoothingTimeConstant = 0; connect.call(this, window.tap); }
+    return connect.call(this, to, ...x);
+  };
+});
+await a.goto('http://localhost:8767/'); await a.waitForTimeout(1500);
+const sub = await a.evaluate(async () => {
+  [...document.querySelectorAll('button')].find((q) => q.textContent.trim().toUpperCase() === 'GLITCH').click();
+  [...document.querySelectorAll('#presets .btn')].find((q) => q.textContent.toUpperCase().includes('GLITCH CHOIR')).click();
+  await new Promise((q) => setTimeout(q, 1500));
+  const f = new Float32Array(4096); let low = 0, all = 0;
+  for (let i = 0; i < 40; i++) { await new Promise((q) => setTimeout(q, 180)); window.tap.getFloatFrequencyData(f); f.forEach((v, k) => { const e = Number.isFinite(v) ? 10 ** (v / 10) : 0; all += e; if (k * window.tap.context.sampleRate / 8192 < 120) low += e; }); }
+  return 10 * Math.log10(low / all);
 });
 await b.close();
 const band = rows.rows.filter((r) => r.voice === 'BAND'), hit = rows.rows.filter((r) => r.voice === 'HIT'), db = (x) => 20 * Math.log10(x);
@@ -66,5 +96,7 @@ bad = band.filter((r) => r.preset && Math.abs(r.centre) > 60); ok(!bad.length, `
 bad = band.filter((r) => r.root < 160 || r.root >= 1280); ok(!bad.length, `BAND's root stays between 160 and 1280 Hz`);
 bad = hit.filter((r) => r.rms < tH - 1.5 && r.gain < rows.level.HIT.max - 0.01); ok(!bad.length, `no HIT is quieter than its target, unless raised as far as it goes ${show(bad)}`);
 ok(rows.mono.every((m) => !m.err && m.rms > -30), `every MONO sound plays: ${rows.mono.map((m) => `${m.sound} ${m.err || m.rms.toFixed(0) + 'dB'}`).join(' · ')}`);
+ok(rows.verb.every((v) => Math.abs(v.got - v.want) < 1), `the reverb is within 1 dB of the plugin's: ${rows.verb.map((v) => `${v.f} Hz ${v.got.toFixed(1)} (${v.want})`).join(' · ')}`);
+ok(sub > -12, `GLITCH CHOIR's sub comes through FILT: ${sub.toFixed(1)} dB of the whole (it was -28 when FILT slept)`);
 if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify(rows.rows));
 console.log(fails ? `${fails} failed` : 'all passed'); process.exit(fails ? 1 : 0);

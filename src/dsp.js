@@ -154,26 +154,36 @@ export function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
-// Smooth stereo reverb impulse: pre-delay, a few early reflections, then a
-// decorrelated noise tail that gets darker as it decays (damp 0..1).
-export function makeIR(ctx, sec = 3, damp = 0.5, pre = 0.018) {
-  const sr = ctx.sampleRate, p = Math.floor(pre * sr), len = Math.floor(sr * sec) + p;
-  const b = ctx.createBuffer(2, len, sr);
-  for (let ch = 0; ch < 2; ch++) {
-    const d = b.getChannelData(ch);
-    for (let k = 0; k < 6; k++) { // early reflections
-      const i = p + Math.floor(sr * (0.006 + Math.random() * 0.07));
-      if (i < len) d[i] += (Math.random() < 0.5 ? -1 : 1) * (0.5 - k * 0.06);
-    }
-    let lp = 0;
-    for (let i = p; i < len; i++) {
-      const t = (i - p) / sr, a = Math.min(0.97, 0.15 + damp * 0.8 * (t / sec) + damp * 0.1);
-      lp += (1 - a) * ((Math.random() * 2 - 1) - lp);
-      const fadeIn = Math.min(1, t / 0.012);
-      d[i] += lp * Math.pow(10, (-3 * t) / sec) * fadeIn * (1 + damp);
-    }
+// The reverb: the plugin's own algorithm (native fx.cpp, Reverb: 8 delay lines fed back through a Hadamard matrix, after four
+// diffusion allpasses), run once on a single click, so a ConvolverNode sounds as the plugin does: same level, same tone.
+// sec = how long it takes to fall 60 dB, damp 0..1 = how dark the tail is, pre = seconds before it starts. Returns [left, right].
+export function reverbIR(sr, sec = 3, damp = 0.5, pre = 0.018) {
+  const ms = (v) => Math.floor((v * sr) / 1000);
+  const len = [31.7, 37.9, 41.3, 47.9, 53.1, 61.7, 67.3, 73.9].map(ms), ap = [4.7, 6.1, 9.3, 12.7].map(ms);
+  const line = len.map((n, q) => new Float32Array(q === 1 || q === 5 ? n + 64 : n)), all = ap.map((n) => new Float32Array(n)), li = new Int32Array(8), ai = new Int32Array(4);
+  const g = len.map((n) => Math.pow(10, (-3 * n) / (Math.max(0.1, sec) * sr)));
+  const k = 1 - Math.exp((-2 * Math.PI * 11000 * Math.pow(0.16, damp)) / sr), gain = 0.35 * (1 + damp * 0.5);
+  const pd = Math.max(1, Math.round(pre * sr)), n = Math.floor(sec * sr) + pd, L = new Float32Array(n), R = new Float32Array(n);
+  const lp = new Float64Array(8), y = new Float64Array(8), h = new Float64Array(8);
+  // two of the lines drift by ±0.4 ms, as in the plugin: without it a held chord rings up on the room's own notes
+  const back = (b, w, d) => { let p = w - d; if (p < 0) p += b.length; const j = Math.floor(p), f = p - j; return b[j] * (1 - f) + b[j + 1 === b.length ? 0 : j + 1] * f; };
+  for (let i = pd; i < n; i++) {
+    let x = i === pd ? 1 : 0;
+    const m = Math.sin((2 * Math.PI * 0.7 * (i - pd)) / sr) * 0.0004 * sr;
+    for (let a = 0; a < 4; a++) { const b = all[a], p = ai[a], d = b[p], v = x + 0.6 * d; b[p] = v; ai[a] = p + 1 === b.length ? 0 : p + 1; x = d - 0.6 * v; }
+    for (let q = 0; q < 8; q++) { const v = q === 1 ? back(line[1], li[1], len[1] + m) : q === 5 ? back(line[5], li[5], len[5] - m) : line[q][li[q]]; lp[q] += k * (v - lp[q]); h[q] = y[q] = lp[q] * g[q]; }
+    for (let s = 1; s < 8; s <<= 1) for (let a = 0; a < 8; a += s << 1) for (let b = a; b < a + s; b++) { const u = h[b], v = h[b + s]; h[b] = u + v; h[b + s] = u - v; }
+    for (let q = 0; q < 8; q++) { const b = line[q]; b[li[q]] = h[q] * 0.35355339 + x * gain * (q & 1 ? -1 : 1); li[q] = li[q] + 1 === b.length ? 0 : li[q] + 1; }
+    L[i] = (y[0] - y[2] + y[4] - y[6] + y[1] * 0.5 - y[7] * 0.5) * 0.9;
+    R[i] = (y[1] - y[3] + y[5] - y[7] + y[2] * 0.5 - y[6] * 0.5) * 0.9;
   }
-  return b;
+  return [L, R];
+}
+// a ConvolverNode for it: mono in (as the plugin), stereo out, at the level reverbIR gives (not the browser's own normalising)
+export function reverbNode(ctx) { const v = ctx.createConvolver(); v.normalize = false; v.channelCount = 1; v.channelCountMode = 'explicit'; return v; }
+export function setReverb(node, sec, damp, pre) {
+  const c = node.context, [l, r] = reverbIR(c.sampleRate, sec, damp, pre), b = c.createBuffer(2, l.length, c.sampleRate);
+  b.copyToChannel(l, 0); b.copyToChannel(r, 1); node.buffer = b;
 }
 
 // iPhone / iPad: opening the mic puts the phone in call mode (the music is turned down and processed), and

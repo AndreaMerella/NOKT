@@ -100,7 +100,7 @@ const FX_TIPS = {
   FILT: 'FILT — filter (LP/HP/BP); rate BAR sweeps slowly, 1/4 … 1/32 wobble it on the beat', DLY: 'DLY — ping-pong echo synced to the tempo', VERB: 'VERB — reverb: its own room for whatever is patched in',
 };
 const VOICE_TIPS = { HIT: 'HIT — the transient slice (drums)', SUB: 'SUB — the sub / kick', BAND: 'BAND — the resonant melody', GRAIN: 'GRAIN — the grain cloud (texture, hats)' };
-for (const id of FX_ORDER) graph.addNode({ ...fx[id], label: id, tip: FX_TIPS[id] });
+for (const id of FX_ORDER) { graph.addNode({ ...fx[id], label: id, tip: FX_TIPS[id] }); engine.keepAwake(fx[id].input); }
 graph.addNode({ ...fx.OUT, tip: 'OUT — to the master (DRIFT · SPACE · glue · limiter)' });
 const PAD_NODE = {
   id: 'PAD', kind: 'src', output: padOut, label: 'PAD · chords', tip: 'PAD — the chord engine, played by chords(…) in the code',

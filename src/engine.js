@@ -1,6 +1,6 @@
 // Audio engine: context, master bus (DRIFT / SPACE), worklet loading, bounce recorder.
 import { WORKLET_SRC } from './worklet.js';
-import { encodeWav, makeIR, driveCurve, audioSession } from './dsp.js';
+import { encodeWav, reverbNode, setReverb, driveCurve, audioSession } from './dsp.js';
 
 export class Engine {
   constructor() {
@@ -20,7 +20,7 @@ export class Engine {
     this.clear = c.createBiquadFilter(); this.clear.type = 'peaking'; this.clear.frequency.value = 300; this.clear.Q.value = 0.9; this.clear.gain.value = -2.5;
     this.air = c.createBiquadFilter(); this.air.type = 'lowpass'; this.air.frequency.value = 16000; this.air.Q.value = 0.5;
     this.spaceSend = c.createGain();
-    this.reverb = c.createConvolver(); this.reverb.buffer = makeIR(c, 3.6, 0.6, 0.025);
+    this.reverb = reverbNode(c); setReverb(this.reverb, 3.6, 0.6, 0.025);
     this.revHP = c.createBiquadFilter(); this.revHP.type = 'highpass'; this.revHP.frequency.value = 320; // keep the low end and the low mids dry
     this.revLP = c.createBiquadFilter(); this.revLP.type = 'lowpass'; this.revLP.frequency.value = 6500;  // dark, soft tail
     this.glue = c.createDynamicsCompressor();
@@ -29,7 +29,7 @@ export class Engine {
     this.limiter = c.createDynamicsCompressor();
     this.limiter.threshold.value = -2.5; this.limiter.knee.value = 0; this.limiter.ratio.value = 20;
     this.limiter.attack.value = 0.001; this.limiter.release.value = 0.12;
-    this.out = c.createGain(); this.out.gain.value = 0.9;
+    this.out = c.createGain(); this.out.gain.value = 0.81;   // the plugin's 0.9, less the ~1 dB of make-up gain a browser's compressor adds by itself
     this.analyser = c.createAnalyser(); this.analyser.fftSize = 1024;
 
     // scene: the preset-change fader (dip out, swap, come back in on the downbeat)
@@ -126,6 +126,12 @@ export class Engine {
     this.at(time + lat, fn);
   }
 
+  // Chromium puts an effect with nothing playing through it to sleep, and FILT did not wake when the notes came: whatever
+  // went through it was lost (GLITCH CHOIR's whole sub). A source of pure silence into its input keeps it awake.
+  keepAwake(node) {
+    if (!this.awake) { this.awake = this.ctx.createConstantSource(); this.awake.offset.value = 0; this.awake.start(); }
+    this.awake.connect(node);
+  }
   setSpace(v) { this.space = v; this.spaceSend.gain.setTargetAtTime(v * 0.7, this.ctx.currentTime, 0.05); }
   setDrift(v) { this.drift = v; }
   _driftTick() {

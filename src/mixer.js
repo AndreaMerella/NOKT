@@ -3,7 +3,7 @@
 //                  └─ sends (post-fader) → ROOM (reverb) / ECHO (1/8. ping-pong) ┴→ master chain → MASTER
 // Params: MIX.<CH>.LEVEL (dB) · .PAN · .MUTE · .SOLO · .ROOM · .ECHO
 //         MIX.ROOM.LEVEL · MIX.ROOM.SIZE · MIX.ECHO.LEVEL · MIX.ECHO.FB · MIX.MASTER
-import { makeIR } from './dsp.js';
+import { reverbNode, setReverb } from './dsp.js';
 
 const db = (d) => (d <= -59.5 ? 0 : Math.pow(10, d / 20));
 // The mix by role, before any fader: only SUB owns the low end, so the others are high-passed
@@ -24,7 +24,7 @@ export class Mixer {
     // ROOM return
     this.roomIn = c.createGain();
     this.roomHp = c.createBiquadFilter(); this.roomHp.type = 'highpass'; this.roomHp.frequency.value = 220;
-    this.room = c.createConvolver(); this.room.buffer = makeIR(c, this.v.roomSize, 0.55, 0.02);
+    this.room = reverbNode(c); setReverb(this.room, this.v.roomSize, 0.55, 0.02);
     this.roomRet = c.createGain();
     this.roomIn.connect(this.roomHp).connect(this.room).connect(this.roomRet).connect(engine.bus);
     // ECHO return: L gets the input + R's repeat, R only repeats L → ping-pong
@@ -56,7 +56,7 @@ export class Mixer {
   _ramp(param, v) { param.setTargetAtTime(v, this.c.currentTime, 0.015); }
   _size() {
     clearTimeout(this._st);  // rebuilding an impulse is heavy: wait until the value settles
-    this._st = setTimeout(() => { this.room.buffer = makeIR(this.c, this.v.roomSize, 0.55, 0.02); }, 120);
+    this._st = setTimeout(() => { setReverb(this.room, this.v.roomSize, 0.55, 0.02); }, 120);
   }
   setBpm(bpm) {
     const t = Math.min(2.4, (60 / Math.max(20, bpm)) * 0.75);
