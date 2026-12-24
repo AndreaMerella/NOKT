@@ -114,7 +114,8 @@ const SOURCES = {
   break(r, d) { // 2-bar synthesized breakbeat at 120 bpm (16th = 0.125 s)
     const st = 0.125 * SR, hit = (at, fn, len) => { for (let j = 0; j < len && at + j < d.length; j++) d[at + j] += fn(j / SR, j); };
     const kick = (a) => hit(a, (t) => Math.sin(TAU * (45 * t + (105 / 22) * (1 - Math.exp(-t * 22)))) * Math.exp(-t * 7) * 0.95, SR * 0.4);
-    const snare = (a, g = 1) => hit(a, (t) => ((r() * 2 - 1) * 0.7 + Math.sin(TAU * 190 * t) * 0.5) * Math.exp(-t * 18) * g, SR * 0.25);
+    let sm = 0;   // the snare's crack, 700 Hz to 4 kHz
+    const snare = (a, g = 1) => hit(a, (t) => { const n = r() * 2 - 1; sm += 0.32 * (n - sm); return (n * 0.45 + sm * 1.1 + Math.sin(TAU * 190 * t) * 0.5) * Math.exp(-t * 18) * g; }, SR * 0.25);
     let hp = 0;
     const hat = (a, g, open) => hit(a, (t) => { const n = r() * 2 - 1, y = n - hp; hp = n; return y * Math.exp(-t * (open ? 14 : 60)) * 0.35 * g; }, SR * (open ? 0.25 : 0.06));
     const kicks = [0, 10, 16, 26].concat(r() < 0.5 ? [7] : [23]);
@@ -130,8 +131,8 @@ const SOURCES = {
     // tight kick, ringing snare with ghosts, ride with bell, crash — slices() plays it at any tempo
     const st = (60 / 136 / 4) * SR, hit = (at, fn, len) => { for (let j = 0; j < len && at + j < d.length; j++) d[at + j] += fn(j / SR, j); };
     const kick = (a, g) => hit(a, (t) => (Math.sin(TAU * (58 * t + (140 / 40) * (1 - Math.exp(-t * 40)))) * Math.exp(-t * 16) + (t < 0.0015 ? 0.4 : 0)) * 0.95 * g, SR * 0.22);
-    let sp = 0;
-    const snare = (a, g) => hit(a, (t) => { const n = r() * 2 - 1, y = n - sp * 0.85; sp = n;
+    let sp = 0, sm = 0;   // the wires, and the crack between 700 Hz and 4 kHz that lets a snare through a mix
+    const snare = (a, g) => hit(a, (t) => { const n = r() * 2 - 1; sm += 0.32 * (n - sm); const y = (n - sp * 0.85) * 0.6 + sm * 1.1; sp = n;
       const body = Math.sin(TAU * 196 * t) * 0.6 + Math.sin(TAU * 362 * t + 1) * 0.25 + Math.sin(TAU * 524 * t) * 0.12;
       return Math.tanh((body * Math.exp(-t * 26) + y * 0.9 * Math.exp(-t * 11)) * 1.7) * 0.78 * g; }, SR * 0.3);
     const RF = [3120, 4307, 5280, 6421, 7533, 9017];

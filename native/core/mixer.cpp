@@ -8,6 +8,11 @@ namespace dris {
 
 const char* const kStripNames[kStrips] = {"HIT", "SUB", "BAND", "GRAIN", "PAD", "MONO"};
 
+// The mix by role, before any fader (same as CLEAN in src/mixer.js): only SUB owns the low end,
+// the others are high-passed below what they need, and SUB sits 3 dB back. {hp Hz (0 = none), trim dB, drive}
+// drive: tanh(k·x)/k then +1 dB — unity when quiet, rounds the peaks and adds harmonics (drums and sub)
+static const float kClean[kStrips][3] = {{50, 0, 1.4f}, {0, -3, 1.3f}, {150, 0, 0}, {220, 0, 0}, {35, 0, 0}, {30, 0, 0}};  // HIT SUB BAND GRAIN PAD MONO
+
 void Mixer::define(Params& P) {
   auto re = [this](float) { retarget(); };
   for (int i = 0; i < kStrips; i++) {
@@ -20,6 +25,8 @@ void Mixer::define(Params& P) {
     P.define(k + "SOLO", &s.solo, 0, 1, 0, 1, false, re);
     P.define(k + "ROOM", &s.room, 0, 1, 0, 0, false, re);
     P.define(k + "ECHO", &s.echo, 0, 1, 0, 0, false, re);
+    // mix('PAD', { low: 250 }): the channel starts at 250 Hz and leaves what is below to the others (as mixer.js)
+    if (kClean[i][0] > 0) P.define(k + "LOW", &s.low, 20, 2000, kClean[i][0], 0, true, [this, i](float v) { for (auto& f : cleanHp_[i]) f.set(Biquad::HP, v, 0, sr_); });
   }
   P.define("MIX.ROOM.LEVEL", &roomRet, -60, 6, 0, 0, false, re);
   P.define("MIX.ECHO.LEVEL", &echoRet, -60, 6, 0, 0, false, re);
@@ -28,16 +35,12 @@ void Mixer::define(Params& P) {
   P.define("MIX.ECHO.FB", &echoFb, 0, 0.85f, 0.38f);
 }
 
-// The mix by role, before any fader (same as CLEAN in src/mixer.js): only SUB owns the low end,
-// the others are high-passed below what they need, and SUB sits 3 dB back. {hp Hz (0 = none), trim dB, drive}
-// drive: tanh(k·x)/k then +1 dB — unity when quiet, rounds the peaks and adds harmonics (drums and sub)
-static const float kClean[kStrips][3] = {{50, 0, 1.4f}, {0, -3, 1.3f}, {150, 0, 0}, {220, 0, 0}, {35, 0, 0}, {30, 0, 0}};  // HIT SUB BAND GRAIN PAD MONO
 static constexpr float kDriveMakeup = 1.12f;
 
 void Mixer::prepare(double sr, int maxBlock) {
   sr_ = sr;
   for (int c = 0; c < kStrips; c++) {
-    for (auto& f : cleanHp_[c]) { f = Biquad{}; if (kClean[c][0] > 0) f.set(Biquad::HP, kClean[c][0], 0, sr); }
+    for (auto& f : cleanHp_[c]) { f = Biquad{}; if (kClean[c][0] > 0) f.set(Biquad::HP, ch[size_t(c)].low, 0, sr); }
     cleanTrim_[c] = std::pow(10.f, kClean[c][1] / 20.f);
   }
   for (auto* v : {&aL_, &aR_, &bL_, &bR_, &rL_, &rR_}) v->assign(size_t(maxBlock), 0.f);

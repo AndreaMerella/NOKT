@@ -1,5 +1,6 @@
 // Pattern language checks: node tests/patterns.test.mjs  (exits 1 on any failure)
 import { compile, runCycle, parsePattern } from '../src/lang.js';
+import { PRESETS } from '../src/presets.js'; import { arpNote, parseChord } from '../src/pad.js';
 const run = (code, bar = 1) => runCycle(compile(code), { bar, rot: {}, bpm: () => 120, setBpm() {}, log() {}, density: 0.5 }).events.filter((e) => e.target).map((e) => `${e.target}@${e.pos.toFixed(2)}${e.opts.slice != null ? ' s' + e.opts.slice : ''} p${e.opts.pitch}`);
 let failed = 0;
 const ok = (name, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) failed++; console.log((JSON.stringify(got) === JSON.stringify(want) ? 'ok  ' : 'FAIL') + ' ' + name + (JSON.stringify(got) === JSON.stringify(want) ? '' : '\n   got  ' + JSON.stringify(got) + '\n   want ' + JSON.stringify(want))); };
@@ -41,6 +42,26 @@ ok('mono: _ after a rest is a rest', st("seq('MONO', '. _ 5 .')"), ['MONO@8 p5 x
 ok('mono: _ in a group', st("seq('MONO', '[0 _ 7] . . .')"), ['MONO@0 p0 x2.6666666666666665', 'MONO@2.6666666666666665 p7 x1.3333333333333333']);
 ok('mono follows key()', runCycle(compile("key('A')\nseq('MONO', '0')"), { bar: 1, rot: {}, bpm: () => 120, setBpm() {}, log() {} }).events[0].opts.hz.toFixed(2), '55.00');
 ok('_ in a knob keeps the value', kn("set('MONO.tone', '1 _ 2 .')"), ['MONO.tone@0=1', 'MONO.tone@8=2']);
+const arp = (c) => runCycle(compile(c), { bar: 1, rot: {}, bpm: () => 120, setBpm() {}, log() {} }).events.map((e) => `${e.opts.chord}:${e.opts.one}`);
+ok('arp: a note per hit, from the first note on each chord', arp("chords('Am C', { arp: 'up', rhythm: 'x . x x' })"), ['Am:0', 'Am:1', 'Am:2', 'C:0', 'C:1', 'C:2']);
+ok('arp: eighths without a rhythm', arp("chords('Am', { arp: true })").length, 8);
+ok('arp: the order', ['up', 'down', 'updown'].map((o) => [0, 1, 2, 3, 4, 5, 6].map((k) => arpNote(k, 4, o)).join('')), ['0123012', '3210321', '0123210']);
+ok('mix low', runCycle(compile("mix('PAD', { low: 300 })"), { bar: 1, rot: {}, bpm: () => 120, setBpm() {}, log() {} }).events.map((e) => `${e.key}=${e.val}`), ['MIX.PAD.LOW=300']);
+for (const bad of ["mix('SUB', { low: 90 })", "chords('Am', { arp: 'sideways' })"]) { let m = null; try { run(bad); } catch (e) { m = e.message; } ok('refused: ' + bad, !!m, true); }
+// every bass note of the break presets is a note of the chord it plays under (it was tuned to the drum sample: a low Ab under F)
+{
+  const bad = [];
+  for (const name of ['NIGHT BUS 170', 'SUGAR DRILL', 'BEDROOM MACHINE', 'LULLABY CORE', 'BREAK SURGERY', 'HYMN SHREDDER']) {
+    const p = PRESETS.find((q) => q.name === name), ev = runCycle(compile(p.code), { bar: 1, rot: {}, bpm: () => 170, setBpm() {}, log() {} }).events, ch = ev.filter((e) => e.target === 'PAD');
+    let n = 0;
+    for (const e of ev) if (e.target === 'SUB') {
+      const c = parseChord(ch.filter((x) => x.pos <= e.pos + 0.01).pop()?.opts.chord || ch[0].opts.chord), m = Math.round(69 + 12 * Math.log2((e.opts.hz || 1) / 440)) + e.opts.pitch, rel = (((m - c.root) % 12) + 12) % 12;
+      n++; if (!e.opts.hz || !(rel === 7 || c.iv.some((i) => i % 12 === rel))) bad.push(`${name}@${e.pos}`);
+    }
+    if (!n) bad.push(name + ': no bass');
+  }
+  ok('the bass is in tune with the chords in the break presets', bad, []);
+}
 ok('_ in a chord rhythm is a rest', run("chords('Am', { rhythm: 'x _ x .' })").length, 2);
 import('../src/ui/energy.js').then(({ gatesOf }) => ok('gates by name', gatesOf("const DRUMS = { energy: 0.45 }   // drums\nslices('k', { bars: 4, ...DRUMS })\nseq('SUB', kick, DRUMS)\nseq('HIT', 'x')").map((g) => `${g.line}:${g.lo}${g.def ? 'd' : ''}`), ['0:0.45d', '1:0.45', '2:0.45']));
 import('../src/ui/energy.js').then(({ gatesOf }) => ok('gates in the code', gatesOf("seq('HIT','x', { energy: 0.4 })\nchords('Am', { energy: [0, 0.3] })   // pads\n// { energy: 0.9 } a comment"), [{ line: 0, lo: 0.4, hi: 1 }, { line: 1, lo: 0, hi: 0.3 }]));

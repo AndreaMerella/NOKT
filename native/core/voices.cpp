@@ -377,9 +377,16 @@ void Pad::trigger(int64_t atS, const Opts& o, const Drift& dr) {
   int si = -1; for (int i = 0; i < 5; i++) if (st == kPadStyles[i]) si = i;
   if (si < 0) throw std::runtime_error("no chord style \"" + st + "\" — try pad keys stab glass choir");
   const double t = atS / sr_, dur = std::max(0.05, o.dur), vel = o.vel, tr = o.pitch;
-  const std::vector<int> notes = voice(ch.root, ch.iv, o.oct != -999 ? o.oct : int(std::lround(oct)));
-  const int n = int(notes.size());
-  for (int i = 0; i < n; i++) {
+  std::vector<int> notes = voice(ch.root, ch.iv, o.oct != -999 ? o.oct : int(std::lround(oct)));
+  if (o.one >= 0) {   // arp: one note of the chord at a time (arpNote in pad.js)
+    const int m = int(notes.size()); int q = o.one % m;
+    if (o.arp == "down") q = m - 1 - q;
+    else if (o.arp == "updown" && m > 1) { q = o.one % (2 * m - 2); if (q >= m) q = 2 * m - 2 - q; }
+    notes = {notes[size_t(q)]};
+  }
+  const int cnt = int(notes.size()), n = o.one >= 0 ? 2 : cnt;   // n: how many share the level
+  for (int i = 0; i < cnt; i++) {
+    const int side = o.one >= 0 ? o.one : i;
     const double tt = t + (si == 1 ? i * 0.006 : 0), f = midiToFreq(notes[i] + tr) * std::pow(2.0, dr.cents() / 1200);
     const double a = o.attack >= 0 ? o.attack : (si == 0 || si == 4 ? attack : si == 1 ? 0.004 : 0.002);
     // a new strike of a note damps the one still ringing (as pad.js): crossfaded over the new attack, so held
@@ -396,7 +403,7 @@ void Pad::trigger(int64_t atS, const Opts& o, const Drift& dr) {
     const double rel = o.release >= 0 ? o.release : release;
     const double peak = vel * 0.5 / std::sqrt(double(n)), end = tt + dur;
     x.start = int64_t(tt * sr_); x.stop = int64_t((end + rel * 1.5 + 0.1) * sr_);
-    const double pan = (i % 2 ? 1 : -1) * width * 0.5, px = (pan + 1) / 2;
+    const double pan = (side % 2 ? 1 : -1) * width * 0.5, px = (pan + 1) / 2;
     x.gL = std::cos(px * PI / 2); x.gR = std::sin(px * PI / 2);
     const double c = clampv((o.cut >= 0 ? o.cut : cut) * (0.7 + vel * 0.4), 120.0, 16000.0);
     const double det = width * 14;

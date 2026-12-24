@@ -77,7 +77,7 @@ class Pad {
   void define(Params& p);
   void prepare(double sr) { sr_ = sr; volS_.init(vol); }
   // throws std::runtime_error with a friendly message on a bad chord/style
-  struct Opts { std::string chord, style; int oct = -999; double dur = 1; float vel = 0.8f, pitch = 0; bool bass = false; float cut = -1, attack = -1, release = -1; };
+  struct Opts { std::string chord, style, arp; int one = -1; int oct = -999; double dur = 1; float vel = 0.8f, pitch = 0; bool bass = false; float cut = -1, attack = -1, release = -1; };
   void trigger(int64_t at, const Opts& o, const Drift& d);
   static void check(const std::string& chord);
   void render(int64_t t0, int n, float* L, float* R);

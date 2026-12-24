@@ -332,6 +332,7 @@ void Engine::dispatch(const Event& ev, int64_t at, double dur) {
   if (tg == "PAD") {
     Pad::Opts p; p.chord = o.str("chord"); p.style = o.str("style"); p.oct = o.has("oct") ? int(o.num("oct", 4)) : -999;
     p.dur = d; p.vel = float(o.num("vel", 0.8)); p.pitch = float(o.num("pitch", 0)); p.bass = o.truthy("bass");
+    if (o.has("one")) { p.one = std::max(0, int(std::lround(o.num("one", 0)))); p.arp = o.str("arp"); }
     p.cut = float(o.num("cut", -1)); p.attack = float(o.num("attack", -1)); p.release = float(o.num("release", -1));
     try { pad_.trigger(at, p, drift_); flash[N_PAD]++; } catch (const std::exception& e) { warnOnce(e.what()); }
     return;

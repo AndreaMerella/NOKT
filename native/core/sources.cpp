@@ -77,7 +77,8 @@ void brk(Rng& r, Buf& d) {
   const double st = 0.125 * SR; const long n = long(d.size());
   auto hit = [&](long a, const std::function<double(double)>& fn, long len) { for (long j = 0; j < len && a + j < n; j++) d[a + j] += float(fn(j / SR)); };
   auto kick = [&](long a) { hit(a, [](double t) { return std::sin(TAU * (45 * t + (105.0 / 22) * (1 - std::exp(-t * 22)))) * std::exp(-t * 7) * 0.95; }, long(SR * 0.4)); };
-  auto snare = [&](long a, double g) { hit(a, [&](double t) { return (r.bi() * 0.7 + std::sin(TAU * 190 * t) * 0.5) * std::exp(-t * 18) * g; }, long(SR * 0.25)); };
+  double sm = 0;   // the snare's crack (as archaeology.js)
+  auto snare = [&](long a, double g) { hit(a, [&](double t) { const double x = r.bi(); sm += 0.32 * (x - sm); return (x * 0.45 + sm * 1.1 + std::sin(TAU * 190 * t) * 0.5) * std::exp(-t * 18) * g; }, long(SR * 0.25)); };
   double hp = 0;
   auto hat = [&](long a, double g, bool open) { hit(a, [&](double t) { const double x = r.bi(), y = x - hp; hp = x; return y * std::exp(-t * (open ? 14 : 60)) * 0.35 * g; }, long(SR * (open ? 0.25 : 0.06))); };
   std::vector<int> kicks = {0, 10, 16, 26}; kicks.push_back(r() < 0.5 ? 7 : 23);
@@ -95,8 +96,8 @@ void jungle(Rng& r, Buf& d) {
   const double st = 60.0 / 136 / 4 * SR; const long n = long(d.size());
   auto hit = [&](long a, const std::function<double(double)>& fn, long len) { for (long j = 0; j < len && a + j < n; j++) d[a + j] += float(fn(j / SR)); };
   auto kick = [&](long a, double g) { hit(a, [g](double t) { return (std::sin(TAU * (58 * t + (140.0 / 40) * (1 - std::exp(-t * 40)))) * std::exp(-t * 16) + (t < 0.0015 ? 0.4 : 0)) * 0.95 * g; }, long(SR * 0.22)); };
-  double sp = 0;
-  auto snare = [&](long a, double g) { hit(a, [&](double t) { const double x = r.bi(), y = x - sp * 0.85; sp = x;
+  double sp = 0, sm = 0;   // the wires, and the crack (as archaeology.js)
+  auto snare = [&](long a, double g) { hit(a, [&](double t) { const double x = r.bi(); sm += 0.32 * (x - sm); const double y = (x - sp * 0.85) * 0.6 + sm * 1.1; sp = x;
     const double body = std::sin(TAU * 196 * t) * 0.6 + std::sin(TAU * 362 * t + 1) * 0.25 + std::sin(TAU * 524 * t) * 0.12;
     return std::tanh((body * std::exp(-t * 26) + y * 0.9 * std::exp(-t * 11)) * 1.7) * 0.78 * g; }, long(SR * 0.3)); };
   static const double RF[6] = {3120, 4307, 5280, 6421, 7533, 9017};

@@ -36,6 +36,13 @@ export function parseChord(name) {
   return { root, iv: Q[q], bass: m[4] ? pc(m[4][0], m[4][1]) : root };
 }
 
+// arp: which note of a chord of n the k-th strike plays (mirrored in native Pad::trigger)
+export function arpNote(k, n, arp) {
+  if (arp === 'down') return n - 1 - (k % n);
+  if (arp === 'updown' && n > 1) { const p = k % (2 * n - 2); return p < n ? p : 2 * n - 2 - p; }
+  return k % n;
+}
+
 export function createPad(engine, params) {
   const c = engine.ctx;
   const out = c.createGain();
@@ -178,8 +185,8 @@ export function createPad(engine, params) {
       const style = String(o.style ?? STYLES[Math.round(S.style)]).toLowerCase();
       if (!STYLES.includes(style)) throw new Error(`no chord style "${style}" — try ${STYLES.join(' ')}`);
       const dur = Math.max(0.05, o.dur || 1), vel = o.vel ?? 0.8, tr = o.pitch || 0;
-      const notes = voice(ch, o.oct ?? Math.round(S.oct));
-      notes.forEach((m, i) => note(style, midiToFreq(m + tr) * Math.pow(2, engine.driftCents() / 1200), t + (style === 'keys' ? i * 0.006 : 0), dur, vel, i, notes.length, o, m * 1000 + Math.round(tr * 10)));
+      const all = voice(ch, o.oct ?? Math.round(S.oct)), notes = o.one != null ? [all[arpNote(Math.max(0, Math.round(o.one)), all.length, o.arp)]] : all;
+      notes.forEach((m, i) => note(style, midiToFreq(m + tr) * Math.pow(2, engine.driftCents() / 1200), t + (style === 'keys' ? i * 0.006 : 0), dur, vel, o.one != null ? Math.round(o.one) : i, o.one != null ? 2 : notes.length, o, m * 1000 + Math.round(tr * 10)));
       if (o.bass) bass((ch.bass + tr + 120) % 12, t, dur, vel);
     },
     check(name) { parseChord(name); },

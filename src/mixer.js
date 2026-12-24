@@ -1,7 +1,7 @@
 // The mixing desk (same params as the native app's MIXER, so mix() in the code sounds the same):
 //   voice → [strip: level · pan · mute/solo] → patch graph (the inserts) → OUT ┐
 //                  └─ sends (post-fader) → ROOM (reverb) / ECHO (1/8. ping-pong) ┴→ master chain → MASTER
-// Params: MIX.<CH>.LEVEL (dB) · .PAN · .MUTE · .SOLO · .ROOM · .ECHO
+// Params: MIX.<CH>.LEVEL (dB) · .PAN · .MUTE · .SOLO · .ROOM · .ECHO · .LOW (Hz: what lies below is cut; not on SUB)
 //         MIX.ROOM.LEVEL · MIX.ROOM.SIZE · MIX.ECHO.LEVEL · MIX.ECHO.FB · MIX.MASTER
 import { reverbNode, setReverb } from './dsp.js';
 
@@ -85,6 +85,8 @@ export class Mixer {
     // mix('SUB', { duck: 0.5 }): how far the melodic channels dip under each kick (0 = not at all)
     if (id === 'SUB') P.define('MIX.SUB.DUCK', { get: () => this.v.duck, set: (x) => { this.v.duck = x; }, min: 0, max: 0.9, def: 0.35 });
     def('LEVEL', -60, 6, 0); def('PAN', -1, 1, defPan); def('MUTE', 0, 1, 0, 1); def('SOLO', 0, 1, 0, 1); def('ROOM', 0, 1, 0); def('ECHO', 0, 1, 0);
+    // mix('PAD', { low: 250 }): the channel starts at 250 Hz and leaves what is below to the others
+    if (s.hp) P.define(k + 'LOW', { get: () => s.hp.frequency.value, set: (x) => { s.hp.frequency.value = x; }, min: 20, max: 2000, def: cl.hp, log: true });
     this._apply();
     return s.pan_;
   }

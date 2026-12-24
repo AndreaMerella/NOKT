@@ -25,9 +25,11 @@
 // chords('Am9 Fmaj7 - G', { style: 'pad', bars: 1, rhythm: 'x . . x | ...' })
 //   one chord per bar (or per `bars`), '-' holds the previous chord one more slot.
 //   Without rhythm each chord is held; with rhythm it is re-struck on each hit.
+//   arp: 'up' | 'down' | 'updown' | 'random' plays its notes one at a time, on the rhythm (eighths if there is none).
 //
 // mix(channel, { level, pan, mute, solo, room, echo }, { over: bars })
 //   the mixing desk, from the score. channel: HIT SUB BAND GRAIN PAD · ROOM ECHO · MASTER
+//   low: a cut in Hz, what lies below it goes: mix('PAD', { low: 250 }) leaves the low end to the bass (not on SUB).
 //   level in dB (0 = as designed, -60 = off) · pan -1..1 · room/echo = send amounts 0..1
 //   ROOM also takes size (seconds), ECHO takes fb (0..0.85), MASTER takes level.
 //   A value written [from, to] glides across `over` bars (default 1):
@@ -74,6 +76,7 @@ export function keyHz(name) {
 }
 const TUNED = new Set(['SUB', 'BAND', 'MONO']);
 const rootPc = (name) => { const m = /^\s*([A-Ga-g])([#b]?)/.exec(String(name)); return m ? (NOTE[m[1].toUpperCase()] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12) % 12 : 0; };
+const ARPS = ['up', 'down', 'updown', 'random'];
 export const WOB_SHAPES = ['sine', 'down', 'up', 'square'];
 
 export function compile(code) {
@@ -82,12 +85,13 @@ export function compile(code) {
 }
 
 // mix() → MIX.* params (the same keys the MIXER shows)
-const MIX_KEYS = { level: 'LEVEL', pan: 'PAN', mute: 'MUTE', solo: 'SOLO', room: 'ROOM', echo: 'ECHO', size: 'SIZE', fb: 'FB' };
+const MIX_KEYS = { level: 'LEVEL', pan: 'PAN', mute: 'MUTE', solo: 'SOLO', room: 'ROOM', echo: 'ECHO', low: 'LOW', size: 'SIZE', fb: 'FB' };
 export function mixKey(channel, field) {
   const ch = String(channel).toUpperCase(), f = MIX_KEYS[String(field).toLowerCase()];
   if (!f) throw new Error(`mix: unknown setting "${field}" — use ${Object.keys(MIX_KEYS).join(' ')}`);
   if (ch === 'MASTER') { if (f !== 'LEVEL') throw new Error('mix: MASTER only takes level'); return 'MIX.MASTER'; }
   if ((ch === 'ROOM' || ch === 'ECHO') && !['LEVEL', 'SIZE', 'FB'].includes(f)) throw new Error(`mix: ${ch} takes level${ch === 'ROOM' ? ' and size' : ' and fb'}`);
+  if (f === 'LOW' && ch === 'SUB') throw new Error('mix: SUB has no low cut, it owns the low end');
   return `MIX.${ch}.${f}`;
 }
 
@@ -182,17 +186,20 @@ export function runCycle(fn, env) {
         if ('-_~'.includes(t)) { if (list.length) list[list.length - 1].n++; }
         else { if (env.checkChord) env.checkChord(t); list.push({ name: t, n: 1, hl: [psrc, m.index, t.length] }); }
       }
-      const per = Math.max(0.25, opts.bars || 1), rhythm = opts.rhythm ? parsePattern(opts.rhythm) : null;
-      const { rhythm: _r, bars: _b, once: _o, gate = rhythm ? 0.8 : 1, ...rest } = opts;
+      const per = Math.max(0.25, opts.bars || 1), arp = opts.arp ? String(opts.arp === true ? 'up' : opts.arp).toLowerCase() : null;
+      if (arp && !ARPS.includes(arp)) throw new Error(`chords: arp is one of ${ARPS.join(' ')}`);
+      const rhythm = opts.rhythm || arp ? parsePattern(opts.rhythm || 'x x x x x x x x') : null;
+      const { rhythm: _r, bars: _b, once: _o, arp: _a, gate = rhythm ? 0.8 : 1, ...rest } = opts;
       let pos = cur;
       const first = events.length;
       for (const c of list) {
         const span = c.n * per * 16;
         if (rhythm && rhythm.length) {
+          let k = 0;   // the arp starts again from its first note on every chord
           const len = 16 / rhythm.length;
           for (let b = 0; b < span; b += 16) rhythm.forEach((tk, i) => { const tok = tk && (tk.alt ? tk.alt[0] : tk.sub ? tk.sub[0] : tk);
             if (!tok || tok.tie || b + i * len >= span || Math.random() >= tok.prob) return;
-            events.push({ pos: pos + b + i * len, target: 'PAD', hl: c.hl, opts: { ...rest, chord: c.name, vel: tok.vel * (rest.vel ?? 1), pitch: tok.pitch + (rest.pitch || 0), steps: len * tok.ratchet ** -1 * gate * (rest.hold || 1) } });
+            events.push({ pos: pos + b + i * len, target: 'PAD', hl: c.hl, opts: { ...rest, chord: c.name, vel: tok.vel * (rest.vel ?? 1), pitch: tok.pitch + (rest.pitch || 0), steps: len * tok.ratchet ** -1 * gate * (rest.hold || 1), ...(arp ? { arp: arp === 'random' ? 'up' : arp, one: arp === 'random' ? Math.floor(Math.random() * 60) : k++ } : {}) } });
           });
         } else events.push({ pos, target: 'PAD', hl: c.hl, opts: { vel: 0.8, ...rest, chord: c.name, steps: span * gate } });
         spans.push({ from: pos, to: pos + span, root: rootPc(c.name) });

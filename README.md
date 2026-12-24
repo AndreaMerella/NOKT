@@ -234,6 +234,7 @@ chords('Am9 Fmaj7 - G', { style: 'keys', bars: 1, rhythm: 'x . . x | . . x . | .
 | part | meaning |
 |---|---|
 | chord names | `C` `Am` `Fmaj7` `Dm7` `G7` `Cmaj9` `Am9` `G9` `C6` `Dsus2` `Gsus4` `7sus4` `Cadd9` `m11` `dim` `m7b5` `aug` `/bass` |
+| `arp` | the chord a note at a time, on the rhythm: `up` `down` `updown` `random` |
 | `-` | holds the previous chord for another slot |
 | `style` | `pad` · `keys` (FM electric piano) · `stab` · `glass` · `choir` |
 | `rhythm` | strikes each chord on a pattern instead of holding it |

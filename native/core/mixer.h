@@ -21,7 +21,7 @@ constexpr int kStrips = 6;  // HIT SUB BAND GRAIN PAD MONO (same order as the gr
 extern const char* const kStripNames[kStrips];
 
 struct Mixer {
-  struct Strip { float vol = 0, pan = 0, mute = 0, solo = 0, room = 0, echo = 0; Smooth gl, gr, sa, sb; };
+  struct Strip { float vol = 0, pan = 0, mute = 0, solo = 0, room = 0, echo = 0, low = 0; Smooth gl, gr, sa, sb; };
   std::array<Strip, kStrips> ch;
   float roomRet = 0, echoRet = 0, master = 0;     // dB
   float roomSize = 2.8f, echoFb = 0.38f;
