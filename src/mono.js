@@ -82,7 +82,8 @@ export function createMono(engine, params) {
     lp1.type = lp2.type = 'lowpass'; lp1.Q.value = 0; lp2.Q.value = P.res;
     // the filter envelope: from the cutoff up by env octaves in 4 ms, then down to a quarter of that over decay
     const cut = clamp(P.cut * Math.pow(2, S.tone + (vel - 0.85) * 0.8), 30, 16000);
-    const peak = clamp(cut * Math.pow(2, P.env + Math.max(0, vel - 1) * 4), 30, 18000)   // an accent (7!) opens it further, sus = clamp(cut * Math.pow(2, P.env * 0.25), 30, 18000);
+    const peak = clamp(cut * Math.pow(2, P.env + Math.max(0, vel - 1) * 4), 30, 18000);   // an accent (7!) opens it further
+    const sus = clamp(cut * Math.pow(2, P.env * 0.25), 30, 18000);
     for (const p of [lp1.frequency, lp2.frequency]) {
       p.setValueAtTime(cut, t); p.exponentialRampToValueAtTime(peak, t + 0.004);
       p.setTargetAtTime(sus, t + 0.004, Math.max(0.005, P.decay / 3));

@@ -512,20 +512,24 @@ Analysis analyze(const Buf& d, double sr) {
     fft(re, im);
     for (int b = 0; b < N / 2; b++) avg[b] += std::hypot(re[b], im[b]);
   }
-  struct C { double f, m; }; std::vector<C> cands;
+  const auto fine = [&](int b) {   // as fine() in archaeology.js
+    const double x = std::log(avg[b - 1] + 1e-12), y = std::log(avg[b] + 1e-12), z = std::log(avg[b + 1] + 1e-12), q = x - 2 * y + z;
+    return (b + (q < 0 ? clampv(0.5 * (x - z) / q, -0.5, 0.5) : 0.0)) * sr / N;
+  };
+  struct C { double f, m, t; }; std::vector<C> cands;
   for (int b = 3; b < N / 2 - 1; b++) {
     const double f = b * sr / N;
     if (f < 45 || f > 9000) continue;
-    if (avg[b] > avg[b - 1] && avg[b] >= avg[b + 1]) cands.push_back({f, avg[b]});
+    if (avg[b] > avg[b - 1] && avg[b] >= avg[b + 1]) cands.push_back({f, avg[b], fine(b)});
   }
   std::stable_sort(cands.begin(), cands.end(), [](const C& a, const C& b) { return a.m > b.m; });
-  std::vector<double> peaks;
+  std::vector<double> peaks, tuned;
   for (auto& c : cands) {
     if (peaks.size() >= 8) break;
-    if (std::all_of(peaks.begin(), peaks.end(), [&](double p) { return std::abs(std::log2(p / c.f)) > 1.0 / 6; })) peaks.push_back(c.f);
+    if (std::all_of(peaks.begin(), peaks.end(), [&](double p) { return std::abs(std::log2(p / c.f)) > 1.0 / 6; })) { peaks.push_back(c.f); tuned.push_back(c.t); }
   }
-  while (peaks.size() < 8) peaks.push_back(220 * std::pow(2, peaks.size()));
-  for (int i = 0; i < 8; i++) A.peaks[i] = float(peaks[i]);
+  while (peaks.size() < 8) { peaks.push_back(220 * std::pow(2, peaks.size())); tuned.push_back(peaks.back()); }
+  for (int i = 0; i < 8; i++) { A.peaks[i] = float(peaks[i]); A.tuned[i] = float(tuned[i]); }
   for (int i = 0; i < 160; i++) {
     const double f0 = 40 * std::pow(400, i / 160.0), f1 = 40 * std::pow(400, (i + 1) / 160.0);
     double m = 0; int c = 0;

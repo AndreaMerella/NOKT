@@ -101,6 +101,34 @@ export function normalize(d, peak = 0.9) {
   return d;
 }
 
+// Web Audio's biquad, run by hand (type 'highpass': q in dB · 'bandpass': plain Q), to hear a voice before it plays
+function biquad(type, f, q, sr) {
+  const w = (Math.PI * 2 * clamp(f, 10, sr * 0.49)) / sr, cw = Math.cos(w), sw = Math.sin(w), hp = type === 'highpass';
+  const al = sw / (2 * (hp ? Math.pow(10, q / 20) : Math.max(1e-4, q))), A0 = 1 + al;
+  const b0 = (hp ? (1 + cw) / 2 : al) / A0, b1 = (hp ? -(1 + cw) : 0) / A0, b2 = (hp ? (1 + cw) / 2 : -al) / A0, a1 = (-2 * cw) / A0, a2 = (1 - al) / A0;
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  return (x) => { const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; };
+}
+// How loud a note will be: the loudest 30 ms (RMS) of d read from `off` seconds at `rate`, through the filters [[type, f, q], …]
+// and the voice's envelope (atk, hold, len) with peak g. Mirrored in native voices.cpp (levelFor).
+export function noteLevel(d, dsr, sr, { off, rate, filters, g, atk, hold, len }) {
+  const fs = filters.map(([t, f, q]) => biquad(t, f, q, sr)), step = (rate * dsr) / sr;
+  const h = atk + Math.max(0, hold * (len - atk) - 0.004), n = Math.floor(Math.min(len, atk + 0.35 + 0.25 * hold) * sr), w = Math.max(1, Math.floor(0.03 * sr));
+  const kd = Math.pow(0.001 / g, 1 / Math.max(1, (len - h) * sr));
+  let e = 1, sum = 0, best = 0, pos = off * dsr;
+  for (let i = 0; i < n; i++, pos += step) {
+    const k = Math.floor(pos), fr = pos - k;
+    let s = (d[k] || 0) * (1 - fr) + (d[k + 1] || 0) * fr;
+    for (const f of fs) s = f(s);
+    const t = i / sr;
+    if (t > h) e *= kd;
+    const y = s * g * (t < atk ? t / atk : e);
+    sum += y * y;
+    if ((i + 1) % w === 0 || i === n - 1) { best = Math.max(best, sum); sum = 0; }
+  }
+  return Math.sqrt(best / w);
+}
+
 // 16-bit PCM WAV
 export function encodeWav(channels, sampleRate) {
   const nch = channels.length, len = channels[0].length;

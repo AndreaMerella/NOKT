@@ -219,7 +219,7 @@ Every voice also has `pitch`, `vol` and `◀ REV` (it plays its slice backwards 
 |---|---|---|
 | `HIT` | drum hit | transient slice, high-passed, snaps to detected onsets |
 | `SUB` | kick / bass | clean sine tuned to the source's low fundamental, plus its low-passed texture |
-| `BAND` | melody | slice through a resonant band at spectral peak `#0–7` (click the spectrum) |
+| `BAND` | melody | slice through a resonant band at spectral peak `#0–7` (click the spectrum). With `key('A')` or `{ key: 'A' }` it sings in that key, between 160 Hz and 1.3 kHz at the root |
 | `GRAIN` | texture / hats | windowed grains sprayed around the dig point |
 
 Drag on the waveform to move the selected voice's dig point. Drag any underlined value

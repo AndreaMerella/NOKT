@@ -69,13 +69,53 @@ Archaeology::Voice* Archaeology::alloc() {
 
 // a voice's envelope (as envelope() in archaeology.js): up in atk, held for hold × len, an exponential fall that ends at len.
 // At the defaults it is the envelope the voices always had. Returns when the sound is over (seconds).
-static double voiceEnv(Auto& g, double t, double peak, double atk, double hold, double len) {
+static double voiceEnv(Auto& g, double t, double peak, double atk, double hold, double len, double lvl = 1) {   // lvl: a raised note falls just as fast
   atk = std::max(0.0015, atk); len = std::max(len, atk + 0.01);
+  peak *= lvl;
   g.reset(0); g.set(0, t); g.lin(peak, t + atk);
   const double h = t + atk + std::max(0.0, hold * (len - atk) - 0.004);
   if (h > t + atk) g.set(peak, h);
-  g.exp(0.001, t + len);
+  g.exp(0.001 * lvl, t + len);
   return t + len;
+}
+
+// Even levels (levelFor() in archaeology.js computes the same): BAND is two narrow filters over one slice and HIT a high-passed
+// one, so when the slice holds little there the note all but vanished, up to 40 dB under the mix. The note is measured before it
+// plays (its loudest 30 ms, filters and envelope included) and a quiet one is raised to kLevel. A loud enough one is left alone.
+static const struct { double target, max; } kLevel[V_COUNT] = {{0.10, 8}, {0, 1}, {0.12, 100}, {0, 1}};
+// In a key(), BAND's root is the octave nearest its spectral peak, kept inside a melody's range (bandRoot() in archaeology.js):
+// lower, it sank into the SUB and under BAND's own low cut; higher, it whistled.
+static double bandRoot(double hz, double pk) {
+  double f = hz * std::pow(2.0, std::round(std::log2(pk / hz)));
+  while (f < 160) f *= 2;
+  while (f >= 1280) f /= 2;
+  return f;
+}
+double Archaeology::levelFor(int voice, double off, double step, double f, double g, double len) {
+  const V& p = v[voice];
+  const std::array<double, 9> key = {double(voice), off, step, f, g, len, p.q, p.atk + 10 * p.hold, p.rev >= 0.5f ? 1.0 : 0.0};
+  if (lvSmp_ != smp.get()) { lvSmp_ = smp.get(); for (auto& e : lv_) e.gain = 0; }
+  for (auto& e : lv_) if (e.gain > 0 && e.key == key) return e.gain;
+  Biquad a, b; const bool band = voice == V_BAND;
+  if (band) { a.set(Biquad::BP, f, p.q, sr_); b.set(Biquad::BP, f, p.q * 0.5, sr_); } else a.set(Biquad::HP, f, 1, sr_);
+  const std::vector<float>& d = p.rev >= 0.5f ? smp->rev : smp->d;
+  const double atk = std::max(0.0015, double(p.atk)), h = atk + std::max(0.0, p.hold * (len - atk) - 0.004);
+  const int n = int(std::min(len, atk + 0.35 + 0.25 * p.hold) * sr_), w = std::max(1, int(0.03 * sr_));
+  const double kd = std::pow(0.001 / g, 1 / std::max(1.0, (len - h) * sr_));
+  double e = 1, sum = 0, best = 0, pos = off * smp->sr;
+  for (int i = 0; i < n; i++, pos += step) {
+    const size_t k = size_t(pos); const float fr = float(pos - double(k));
+    float s = (k < d.size() ? d[k] : 0.f) * (1 - fr) + (k + 1 < d.size() ? d[k + 1] : 0.f) * fr;
+    s = a.process(s); if (band) s = b.process(s);
+    const double t = i / sr_;
+    if (t > h) e *= kd;
+    const double y = s * g * (t < atk ? t / atk : e);
+    sum += y * y;
+    if ((i + 1) % w == 0 || i == n - 1) { best = std::max(best, sum); sum = 0; }
+  }
+  const double rms = std::sqrt(best / w), gain = rms > 0 ? clampv(kLevel[voice].target / rms, 1.0, kLevel[voice].max) : 1.0;
+  Level& slot = lv_[lvNext_++ % lv_.size()]; slot.key = key; slot.gain = gain;
+  return gain;
 }
 
 void Archaeology::trigger(int voice, int64_t atS, const TrigOpts& o, const Drift& dr) {
@@ -84,6 +124,7 @@ void Archaeology::trigger(int voice, int64_t atS, const TrigOpts& o, const Drift
   const double D = smp->seconds(), t = atS / sr_;
   const double vel = o.vel < 0 ? 0.85 : o.vel;
   const double rate = std::pow(2.0, (dr.cents() + (p.pitch + o.pitch) * 100) / 1200);
+  const double rate0 = std::pow(2.0, (p.pitch + o.pitch) / 12);   // without the tape drift: what levelFor() measures
   const bool R = p.rev >= 0.5f;
   auto at = [&](double pos, double len) { return R ? clampv(D - pos * D - len, 0.0, D * 0.999) : pos * D * 0.999; };
   auto slice = [&](Voice& x, double offSec, double r) {
@@ -115,7 +156,8 @@ void Archaeology::trigger(int voice, int64_t atS, const TrigOpts& o, const Drift
     const double len = std::max(double(p.len), std::max(0.0015, double(p.atk)) + 0.01);
     Voice& x = *alloc(); slice(x, at(p.pos, len), rate);
     x.nf = 1; x.f[0].reset(); x.f[0].set(Biquad::HP, p.tone, 1, sr_);
-    const double end = voiceEnv(x.gain, t, vel * 0.95, p.atk, p.hold, p.len);
+    const double lvl = levelFor(V_HIT, at(p.pos, len), rate0 * smp->sr / sr_, p.tone, 0.95, len);
+    const double end = voiceEnv(x.gain, t, vel * 0.95, p.atk, p.hold, p.len, lvl);
     go(x, t, end + 0.03);
   } else if (voice == V_SUB && o.wobNote) {   // wob(): mirrors archaeology.js
     const double dur = std::max(0.03, o.dur > 0 ? o.dur : 0.25), bar = (o.step16 > 0 ? o.step16 : 0.11) * 16;
@@ -170,13 +212,17 @@ void Archaeology::trigger(int voice, int64_t atS, const TrigOpts& o, const Drift
     b.gain.reset(0.0001); b.gain.set(0.0001, t); b.gain.exp(vel * 0.5, t + std::max(0.006, atk)); b.gain.target(0.0001, std::max(t + atk, fall - p.len * 0.1), p.len * 0.2);
     go(b, t, fall + p.len * 1.2 + 0.05);
   } else if (voice == V_BAND) {
-    const double pk = smp->an.peaks[int(std::lround(p.peak)) % 8];   // key(): re-pitch so the peak lands on the root
-    const double kr = o.hz > 0 && pk > 0 ? o.hz * std::pow(2.0, std::round(std::log2(pk / o.hz))) / pk : 1.0;
+    const int pi = int(std::lround(p.peak)) % 8; const double pk = o.hz > 0 ? smp->an.tuned[pi] : smp->an.peaks[pi];   // key(): re-pitch so the peak lands on the root (bandRoot)
+    const double kr = o.hz > 0 && pk > 0 ? bandRoot(o.hz, pk) / pk : 1.0;
     const double f = clampv(pk * rate * kr, 30.0, 16000.0);
     const double len = std::max(double(p.len), std::max(0.0015, double(p.atk)) + 0.01);
-    Voice& x = *alloc(); slice(x, at(p.pos, len), rate * kr);
+    double off = at(p.pos, len);
+    if (kr > 1) off = std::min(off, std::max(0.0, D - len * rate0 * kr));   // sped up: start early enough not to run out of sample
+    Voice& x = *alloc(); slice(x, off, rate * kr);
     x.nf = 2; x.f[0].reset(); x.f[1].reset(); x.f[0].set(Biquad::BP, f, p.q, sr_); x.f[1].set(Biquad::BP, f, p.q * 0.5, sr_);
-    const double end = voiceEnv(x.gain, t, vel * (0.5 + std::sqrt(p.q) * 0.24), p.atk, p.hold, p.len);
+    const double g = 0.5 + std::sqrt(p.q) * 0.24;
+    const double lvl = levelFor(V_BAND, off, rate0 * kr * smp->sr / sr_, clampv(pk * rate0 * kr, 30.0, 16000.0), g, len);
+    const double end = voiceEnv(x.gain, t, vel * g, p.atk, p.hold, p.len, lvl);
     go(x, t, end + 0.03);
   } else {  // GRAIN
     const int n = int(std::lround(p.dens)); const double win = std::max(0.04, o.dur > 0 ? o.dur : 0.12), size = p.size;

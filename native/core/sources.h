@@ -11,6 +11,7 @@ struct Analysis {
   std::vector<float> onsets;  // 0..1 positions of the strongest attacks
   std::vector<float> loud;    // 0..1 positions louder than the median
   float peaks[8] = {};        // spectral peak frequencies (Hz)
+  float tuned[8] = {};        // the same peaks, placed between two FFT bins: BAND tunes itself by them in a key()
   float spec[160] = {};       // log-binned spectrum in dB, 40 Hz..16 kHz (for display)
 };
 

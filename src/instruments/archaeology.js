@@ -7,7 +7,7 @@
 //   SUB   looped low segment, pitched down, low-passed + driven
 //   BAND  slice pushed through a resonant band carved at a detected spectral peak
 //   GRAIN windowed micro-grains sprayed around a dig point
-import { rng, normalize, fft, HANN, clamp, driveCurve, encodeWav, audioSession } from '../dsp.js';
+import { rng, normalize, noteLevel, fft, HANN, clamp, driveCurve, encodeWav, audioSession } from '../dsp.js';
 import { dragValue, h } from '../ui/drag.js';
 import { chains } from '../chains.js';
 import { bank, RADIO_SR } from '../radio.js';
@@ -37,13 +37,26 @@ const gritCurve = (amt) => {
 // a voice's envelope on a gain: up in atk, held for hold × len, then an exponential fall that ends at len (or right after the
 // attack, if the attack is longer). At the defaults (atk 2–4 ms, hold 0) it is the envelope the voices always had.
 // Returns when the sound is over.
-function envelope(p, time, peak, v) {
+function envelope(p, time, peak, v, lvl = 1) {   // lvl: a raised note falls just as fast
   const atk = Math.max(0.0015, v.atk ?? 0.002), len = Math.max(v.len, atk + 0.01);
+  peak *= lvl;
   p.setValueAtTime(0, time); p.linearRampToValueAtTime(peak, time + atk);
   const hold = time + atk + Math.max(0, (v.hold || 0) * (len - atk) - 0.004);
   if (hold > time + atk) p.setValueAtTime(peak, hold);
-  p.exponentialRampToValueAtTime(0.001, time + len);
+  p.exponentialRampToValueAtTime(0.001 * lvl, time + len);
   return time + len;
+}
+// Even levels: BAND is two narrow filters over one slice and HIT a high-passed one, so when the slice holds little there the note
+// all but vanished, up to 40 dB under the mix. Each note is measured before it plays and a quiet one is raised to `target` (RMS),
+// by `max` at most. A loud enough one is left alone. Mirrored in native voices.cpp (kLevel).
+export const LEVEL = { HIT: { target: 0.10, max: 8 }, BAND: { target: 0.12, max: 100 } };
+// In a key(), BAND's root is the octave nearest its spectral peak, kept inside this range (Hz): lower, the melody sank into the SUB
+// and under BAND's own low cut (150 Hz, mixer.js); higher, it whistled. Mirrored in native voices.cpp (bandRoot).
+export function bandRoot(hz, pk) {
+  let f = hz * Math.pow(2, Math.round(Math.log2(pk / hz)));
+  while (f < 160) f *= 2;
+  while (f >= 1280) f /= 2;
+  return f;
 }
 const SLICE_SEC = { break: 0.125, jungle: 60 / 136 / 4 };
 const TAU = Math.PI * 2;
@@ -468,16 +481,18 @@ function analyze(buf) {
     for (let b = 0; b < N / 2; b++) avg[b] += Math.hypot(re[b], im[b]);
   }
   const hz = (b) => (b * sr) / N;
+  // where a peak really is, between two bins (a bin is 11 Hz: more than a semitone at 100 Hz): BAND tunes itself by it in a key()
+  const fine = (b) => { const [x, y, z] = [avg[b - 1], avg[b], avg[b + 1]].map((v) => Math.log(v + 1e-12)), q = x - 2 * y + z; return hz(b + (q < 0 ? clamp((0.5 * (x - z)) / q, -0.5, 0.5) : 0)); };
   const cands = [];
   for (let b = 3; b < N / 2 - 1; b++) {
     const f = hz(b);
     if (f < 45 || f > 9000) continue;
-    if (avg[b] > avg[b - 1] && avg[b] >= avg[b + 1]) cands.push({ f, m: avg[b] });
+    if (avg[b] > avg[b - 1] && avg[b] >= avg[b + 1]) cands.push({ f, m: avg[b], t: fine(b) });
   }
   cands.sort((a, b) => b.m - a.m);
   const peaks = [];
   for (const c of cands) { if (peaks.length >= 8) break; if (peaks.every((p) => Math.abs(Math.log2(p.f / c.f)) > 1 / 6)) peaks.push(c); }
-  while (peaks.length < 8) peaks.push({ f: 220 * 2 ** peaks.length, m: 0 });
+  while (peaks.length < 8) peaks.push({ f: 220 * 2 ** peaks.length, m: 0, t: 220 * 2 ** peaks.length });
   // log-binned spectrum for display (40 Hz .. 16 kHz)
   const spec = new Float32Array(160);
   for (let i = 0; i < 160; i++) {
@@ -514,7 +529,7 @@ chords('Am9 Fmaj7 Cmaj9 G6', { style: 'pad', bars: 2 })   // the harmony
 seq('SUB',   'X . . . | . . . . | . . X . | . . . .')      // kick / sub
 seq('HIT',   '. . . . | X . . . | . . . . | X . x*3 .')    // snare-ish slice
 seq('GRAIN', 'x x x | x x x | x x x | x x*3 x')            // triplet texture
-seq('BAND',  '0 . . . | 7 . . . | . 3 . . | 10 . . .')     // melody from the sample's own notes
+seq('BAND',  '0 . . . | 7 . . . | . 3 . . | 10 . . .', { key: 'A' })   // a melody sung by the sample, in the key of the chords
 
 every(4, () => set('BAND.peak', choose([0, 1, 2])))
 rule('nudge', { every: 2, target: 'FILT.cut', range: [800, 6000] })
@@ -631,11 +646,26 @@ class Archaeology {
   }
 
   // ---------- sound ----------
+  // how much to raise a HIT or BAND note its slice left too quiet (measured once per note, then remembered)
+  levelFor(voice, off, rate, filters, g) {
+    const v = this.v[voice], atk = Math.max(0.0015, v.atk ?? 0.002), len = Math.max(v.len, atk + 0.01), hold = v.hold || 0, R = v.rev >= 0.5 && this.bufR;
+    if (this._lvBuf !== this.buf) { this._lvBuf = this.buf; this._lv = new Map(); }
+    const key = [voice, off, rate, filters, g, atk, hold, len, !!R].join();
+    let gain = this._lv.get(key);
+    if (gain == null) {
+      const b = R ? this.bufR : this.buf, L = LEVEL[voice], rms = noteLevel(b.getChannelData(0), b.sampleRate, this.c.sampleRate, { off, rate, filters, g, atk, hold, len });
+      gain = rms > 0 ? clamp(L.target / rms, 1, L.max) : 1;
+      if (this._lv.size >= 256) this._lv.clear();
+      this._lv.set(key, gain);
+    }
+    return gain;
+  }
   trigger(voice, time, o = {}) {
     const v = this.v[voice], buf = this.buf; if (!v || !buf) return;
     const c = this.c, D = buf.duration; let out = this.outputs[voice];
     const vel = o.vel ?? 0.85;
     const rate = Math.pow(2, (this.e.driftCents() + (v.pitch + (o.pitch || 0)) * 100) / 1200);
+    const rate0 = Math.pow(2, (v.pitch + (o.pitch || 0)) / 12);   // without the tape drift: what levelFor() measures
     const R = v.rev >= 0.5 && this.bufR;
     const src = (r = rate) => { const s = c.createBufferSource(); s.buffer = R ? this.bufR : buf; s.playbackRate.value = r; return s; };
     // where a slice starts: mirrored when the voice plays reversed, so it digs the same spot
@@ -666,8 +696,9 @@ class Archaeology {
       s.connect(hp).connect(g).connect(out); s.start(time, off); s.stop(time + gate + 0.01);
     } else if (voice === 'HIT') {
       const s = src(), hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = v.tone;
-      const end = envelope(g.gain, time, vel * 0.95, v);
-      s.connect(hp).connect(g).connect(out); s.start(time, at(v.pos, end - time)); s.stop(end + 0.03);
+      const off = at(v.pos, Math.max(v.len, Math.max(0.0015, v.atk ?? 0.002) + 0.01));
+      const end = envelope(g.gain, time, vel * 0.95, v, this.levelFor('HIT', off, rate0, [['highpass', v.tone, 1]], 0.95));
+      s.connect(hp).connect(g).connect(out); s.start(time, off); s.stop(end + 0.03);
     } else if (voice === 'SUB' && o.wob != null) {
       // wob(): a clean sine sub under a driven saw that goes through a resonant low-pass that opens and closes o.wob times per bar,
       // restarting with the note (mirrored in native voices.cpp)
@@ -728,13 +759,15 @@ class Archaeology {
       g.gain.setTargetAtTime(0.0001, Math.max(time + atk, fall - v.len * 0.1), v.len * 0.2);
       s.connect(lp).connect(ws).connect(g).connect(out); s.start(time, s.loopStart); s.stop(fall + v.len * 1.2 + 0.05);
     } else if (voice === 'BAND') {
-      // in a key(): the slice is re-pitched so its spectral peak lands on the key's root (nearest octave)
-      const pk = this.an.peaks[Math.round(v.peak) % 8].f, kr = o.hz ? o.hz * Math.pow(2, Math.round(Math.log2(pk / o.hz))) / pk : 1;
+      // in a key(): the slice is re-pitched so its spectral peak lands on the key's root (bandRoot)
+      const peak = this.an.peaks[Math.round(v.peak) % 8], pk = o.hz ? peak.t : peak.f, kr = o.hz ? bandRoot(o.hz, pk) / pk : 1;
       const f = clamp(pk * rate * kr, 30, 16000);
       const s = src(rate * kr), b1 = c.createBiquadFilter(), b2 = c.createBiquadFilter();
       b1.type = b2.type = 'bandpass'; b1.frequency.value = b2.frequency.value = f; b1.Q.value = v.q; b2.Q.value = v.q * 0.5;
-      const end = envelope(g.gain, time, vel * (0.5 + Math.sqrt(v.q) * 0.24), v);
-      s.connect(b1).connect(b2).connect(g).connect(out); s.start(time, at(v.pos, end - time)); s.stop(end + 0.03);
+      const len = Math.max(v.len, Math.max(0.0015, v.atk ?? 0.002) + 0.01), off0 = at(v.pos, len);
+      const off = kr > 1 ? Math.min(off0, Math.max(0, D - len * rate0 * kr)) : off0, g0 = 0.5 + Math.sqrt(v.q) * 0.24, f0 = clamp(pk * rate0 * kr, 30, 16000);
+      const end = envelope(g.gain, time, vel * g0, v, this.levelFor('BAND', off, rate0 * kr, [['bandpass', f0, v.q], ['bandpass', f0, v.q * 0.5]], g0));
+      s.connect(b1).connect(b2).connect(g).connect(out); s.start(time, off); s.stop(end + 0.03);
     } else if (voice === 'GRAIN') {
       const n = Math.round(v.dens), win = Math.max(0.04, o.dur || 0.12), size = v.size;
       const curve = new Float32Array(HANN.length); for (let i = 0; i < curve.length; i++) curve[i] = HANN[i] * vel * 0.6;

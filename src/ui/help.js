@@ -174,7 +174,7 @@ Any other count is stretched across the bar — 10 steps against 16 makes a poly
 <table class="alpha who">
 <tr><td><code>SUB</code></td><td>kick / bass — a clean sub tuned to the source</td></tr>
 <tr><td><code>HIT</code></td><td>snare / percussion — a short slice of the source</td></tr>
-<tr><td><code>BAND</code></td><td>melody — the source sung through one resonant note</td></tr>
+<tr><td><code>BAND</code></td><td>melody — the source sung through one resonant note; <code>{ key: 'A' }</code> tunes it to your chords</td></tr>
 <tr><td><code>GRAIN</code></td><td>texture / hats — clouds of tiny pieces</td></tr>
 <tr><td><code>STUT</code></td><td>freezes and repeats whatever passes through the STUT effect</td></tr>
 <tr><td><code>chords()</code></td><td>the chord engine (the PAD node in the patch)</td></tr>

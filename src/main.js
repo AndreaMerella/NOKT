@@ -983,10 +983,10 @@ const ADD = [
     `chords('${chordAt(k, 0, 'm9')} ${chordAt(k, 8, 'maj7')} ${chordAt(k, 3, '')} ${chordAt(k, 10, '')}', { style: 'pad' })`,
     `chords('${chordAt(k, 0, 'm7')} ${chordAt(k, 5, 'm7')} ${chordAt(k, 10, '7')} ${chordAt(k, 3, 'maj7')}', { style: 'keys', rhythm: 'x . . x | . . x . | . x . . | x . . .' })`,
     `chords('${chordAt(k, 0, 'm9')} - ${chordAt(k, 8, 'maj9')} -', { style: 'choir', bars: 2 })   // - holds a chord`]],
-  ['MELODY', 'a melody sung from the sound', () => [
-    `seq('BAND', '0 . 3 . | 7 . . . | 5 . 3 . | 0 . . .')`,
-    `seq('BAND', '. . 7 . | . 10 . . | 12 . . 7 | . . 5 .', { bars: 2 })`,
-    `seq('BAND', '12 . 7 . | 3 . 7 . | 12 . 15 . | 10 . 7 .')`]],
+  ['MELODY', 'a melody sung from the sound', (k) => [
+    `seq('BAND', '0 . 3 . | 7 . . . | 5 . 3 . | 0 . . .', { key: '${k}' })`,
+    `seq('BAND', '. . 7 . | . 10 . . | 12 . . 7 | . . 5 .', { bars: 2, key: '${k}' })`,
+    `seq('BAND', '12 . 7 . | 3 . 7 . | 12 . 15 . | 10 . 7 .', { key: '${k}' })`]],
   ['BREAK', 'the source cut into 16 slices', () => [
     `slices('0 1 2 3 | 4 5 6 7 | 8 9 10 11 | 12 13 14 15')   // in order`,
     `slices('0 1 2 3 | 4 5 6 7 | 0 1 10 11 | 12 12*2 14 15')   // edited`,

@@ -63,6 +63,9 @@ class Archaeology {
     bool wob = false; double wT0 = 0, wCps = 0, wCut = 160, wRes = 6, wDepth = 0.75, wPre = 1, wGain = 1; int wk = 0, wShape = 0;
   };
   Voice* alloc();
+  double levelFor(int voice, double off, double step, double f, double g, double len);   // raises a HIT or BAND note its slice left too quiet
+  struct Level { std::array<double, 9> key{}; double gain = 0; };   // measured once per note, then remembered (no allocation: this is the audio thread)
+  std::array<Level, 64> lv_{}; const Sample* lvSmp_ = nullptr; size_t lvNext_ = 0;
   std::array<Voice, 320> pool_;
   std::array<Smooth, V_COUNT> vol_;
   double sr_ = 44100;
