@@ -2,6 +2,8 @@
 import { WORKLET_SRC } from './worklet.js';
 import { encodeWav, reverbNode, setReverb, driveCurve, audioSession } from './dsp.js';
 
+const LOW_TRIM = 0.75;   // the bass band against the rest (-2.5 dB)
+
 export class Engine {
   constructor() {
     // phones get a slightly bigger audio buffer: a busy screen (video, scrolling) can't break the sound up
@@ -23,9 +25,16 @@ export class Engine {
     this.reverb = reverbNode(c); setReverb(this.reverb, 3.6, 0.6, 0.025);
     this.revHP = c.createBiquadFilter(); this.revHP.type = 'highpass'; this.revHP.frequency.value = 320; // keep the low end and the low mids dry
     this.revLP = c.createBiquadFilter(); this.revLP.type = 'lowpass'; this.revLP.frequency.value = 6500;  // dark, soft tail
-    this.glue = c.createDynamicsCompressor();
-    this.glue.threshold.value = -16; this.glue.knee.value = 10; this.glue.ratio.value = 2.5;
-    this.glue.attack.value = 0.012; this.glue.release.value = 0.2;
+    // glue, in two bands split at 130 Hz: with one compressor for everything, each bass note turned the melodies down with it
+    // (2-8 dB). Now the bass is held by its own, and sits LOW_TRIM under. Mirrored in native fx.cpp (Master).
+    this.glue = c.createGain(); this.glueOut = c.createGain();
+    for (const [type, trim] of [['lowpass', LOW_TRIM], ['highpass', 1]]) {
+      const comp = c.createDynamicsCompressor(), g = c.createGain(); g.gain.value = trim;
+      comp.threshold.value = -16; comp.knee.value = 10; comp.ratio.value = 2.5; comp.attack.value = 0.012; comp.release.value = 0.2;
+      let n = this.glue;
+      for (let i = 0; i < 2; i++) { const f = c.createBiquadFilter(); f.type = type; f.frequency.value = 130; f.Q.value = -3.0103; n = n.connect(f); }   // two in a row: the bands add up flat
+      n.connect(comp).connect(g).connect(this.glueOut);
+    }
     this.limiter = c.createDynamicsCompressor();
     this.limiter.threshold.value = -2.5; this.limiter.knee.value = 0; this.limiter.ratio.value = 20;
     this.limiter.attack.value = 0.001; this.limiter.release.value = 0.12;
@@ -38,7 +47,7 @@ export class Engine {
     this.hp.connect(this.spaceSend).connect(this.reverb).connect(this.revHP).connect(this.revLP).connect(this.glue);
     // MASTER (the mixer's fader) sits before the limiter: turned up, it pushes into the limiter and never past full scale
     this.master = c.createGain();
-    this.glue.connect(this.master).connect(this.limiter).connect(this.out).connect(c.destination);
+    this.glueOut.connect(this.master).connect(this.limiter).connect(this.out).connect(c.destination);
     this.out.connect(this.analyser);
 
     // bass you can hear on a phone: its speaker makes almost nothing below ~150 Hz, so a sub at 50 Hz is silent.

@@ -220,6 +220,7 @@ void Limiter::process(float* L, float* R, int n) {
 }
 
 // ───────── MASTER ─────────
+static constexpr float kLowTrim = 0.75f;   // the bass band against the rest (LOW_TRIM in engine.js)
 void Master::prepare(double sr, int maxBlock) {
   sr_ = sr;
   for (int c = 0; c < 2; c++) {
@@ -228,7 +229,10 @@ void Master::prepare(double sr, int maxBlock) {
     rhp_[c].set(Biquad::HP, 320, 1, sr); rlp_[c].set(Biquad::LP, 6500, 1, sr);
   }
   room_.prepare(sr); room_.set(3.6, 0.6, 0.025);
-  glue_.prepare(sr); glue_.thr = -16; glue_.knee = 10; glue_.ratio = 2.5; glue_.atk = 0.012; glue_.rel = 0.2; glue_.makeup = 5;
+  // two bands: the bass is held by its own compressor and cannot turn the melodies down (as engine.js)
+  for (Comp* g : {&glue_, &glueLo_}) { g->prepare(sr); g->thr = -16; g->knee = 10; g->ratio = 2.5; g->atk = 0.012; g->rel = 0.2; g->makeup = 5; }
+  for (int c = 0; c < 2; c++) for (int k = 0; k < 2; k++) { xlo_[c][k] = Biquad{}; xhi_[c][k] = Biquad{}; xlo_[c][k].set(Biquad::LP, 130, -3.0103, sr); xhi_[c][k].set(Biquad::HP, 130, -3.0103, sr); }
+  loL_.assign(maxBlock, 0.f); loR_.assign(maxBlock, 0.f);
   lim_.prepare(sr);
   toneF_.init(18000); sendS_.init(space * 0.7);
   sl_.assign(maxBlock, 0.f); sr2_.assign(maxBlock, 0.f); rl_.assign(maxBlock, 0.f); rr_.assign(maxBlock, 0.f);
@@ -257,8 +261,13 @@ void Master::process(float* L, float* R, int n) {
     L[i] += rlp_[0].process(rhp_[0].process(rl_[i]));
     R[i] += rlp_[1].process(rhp_[1].process(rr_[i]));
   }
+  for (int i = 0; i < n; i++) {
+    loL_[i] = xlo_[0][1].process(xlo_[0][0].process(L[i])); loR_[i] = xlo_[1][1].process(xlo_[1][0].process(R[i]));
+    L[i] = xhi_[0][1].process(xhi_[0][0].process(L[i])); R[i] = xhi_[1][1].process(xhi_[1][0].process(R[i]));
+  }
+  glueLo_.process(loL_.data(), loR_.data(), n);
   glue_.process(L, R, n);
-  for (int i = 0; i < n; i++) { L[i] *= 0.9f; R[i] *= 0.9f; }
+  for (int i = 0; i < n; i++) { L[i] = (L[i] + loL_[i] * kLowTrim) * 0.9f; R[i] = (R[i] + loR_[i] * kLowTrim) * 0.9f; }
   lim_.ceiling = 0.97 / std::max(1.0, double(post));   // a boosted MASTER pushes into the limiter, never past full scale
   lim_.process(L, R, n);
   float pl = 0, pr = 0;

@@ -130,7 +130,8 @@ struct Master {
  private:
   double sr_ = 44100;
   Biquad hp_[2], clear_[2], tone_[2], shelf_[2], air_[2], rhp_[2], rlp_[2];
-  Reverb room_; Comp glue_; Limiter lim_;
+  Reverb room_; Comp glue_, glueLo_; Limiter lim_;
+  Biquad xlo_[2][2], xhi_[2][2]; std::vector<float> loL_, loR_;   // the glue's two bands, split at 130 Hz
   Smooth toneF_, sendS_;
   std::vector<float> sl_, sr2_, rl_, rr_;
   int toneCount_ = 0;

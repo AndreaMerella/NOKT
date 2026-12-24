@@ -38,10 +38,10 @@ export const SONGS = [
   S({
     name: 'LAST TRAIN', instrument: 'archaeology', inst: { source: { kind: 'jungle', seed: 3 } }, bpm: 170, drift: 0.05, space: 0.2,
     chains: { SUB: [], HIT: ['FILT', 'VERB'], GRAIN: ['STUT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['DLY', 'VERB'] },
-    params: { 'HIT.tone': 40, 'HIT.vol': 1, 'GRAIN.size': 0.07, 'GRAIN.spray': 0.12, 'GRAIN.dens': 2, 'GRAIN.vol': 0.6, 'STUT.len': 62,
-      'SUB.len': 1.2, 'SUB.vol': 1.4, 'SUB.cut': 90, 'VERB.mix': 0.18, 'VERB.size': 2.8, 'DLY.div': 3, 'DLY.fb': 0.4, 'DLY.wet': 0.28,
+    params: { 'MIX.HIT.LEVEL': 1, 'MIX.HIT.LOW': 90, 'MIX.BAND.LEVEL': 7, 'MIX.PAD.LOW': 200, 'MIX.PAD.LEVEL': 6, 'HIT.tone': 40, 'HIT.vol': 1, 'GRAIN.size': 0.07, 'GRAIN.spray': 0.12, 'GRAIN.dens': 2, 'GRAIN.vol': 0.6, 'STUT.len': 62,
+      'SUB.len': 1.2, 'SUB.vol': 0.72, 'SUB.cut': 90, 'VERB.mix': 0.18, 'VERB.size': 2.8, 'DLY.div': 3, 'DLY.fb': 0.4, 'DLY.wet': 0.28,
       'FILT.mode': 0, 'FILT.res': 1.5, 'FILT.lfo': 0, 'FILT.cut': 16000, 'BAND.q': 26, 'BAND.len': 0.7,
-      'PAD.style': 0, 'PAD.attack': 1.2, 'PAD.release': 2.8, 'PAD.cut': 1800, 'PAD.vol': 0.6, 'MIX.MASTER': 0.7 },
+      'PAD.style': 0, 'PAD.attack': 1.2, 'PAD.release': 2.8, 'PAD.cut': 2600, 'PAD.vol': 0.6, 'MIX.MASTER': -0.7 },
     code: `// LAST TRAIN — jungle: a filtered intro, a half-time switch, a break with bells, a rise and a last drop a tone higher.
 // Everything below can be changed while it plays: edit a line and press RUN (Ctrl+Enter).
 // The comments are only notes for you — delete them once you know what each line does.
@@ -144,15 +144,15 @@ if (part === 'drop' || part === 'drop2') {
   S({
     name: 'RIVER SOUND SYSTEM', instrument: 'archaeology', inst: { source: { kind: 'break', seed: 12 } }, bpm: 140, drift: 0.08, space: 0.3,
     chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['FILT', 'VERB'], PAD: ['FILT', 'VERB'] },
-    params: { 'HIT.tone': 60, 'HIT.vol': 1.1, 'SUB.len': 0.5, 'SUB.vol': 1.1, 'VERB.mix': 0.42, 'VERB.size': 4.2, 'VERB.damp': 0.6, 'DLY.div': 4, 'DLY.fb': 0.55, 'DLY.wet': 0.35,
-      'BAND.q': 22, 'BAND.len': 0.5, 'BAND.vol': 0.55, 'GRAIN.vol': 0.5, 'FILT.cut': 900, 'FILT.res': 2, 'FILT.lfo': 0.25, 'PAD.style': 0, 'PAD.cut': 900, 'PAD.attack': 2, 'PAD.release': 4, 'PAD.vol': 0.3,
-      'MIX.ECHO.FB': 0.6, 'MIX.MASTER': 1.5 },
+    params: { 'MIX.HIT.LEVEL': 4, 'MIX.BAND.LEVEL': 8, 'MIX.PAD.LOW': 200, 'MIX.PAD.LEVEL': 7, 'MIX.SUB.LEVEL': -4, 'HIT.tone': 60, 'HIT.vol': 1.1, 'SUB.len': 0.5, 'SUB.vol': 0.7, 'VERB.mix': 0.42, 'VERB.size': 4.2, 'VERB.damp': 0.6, 'DLY.div': 4, 'DLY.fb': 0.55, 'DLY.wet': 0.35,
+      'BAND.q': 22, 'BAND.len': 0.5, 'BAND.vol': 0.55, 'GRAIN.vol': 0.5, 'FILT.cut': 1800, 'FILT.res': 2, 'FILT.lfo': 0.25, 'PAD.style': 0, 'PAD.cut': 1800, 'PAD.attack': 2, 'PAD.release': 4, 'PAD.vol': 0.42,
+      'MIX.ECHO.FB': 0.6, 'MIX.MASTER': 3 },
     code: `// RIVER SOUND SYSTEM — deep 140: sub weight, a snare in a big room, a dub section and a last drop whose wobble changes shape.
 // Everything below can be changed while it plays: edit a line and press RUN (Ctrl+Enter).
 // The comments are only notes for you — delete them once you know what each line does.
 
 // ---- CONTROLS: change these first ----
-const WEIGHT = 0       // the sub's level in the drops, in dB (try -4 on small speakers, +2 on a system)
+const WEIGHT = -5      // the sub's level in the drops, in dB (-5 keeps the melody clear on any speaker; try 0 on a big system)
 const DOOR   = true    // true: the pads open slowly through a filter in the intro · false: open from the start
 const VOICES = true    // true: the numbers station talks in the intro, the break and the dub · false: no voices
 const SHAPES = ['sine', 'down', 'up', 'square']   // the wobble shapes the last drop turns through, 4 bars each

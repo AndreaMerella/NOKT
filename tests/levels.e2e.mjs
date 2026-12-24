@@ -62,7 +62,14 @@ const rows = await p.evaluate(async () => {
     const o = await c.startRendering(), e = (ch) => { const x = o.getChannelData(ch); let t = 0; for (let i = SR * 5; i < N; i++) t += x[i] ** 2; return t; };
     verb.push({ f, want, got: 10 * Math.log10((e(1) + e(2)) / 2 / e(0)) });
   }
-  return { rows: out, level: A.LEVEL, mono, verb };
+  // a loud bass note must not turn the melody down (one compressor over the whole mix did): a quiet 1 kHz tone, then 50 Hz joins it
+  const { Engine } = await import('/src/engine.js'), Real = window.AudioContext, off = new OfflineAudioContext(2, SR * 5, SR);
+  window.AudioContext = window.webkitAudioContext = function () { return off; };
+  const en = new Engine(); if (!en.bus) en.ensure?.(); window.AudioContext = Real;
+  for (const [f, g, t] of [[1000, 0.05, 0], [50, 0.5, 2.5]]) { const o = off.createOscillator(), v = off.createGain(); o.frequency.value = f; v.gain.value = g; o.connect(v).connect(en.bus); o.start(t); }
+  const mix = (await off.startRendering()).getChannelData(0), at = (t, f) => { let x = 0, y = 0; for (let i = 0; i < SR; i++) { const w = 2 * Math.PI * f * i / SR; x += mix[t * SR + i] * Math.cos(w); y += mix[t * SR + i] * Math.sin(w); } return 10 * Math.log10(x * x + y * y); };
+  const duck = { mel: at(4, 1000) - at(1, 1000), bass: at(4, 50) - at(1, 1000) };
+  return { rows: out, level: A.LEVEL, mono, verb, duck };
 });
 // the app: play GLITCH CHOIR and listen to what reaches the speakers
 const a = await b.newPage({ viewport: { width: 1280, height: 900 } });
@@ -97,6 +104,7 @@ bad = band.filter((r) => r.root < 160 || r.root >= 1280); ok(!bad.length, `BAND'
 bad = hit.filter((r) => r.rms < tH - 1.5 && r.gain < rows.level.HIT.max - 0.01); ok(!bad.length, `no HIT is quieter than its target, unless raised as far as it goes ${show(bad)}`);
 ok(rows.mono.every((m) => !m.err && m.rms > -30), `every MONO sound plays: ${rows.mono.map((m) => `${m.sound} ${m.err || m.rms.toFixed(0) + 'dB'}`).join(' · ')}`);
 ok(rows.verb.every((v) => Math.abs(v.got - v.want) < 1), `the reverb is within 1 dB of the plugin's: ${rows.verb.map((v) => `${v.f} Hz ${v.got.toFixed(1)} (${v.want})`).join(' · ')}`);
+ok(rows.duck.mel > -0.5 && rows.duck.bass > 6, `a bass note ${rows.duck.bass.toFixed(0)} dB over the melody turns it down by ${(-rows.duck.mel).toFixed(1)} dB (1.0 with one compressor over everything)`);
 ok(sub > -12, `GLITCH CHOIR's sub comes through FILT: ${sub.toFixed(1)} dB of the whole (it was -28 when FILT slept)`);
 if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify(rows.rows));
 console.log(fails ? `${fails} failed` : 'all passed'); process.exit(fails ? 1 : 0);
