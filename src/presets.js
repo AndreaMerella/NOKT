@@ -195,8 +195,8 @@ rule('rewire', { every: 8, prob: 0.4 })
   P({
     name: 'NIGHT BUS 170', genre: 'JUNGLE', instrument: 'archaeology', inst: { source: { kind: 'jungle', seed: 3 } }, bpm: 170, drift: 0.05, space: 0.2,
     chains: { SUB: [], HIT: [], GRAIN: ['STUT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['DLY', 'VERB'] },
-    params: { 'MIX.BAND.LOW': 400, 'MIX.PAD.BITE': 4, 'MIX.PAD.BODY': -4, 'MIX.HIT.AIR': -6, 'MIX.HIT.BITE': 6, 'MIX.HIT.BODY': -5, 'MIX.SUB.LEVEL': -3.5, 'MIX.BAND.LEVEL': 5, 'MIX.PAD.LEVEL': 5.5, 'MIX.MASTER': -3.1, 'HIT.tone': 40, 'MIX.HIT.LEVEL': 4, 'MIX.HIT.LOW': 130, 'MIX.PAD.LOW': 320, 'HIT.vol': 1, 'GRAIN.size': 0.07, 'GRAIN.spray': 0.12, 'GRAIN.dens': 2, 'STUT.len': 62,
-      'SUB.len': 0.6, 'SUB.vol': 0.8, 'SUB.cut': 90, 'VERB.mix': 0.16, 'VERB.size': 2.5, 'DLY.div': 3, 'DLY.fb': 0.35, 'DLY.wet': 0.25, 'PAD.style': 0, 'PAD.attack': 1, 'PAD.release': 2.5, 'PAD.cut': 3200, 'PAD.vol': 0.6 },
+    params: { 'MIX.BAND.LOW': 320, 'MIX.PAD.BITE': 2, 'MIX.PAD.BODY': -2, 'MIX.HIT.AIR': -3, 'MIX.HIT.BITE': 3, 'MIX.HIT.BODY': -2.5, 'MIX.SUB.LEVEL': -3.5, 'MIX.BAND.LEVEL': 1, 'MIX.PAD.LEVEL': 5.5, 'MIX.MASTER': -2.5, 'HIT.tone': 40, 'MIX.HIT.LEVEL': 3, 'MIX.HIT.LOW': 114, 'MIX.PAD.LOW': 290, 'HIT.vol': 1, 'GRAIN.size': 0.07, 'GRAIN.spray': 0.12, 'GRAIN.dens': 2, 'STUT.len': 62,
+      'SUB.len': 0.7, 'SUB.vol': 0.8, 'SUB.cut': 90, 'VERB.mix': 0.16, 'VERB.size': 2.5, 'DLY.div': 3, 'DLY.fb': 0.35, 'DLY.wet': 0.25, 'PAD.style': 0, 'PAD.attack': 1, 'PAD.release': 2.5, 'PAD.cut': 3200, 'PAD.vol': 0.6 },
     code: `// NIGHT BUS 170 — the break at 170, a deep rolling sub
 bpm(170)
 source('jungle', 3)
@@ -879,7 +879,7 @@ const G = {
 // the sources that are drums, a 16th to a slice (0 a kick, 2 a hat, 4 12 20 28 the snare in all of them)
 const DRUMS = ['break', 'jungle', ...Object.keys(KITS)], isDrums = (k) => DRUMS.includes(k);
 // the EQ of each kit in the break styles [body, bite, air], in dB: less boom next to the bass, more snare crack, less hiss
-const KIT_EQ = { jungle: [-5, 6, -6], break: [-3, 6, -2], dusty: [-3, 6, -4], funk: [-3, 6, -5], hands: [-5, 9, 5] };
+const KIT_EQ = { jungle: [-2.5, 3, -3], break: [-3, 6, -2], dusty: [-3, 6, -4], funk: [-3, 6, -5], hands: [-5, 9, 5] };
 const KIT_LEVEL = { garage: 4, jungle: 2, break: 5, steel: -1, machine: 1, dusty: 2 };   // dB, so each kit sits as loud as the others
 // the order the beats of a break are played in: the snare stays on 2 and 4, the kicks and what is between them move
 const ORDERS = [[0, 1, 2, 3, 4, 5, 6, 7], [0, 1, 2, 3, 4, 5, 6, 7], [0, 1, 2, 3, 0, 1, 6, 3], [0, 1, 4, 3, 2, 5, 6, 7], [4, 5, 2, 1, 4, 5, 0, 7], [0, 3, 6, 1, 0, 5, 2, 7]];
@@ -965,7 +965,7 @@ export function randomPatch(genre, keep = {}) {
     const fmt = (a) => a.slice(0, 16).join(' ') + ' | ' + a.slice(16).join(' ');
     const edit = () => { const a = ST.slice(); for (let i = 0; i < 32; i++) if (i % 16 >= 8 && chance((g.editRate || 0.15) * 2)) a[i] = pick([4, 12, 20, 0, 16]) + pick(g.rolls || ['', '*2']); return fmt(a); };
     Object.assign(params, { 'HIT.tone': 40, 'HIT.vol': 1.05, 'MIX.MONO.LOW': 300, 'MIX.SUB.LEVEL': -3, 'MIX.PAD.LEVEL': id === 'GARAGE' ? 4 : 3, 'SUB.vol': 0.78, 'SUB.cut': 90, 'SUB.len': r(0.6, 0.9), 'MIX.HIT.LEVEL': KIT_LEVEL[src] ?? 3, 'MIX.HIT.LOW': 105, 'MIX.PAD.LOW': 280, 'MIX.BAND.LOW': 350 });   // each in its own range
-    if (KIT_EQ[src] && id !== 'GARAGE') { const [body, bite, air] = KIT_EQ[src]; Object.assign(params, { 'MIX.HIT.BODY': body, 'MIX.HIT.BITE': bite, 'MIX.HIT.AIR': air, 'MIX.HIT.LOW': 130, 'MIX.PAD.LOW': 320, 'MIX.PAD.BITE': 4, 'MIX.BAND.LOW': 400 }); }
+    if (KIT_EQ[src] && id !== 'GARAGE') { const [body, bite, air] = KIT_EQ[src]; Object.assign(params, { 'MIX.HIT.BODY': body, 'MIX.HIT.BITE': bite, 'MIX.HIT.AIR': air, 'MIX.HIT.LOW': src === 'jungle' ? 114 : 130, 'MIX.PAD.LOW': 320, 'MIX.PAD.BITE': 4, 'MIX.BAND.LOW': 400 }); }
     if (g.liveCut) {
       add(`// the break: it runs whole, and the last beat of every two bars is cut into rolls`,
         `const order = '${ST.join(' ')}'.split(' ')`,

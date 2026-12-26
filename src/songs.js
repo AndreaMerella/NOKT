@@ -38,7 +38,7 @@ export const SONGS = [
   S({
     name: 'LAST TRAIN', instrument: 'archaeology', inst: { source: { kind: 'jungle', seed: 3 } }, bpm: 170, drift: 0.05, space: 0.2,
     chains: { SUB: [], HIT: ['FILT', 'VERB'], GRAIN: ['STUT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['DLY', 'VERB'] },
-    params: { 'MIX.PAD.BITE': 3, 'MIX.HIT.AIR': -6, 'MIX.HIT.BITE': 6, 'MIX.HIT.BODY': -5, 'MIX.HIT.LEVEL': 3, 'MIX.HIT.LOW': 130, 'MIX.BAND.LEVEL': 7, 'MIX.PAD.LOW': 320, 'MIX.PAD.LEVEL': 7, 'HIT.tone': 40, 'HIT.vol': 1, 'GRAIN.size': 0.07, 'GRAIN.spray': 0.12, 'GRAIN.dens': 2, 'GRAIN.vol': 0.6, 'STUT.len': 62,
+    params: { 'MIX.PAD.BITE': 1.5, 'MIX.HIT.AIR': -3, 'MIX.HIT.BITE': 3, 'MIX.HIT.BODY': -2.5, 'MIX.HIT.LEVEL': 2, 'MIX.HIT.LOW': 110, 'MIX.BAND.LEVEL': 7, 'MIX.PAD.LOW': 260, 'MIX.PAD.LEVEL': 7, 'HIT.tone': 40, 'HIT.vol': 1, 'GRAIN.size': 0.07, 'GRAIN.spray': 0.12, 'GRAIN.dens': 2, 'GRAIN.vol': 0.6, 'STUT.len': 62,
       'SUB.len': 1.2, 'SUB.vol': 0.46, 'SUB.cut': 90, 'VERB.mix': 0.18, 'VERB.size': 2.8, 'DLY.div': 3, 'DLY.fb': 0.4, 'DLY.wet': 0.28,
       'FILT.mode': 0, 'FILT.res': 1.5, 'FILT.lfo': 0, 'FILT.cut': 16000, 'BAND.q': 26, 'BAND.len': 0.7,
       'PAD.style': 0, 'PAD.attack': 1.2, 'PAD.release': 2.8, 'PAD.cut': 3200, 'PAD.vol': 0.6, 'MIX.MASTER': -1.5 },
