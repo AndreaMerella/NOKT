@@ -29,6 +29,8 @@
 //
 // mix(channel, { level, pan, mute, solo, room, echo }, { over: bars })
 //   the mixing desk, from the score. channel: HIT SUB BAND GRAIN PAD · ROOM ECHO · MASTER
+//   body · bite · air: a three-band EQ in dB, -12 to 12 (warmth or mud at 200 Hz · the crack at 2.2 kHz · the top from 8 kHz):
+//     mix('HIT', { body: -4, bite: 3 })
 //   low: a cut in Hz, what lies below it goes: mix('PAD', { low: 250 }) leaves the low end to the bass (not on SUB).
 //   level in dB (0 = as designed, -60 = off) · pan -1..1 · room/echo = send amounts 0..1
 //   ROOM also takes size (seconds), ECHO takes fb (0..0.85), MASTER takes level.
@@ -91,7 +93,7 @@ export function compile(code) {
 }
 
 // mix() → MIX.* params (the same keys the MIXER shows)
-const MIX_KEYS = { level: 'LEVEL', pan: 'PAN', mute: 'MUTE', solo: 'SOLO', room: 'ROOM', echo: 'ECHO', low: 'LOW', size: 'SIZE', fb: 'FB' };
+const MIX_KEYS = { level: 'LEVEL', pan: 'PAN', mute: 'MUTE', solo: 'SOLO', room: 'ROOM', echo: 'ECHO', low: 'LOW', body: 'BODY', bite: 'BITE', air: 'AIR', size: 'SIZE', fb: 'FB' };
 export function mixKey(channel, field) {
   const ch = String(channel).toUpperCase(), f = MIX_KEYS[String(field).toLowerCase()];
   if (!f) throw new Error(`mix: unknown setting "${field}" — use ${Object.keys(MIX_KEYS).join(' ')}`);

@@ -46,6 +46,7 @@ const arp = (c) => runCycle(compile(c), { bar: 1, rot: {}, bpm: () => 120, setBp
 ok('arp: a note per hit, from the first note on each chord', arp("chords('Am C', { arp: 'up', rhythm: 'x . x x' })"), ['Am:0', 'Am:1', 'Am:2', 'C:0', 'C:1', 'C:2']);
 ok('arp: eighths without a rhythm', arp("chords('Am', { arp: true })").length, 8);
 ok('arp: the order', ['up', 'down', 'updown'].map((o) => [0, 1, 2, 3, 4, 5, 6].map((k) => arpNote(k, 4, o)).join('')), ['0123012', '3210321', '0123210']);
+ok('mix EQ', runCycle(compile("mix('HIT', { body: -4, bite: 3, air: -2 })"), { bar: 1, rot: {}, bpm: () => 120, setBpm() {}, log() {} }).events.map((e) => `${e.key}=${e.val}`), ['MIX.HIT.BODY=-4', 'MIX.HIT.BITE=3', 'MIX.HIT.AIR=-2']);
 ok('mix low', runCycle(compile("mix('PAD', { low: 300 })"), { bar: 1, rot: {}, bpm: () => 120, setBpm() {}, log() {} }).events.map((e) => `${e.key}=${e.val}`), ['MIX.PAD.LOW=300']);
 for (const bad of ["mix('SUB', { low: 90 })", "chords('Am', { arp: 'sideways' })"]) { let m = null; try { run(bad); } catch (e) { m = e.message; } ok('refused: ' + bad, !!m, true); }
 // the drum kits: two bars of 16ths, a kick on 0, a hat on 2 and the snare on 4 12 20 28, so slices() patterns work with all of them

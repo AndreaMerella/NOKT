@@ -13,6 +13,11 @@ const char* const kStripNames[kStrips] = {"HIT", "SUB", "BAND", "GRAIN", "PAD", 
 // drive: tanh(k·x)/k then +1 dB — unity when quiet, rounds the peaks and adds harmonics (drums and sub)
 static const float kClean[kStrips][3] = {{50, 0, 1.4f}, {0, -3, 1.3f}, {150, 0, 0}, {220, 0, 0}, {35, 0, 0}, {30, 0, 0}};  // HIT SUB BAND GRAIN PAD MONO
 
+// the three-band EQ of every channel, in dB (same as EQ in src/mixer.js)
+struct EqBand { const char* name; Biquad::Type type; double hz, q; };
+static const EqBand kEq[3] = {{"BODY", Biquad::PEAK, 200, 0.8}, {"BITE", Biquad::PEAK, 2200, 0.7}, {"AIR", Biquad::HSHELF, 8000, 0}};
+void Mixer::setEq(int i, int b) { for (auto& f : eq_[i][b]) f.set(kEq[b].type, kEq[b].hz, kEq[b].q, sr_, ch[size_t(i)].eq[b]); }
+
 void Mixer::define(Params& P) {
   auto re = [this](float) { retarget(); };
   for (int i = 0; i < kStrips; i++) {
@@ -25,6 +30,7 @@ void Mixer::define(Params& P) {
     P.define(k + "SOLO", &s.solo, 0, 1, 0, 1, false, re);
     P.define(k + "ROOM", &s.room, 0, 1, 0, 0, false, re);
     P.define(k + "ECHO", &s.echo, 0, 1, 0, 0, false, re);
+    for (int b = 0; b < 3; b++) P.define(k + kEq[b].name, &s.eq[b], -12, 12, 0, 0, false, [this, i, b](float) { setEq(i, b); });
     // mix('PAD', { low: 250 }): the channel starts at 250 Hz and leaves what is below to the others (as mixer.js)
     if (kClean[i][0] > 0) P.define(k + "LOW", &s.low, 20, 2000, kClean[i][0], 0, true, [this, i](float v) { for (auto& f : cleanHp_[i]) f.set(Biquad::HP, v, 0, sr_); });
   }
@@ -41,6 +47,7 @@ void Mixer::prepare(double sr, int maxBlock) {
   sr_ = sr;
   for (int c = 0; c < kStrips; c++) {
     for (auto& f : cleanHp_[c]) { f = Biquad{}; if (kClean[c][0] > 0) f.set(Biquad::HP, ch[size_t(c)].low, 0, sr); }
+    for (int b = 0; b < 3; b++) { for (auto& f : eq_[c][b]) f = Biquad{}; setEq(c, b); }
     cleanTrim_[c] = std::pow(10.f, kClean[c][1] / 20.f);
   }
   for (auto* v : {&aL_, &aR_, &bL_, &bR_, &rL_, &rR_}) v->assign(size_t(maxBlock), 0.f);
@@ -92,6 +99,10 @@ void Mixer::strips(float* const* L, float* const* R, int n) {
         l[i] = std::tanh(k * std::clamp(l[i], -lim, lim)) / k * kDriveMakeup;
         r[i] = std::tanh(k * std::clamp(r[i], -lim, lim)) / k * kDriveMakeup;
       }
+    }
+    for (int b = 0; b < 3; b++) {
+      if (s.eq[b] == 0.f) { eq_[c][b][0].reset(); eq_[c][b][1].reset(); continue; }
+      for (int i = 0; i < n; i++) { l[i] = float(eq_[c][b][0].process(l[i])); r[i] = float(eq_[c][b][1].process(r[i])); }
     }
     for (int i = 0; i < n; i++) {
       const float gl = float(s.gl.next()), gr = float(s.gr.next()), ga = float(s.sa.next()), gb = float(s.sb.next());

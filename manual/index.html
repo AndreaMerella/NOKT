@@ -326,6 +326,8 @@ seq('SUB', 'X . . . | . . 0 . | . . . . | . 3 . -2', { follow: true })</code></p
 seq('MONO', '0 . 1 . | 2 . 3 . | 4 . 3 . | 2.5 . 2 .', { chord: true, key: 'A', sound: 'pluck' })</code></pre>
 <p><code>bpm(132, { swing: 0.3 })</code> plays every second 16th late, for a shuffled garage feel. Slices of a drum loop keep the timing they were played with.</p>
 <pre class="code"><code>wob('4 - 8 - | 8t - 16 -', { notes: '0 0 -2 3' })</code></pre>
+<p>Every channel has an EQ in <code>mix()</code>, in dB from -12 to 12: <code>body</code> is the warmth, or the mud, around 200 Hz; <code>bite</code> the crack and presence around 2.2 kHz; <code>air</code> the top from 8 kHz up. <code>low</code> cuts everything below a frequency in Hz. For a break over a deep bass:</p>
+<pre><code>mix('HIT', { low: 130, body: -4, bite: 5, air: -4 })</code></pre>
 <p>To change a number by feel, hold <kbd>Alt</kbd> and drag it up or down. The piece follows as you drag.</p>
 
 <figure class="shot" data-shot="how"><img src="shots/how.png" alt="HOW TO CODE: the guide and recipes"><figcaption><span class="ui">HOW TO CODE</span> opens a guide and the recipes next to your code.</figcaption></figure>

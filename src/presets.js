@@ -195,8 +195,8 @@ rule('rewire', { every: 8, prob: 0.4 })
   P({
     name: 'NIGHT BUS 170', genre: 'JUNGLE', instrument: 'archaeology', inst: { source: { kind: 'jungle', seed: 3 } }, bpm: 170, drift: 0.05, space: 0.2,
     chains: { SUB: [], HIT: [], GRAIN: ['STUT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['DLY', 'VERB'] },
-    params: { 'MIX.SUB.LEVEL': -3.5, 'MIX.BAND.LEVEL': 5, 'MIX.PAD.LEVEL': 5.5, 'MIX.MASTER': -1.9, 'HIT.tone': 40, 'MIX.HIT.LEVEL': 2, 'MIX.HIT.LOW': 100, 'MIX.PAD.LOW': 260, 'HIT.vol': 1, 'GRAIN.size': 0.07, 'GRAIN.spray': 0.12, 'GRAIN.dens': 2, 'STUT.len': 62,
-      'SUB.len': 0.8, 'SUB.vol': 0.8, 'SUB.cut': 90, 'VERB.mix': 0.16, 'VERB.size': 2.5, 'DLY.div': 3, 'DLY.fb': 0.35, 'DLY.wet': 0.25, 'PAD.style': 0, 'PAD.attack': 1, 'PAD.release': 2.5, 'PAD.cut': 3200, 'PAD.vol': 0.6 },
+    params: { 'MIX.BAND.LOW': 400, 'MIX.PAD.BITE': 4, 'MIX.PAD.BODY': -4, 'MIX.HIT.AIR': -6, 'MIX.HIT.BITE': 6, 'MIX.HIT.BODY': -5, 'MIX.SUB.LEVEL': -3.5, 'MIX.BAND.LEVEL': 5, 'MIX.PAD.LEVEL': 5.5, 'MIX.MASTER': -3.1, 'HIT.tone': 40, 'MIX.HIT.LEVEL': 4, 'MIX.HIT.LOW': 130, 'MIX.PAD.LOW': 320, 'HIT.vol': 1, 'GRAIN.size': 0.07, 'GRAIN.spray': 0.12, 'GRAIN.dens': 2, 'STUT.len': 62,
+      'SUB.len': 0.6, 'SUB.vol': 0.8, 'SUB.cut': 90, 'VERB.mix': 0.16, 'VERB.size': 2.5, 'DLY.div': 3, 'DLY.fb': 0.35, 'DLY.wet': 0.25, 'PAD.style': 0, 'PAD.attack': 1, 'PAD.release': 2.5, 'PAD.cut': 3200, 'PAD.vol': 0.6 },
     code: `// NIGHT BUS 170 — the break at 170, a deep rolling sub
 bpm(170)
 source('jungle', 3)
@@ -208,14 +208,14 @@ const edit     = '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 2
 slices(choose([straight, straight, straight, edit]), { bars: 2 })   // 16ths of the break; 12 = snare
 
 seq('SUB',   '0 . . . | . . . . | . . 0 . | . . 7 .', { follow: true })   // follow: the bass moves with the chords
-seq('BAND',  '. . . . | . . 4 . | . . 5 . | 4 . 3 . | . . . . | . . 2 . | . . 2.5 . | 3 . . .', { chord: true, bars: 4, key: 'F' })   // a slow tune over the fast break
+seq('BAND',  '. . . . | . . 4 . | . . 5 . | 4 . 3 . | . . . . | . . 2 . | . . 2.5 . | 3 . . .', { chord: true, bars: 4, key: 'F', pitch: 12 })   // a slow tune over the fast break
 `,
   }),
   P({
     name: 'DUB SIREN', genre: 'JUNGLE', instrument: 'archaeology', inst: { source: { kind: 'funk', seed: 12, fx: [] } }, bpm: 166, drift: 0.1, space: 0.28,
     chains: { SUB: [], HIT: [], GRAIN: ['FILT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['CHOP', 'DLY', 'VERB'] },
-    params: { 'MIX.SUB.LEVEL': -5, 'MIX.BAND.LEVEL': 7, 'MIX.PAD.LEVEL': 10, 'MIX.MASTER': -1.8, 'HIT.tone': 40, 'MIX.HIT.LEVEL': 2, 'MIX.HIT.LOW': 100, 'MIX.PAD.LOW': 260, 'HIT.vol': 1, 'SUB.len': 0.8, 'SUB.vol': 0.8, 'SUB.cut': 90, 'GRAIN.size': 0.08, 'GRAIN.dens': 2, 'FILT.mode': 2, 'FILT.cut': 1400, 'FILT.res': 3, 'FILT.lfo': 0.4,
-      'DLY.div': 2, 'DLY.fb': 0.6, 'DLY.wet': 0.4, 'VERB.mix': 0.3, 'VERB.size': 5, 'CHOP.div': 0, 'CHOP.depth': 0.5, 'BAND.q': 35, 'BAND.len': 0.5, 'PAD.style': 2, 'PAD.cut': 3000, 'PAD.vol': 0.55 },
+    params: { 'MIX.BAND.LOW': 400, 'MIX.PAD.BITE': 4, 'MIX.HIT.AIR': -4, 'MIX.HIT.BITE': 6, 'MIX.HIT.BODY': -2, 'MIX.SUB.LEVEL': -5, 'MIX.BAND.LEVEL': 4, 'MIX.PAD.LEVEL': 6, 'MIX.MASTER': -1.8, 'HIT.tone': 40, 'MIX.HIT.LEVEL': 4, 'MIX.HIT.LOW': 130, 'MIX.PAD.LOW': 320, 'HIT.vol': 1, 'SUB.len': 0.6, 'SUB.vol': 0.8, 'SUB.cut': 90, 'GRAIN.size': 0.08, 'GRAIN.dens': 2, 'FILT.mode': 2, 'FILT.cut': 1400, 'FILT.res': 3, 'FILT.lfo': 0.4,
+      'DLY.div': 2, 'DLY.fb': 0.6, 'DLY.wet': 0.4, 'VERB.mix': 0.3, 'VERB.size': 5, 'CHOP.div': 0, 'CHOP.depth': 0.5, 'BAND.q': 35, 'BAND.len': 0.5, 'PAD.style': 2, 'PAD.cut': 3000, 'PAD.vol': 1.2 },
     code: `// DUB SIREN — ragga-jungle: the break, stabs into long echoes, a walking sub
 bpm(166)
 source('funk', 12)
@@ -235,7 +235,7 @@ rule('nudge', { every: 2, target: 'FILT.cut', range: [700, 2600] })
   P({
     name: 'SUB PRESSURE', genre: 'JUNGLE', instrument: 'archaeology', inst: { source: { kind: 'rain', seed: 33 } }, bpm: 172, drift: 0.1,
     chains: { SUB: [], HIT: ['CHOP', 'VERB'], GRAIN: ['FILT', 'DLY'], BAND: ['VERB'], PAD: ['DLY', 'VERB'], MONO: [] },
-    params: { 'MIX.SUB.LEVEL': -2.5, 'CHOP.div': 2, 'CHOP.depth': 0.7, 'CHOP.drop': 0.2, 'FILT.mode': 1, 'FILT.cut': 3000, 'FILT.lfo': 0.5, 'DLY.div': 2, 'DLY.wet': 0.25, 'VERB.mix': 0.3, 'SUB.len': 0.6, 'HIT.len': 0.14, 'HIT.tone': 400, 'MIX.PAD.LOW': 220,
+    params: { 'MIX.BAND.LEVEL': 3, 'MIX.GRAIN.AIR': 2, 'MIX.HIT.BITE': 4, 'MIX.HIT.LEVEL': 5, 'MIX.PAD.BITE': 5, 'MIX.PAD.BODY': -5, 'MIX.PAD.LEVEL': -4, 'MIX.SUB.LEVEL': -2.5, 'CHOP.div': 2, 'CHOP.depth': 0.7, 'CHOP.drop': 0.2, 'FILT.mode': 1, 'FILT.cut': 3000, 'FILT.lfo': 0.5, 'DLY.div': 2, 'DLY.wet': 0.25, 'VERB.mix': 0.3, 'SUB.len': 0.6, 'HIT.len': 0.14, 'HIT.tone': 400, 'MIX.PAD.LOW': 350,
       'PAD.style': 1, 'PAD.vol': 0.7 },
     code: `// SUB PRESSURE — 172 rolls made from rain, clean sub, keys on top
 bpm(172)
@@ -400,7 +400,7 @@ seq('MONO',  '. . 0 . | 2 . 3 . | . . 4 . | . . 3 . | . . 0 . | 2 . 4 . | . . 6 
   P({
     name: 'SUGAR DRILL', genre: 'DRILLNBASS', instrument: 'archaeology', inst: { source: { kind: 'funk', seed: 3 } }, bpm: 178, drift: 0.04, space: 0.18,
     chains: { SUB: [], HIT: [], GRAIN: ['CHOP', 'STUT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['VERB'], MONO: ['DLY', 'VERB'] },
-    params: { 'MIX.MASTER': -2.7, 'MIX.HIT.LEVEL': 5, 'MIX.HIT.LOW': 110, 'MIX.PAD.LOW': 300, 'MIX.BAND.LOW': 400, 'MIX.MONO.LOW': 220, 'HIT.tone': 40, 'HIT.vol': 1, 'STUT.len': 45, 'SUB.vol': 0.88, 'SUB.cut': 90, 'CHOP.div': 4, 'CHOP.depth': 0.85, 'CHOP.drop': 0.2, 'GRAIN.size': 0.04, 'GRAIN.dens': 3, 'GRAIN.spray': 0.1,
+    params: { 'MIX.PAD.BITE': 3, 'MIX.HIT.AIR': -4, 'MIX.HIT.BITE': 4, 'MIX.HIT.BODY': -3, 'MIX.MASTER': -2.7, 'MIX.HIT.LEVEL': 5, 'MIX.HIT.LOW': 110, 'MIX.PAD.LOW': 300, 'MIX.BAND.LOW': 400, 'MIX.MONO.LOW': 220, 'HIT.tone': 40, 'HIT.vol': 1, 'STUT.len': 45, 'SUB.vol': 0.88, 'SUB.cut': 90, 'CHOP.div': 4, 'CHOP.depth': 0.85, 'CHOP.drop': 0.2, 'GRAIN.size': 0.04, 'GRAIN.dens': 3, 'GRAIN.spray': 0.1,
       'SUB.len': 0.7, 'VERB.mix': 0.18, 'VERB.size': 2.5, 'DLY.div': 1, 'DLY.fb': 0.3, 'DLY.wet': 0.2, 'BAND.q': 40, 'PAD.style': 3, 'PAD.cut': 3200, 'PAD.release': 1.2, 'PAD.vol': 0.42 },
     code: `// SUGAR DRILL — a music box picks its way through the chords; the break runs whole and only trips at the end of a phrase
 bpm(178)
@@ -442,7 +442,7 @@ seq('BAND',  '. . 2 . | 3 . . . | 4 . . . | . . . . | . . 4 . | 3 . 2.5 . | 2 . 
   P({
     name: 'LULLABY CORE', genre: 'BREAKCORE', instrument: 'archaeology', inst: { source: { kind: 'dusty', seed: 3 } }, bpm: 174, drift: 0.08, space: 0.22,
     chains: { SUB: [], HIT: [], GRAIN: ['STUT', 'FILT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['VERB'], MONO: ['DLY', 'VERB'] },
-    params: { 'MIX.MASTER': -2.2, 'HIT.len': 0.16, 'HIT.tone': 40, 'HIT.vol': 1.1, 'MIX.HIT.LEVEL': 4, 'MIX.HIT.LOW': 90, 'MIX.PAD.LOW': 280, 'MIX.MONO.LOW': 300, 'MIX.MONO.LEVEL': -9, 'GRAIN.size': 0.09, 'GRAIN.spray': 0.15, 'GRAIN.dens': 2, 'VERB.mix': 0.28, 'VERB.size': 5, 'FILT.mode': 1, 'FILT.cut': 700,
+    params: { 'MIX.PAD.BITE': 3, 'MIX.HIT.AIR': -4, 'MIX.HIT.BITE': 4, 'MIX.HIT.BODY': -3, 'MIX.MASTER': -2.2, 'HIT.len': 0.16, 'HIT.tone': 40, 'HIT.vol': 1.1, 'MIX.HIT.LEVEL': 4, 'MIX.HIT.LOW': 90, 'MIX.PAD.LOW': 280, 'MIX.MONO.LOW': 300, 'MIX.MONO.LEVEL': -9, 'GRAIN.size': 0.09, 'GRAIN.spray': 0.15, 'GRAIN.dens': 2, 'VERB.mix': 0.28, 'VERB.size': 5, 'FILT.mode': 1, 'FILT.cut': 700,
       'SUB.len': 0.8, 'SUB.vol': 0.7, 'PAD.style': 0, 'PAD.attack': 0.4, 'PAD.release': 2, 'PAD.cut': 2400, 'PAD.vol': 0.75 },
     code: `// LULLABY CORE — a breakbeat dealt like cards at 174 under huge sad chords
 bpm(174)
@@ -464,7 +464,7 @@ seq('MONO',  '4 _ _ _ | _ _ 5 _ | 6 _ _ _ | 5 _ 4 _ | 3 _ _ _ | _ _ 4 _ | 5 _ _ 
   P({
     name: 'BREAK SURGERY', genre: 'BREAKCORE', instrument: 'archaeology', inst: { source: { kind: 'steel', seed: 3, fx: [] } }, bpm: 180, drift: 0.06,
     chains: { SUB: [], HIT: [], GRAIN: ['STUT', 'FILT', 'VERB'], BAND: ['CRUSH', 'DLY', 'VERB'], PAD: ['VERB'], MONO: ['DLY', 'VERB'] },
-    params: { 'MIX.MASTER': -1.4, 'HIT.len': 0.18, 'HIT.tone': 40, 'HIT.vol': 1.1, 'MIX.HIT.LEVEL': -1, 'MIX.HIT.LOW': 90, 'MIX.PAD.LOW': 300, 'SUB.len': 0.7, 'SUB.vol': 0.6, 'CHOP.div': 2, 'CHOP.depth': 0.3, 'CHOP.drop': 0.08, 'GRAIN.size': 0.09, 'GRAIN.spray': 0.2, 'VERB.mix': 0.25, 'DLY.div': 1, 'FILT.mode': 1, 'FILT.cut': 900,
+    params: { 'MIX.PAD.BITE': 3, 'MIX.HIT.AIR': -4, 'MIX.HIT.BITE': 1, 'MIX.HIT.BODY': -3, 'MIX.MASTER': -1.4, 'HIT.len': 0.18, 'HIT.tone': 40, 'HIT.vol': 1.1, 'MIX.HIT.LEVEL': -1, 'MIX.HIT.LOW': 90, 'MIX.PAD.LOW': 300, 'SUB.len': 0.7, 'SUB.vol': 0.6, 'CHOP.div': 2, 'CHOP.depth': 0.3, 'CHOP.drop': 0.08, 'GRAIN.size': 0.09, 'GRAIN.spray': 0.2, 'VERB.mix': 0.25, 'DLY.div': 1, 'FILT.mode': 1, 'FILT.cut': 900,
       'CRUSH.bits': 9, 'CRUSH.mix': 0.4, 'PAD.style': 4, 'PAD.vol': 0.55 },
     code: `// BREAK SURGERY — a break cut open at 180 bpm, a choir holding on
 bpm(180)
@@ -488,7 +488,7 @@ seq('MONO',  '0 . 2 . | 3 . 4 . | 6 . 4 . | 3 . 2 .', { chord: true, sound: 'plu
   P({
     name: 'HYMN SHREDDER', genre: 'BREAKCORE', instrument: 'archaeology', inst: { source: { kind: 'jungle', seed: 90 } }, bpm: 186, drift: 0.05, space: 0.26,
     chains: { SUB: [], HIT: [], GRAIN: ['STUT', 'FILT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['VERB'], MONO: ['DLY', 'VERB'] },
-    params: { 'HIT.tone': 40, 'HIT.vol': 1.05, 'MIX.HIT.LEVEL': 2, 'MIX.HIT.LOW': 110, 'MIX.PAD.LOW': 300, 'SUB.vol': 0.9, 'SUB.cut': 90, 'CHOP.div': 4, 'CHOP.depth': 0.3, 'CHOP.drop': 0.15, 'CRUSH.bits': 9, 'CRUSH.mix': 0.25, 'STUT.len': 30, 'FILT.mode': 1, 'FILT.cut': 1000,
+    params: { 'MIX.PAD.BITE': 3, 'MIX.HIT.AIR': -4, 'MIX.HIT.BITE': 4, 'MIX.HIT.BODY': -3, 'HIT.tone': 40, 'HIT.vol': 1.05, 'MIX.HIT.LEVEL': 2, 'MIX.HIT.LOW': 110, 'MIX.PAD.LOW': 300, 'SUB.vol': 0.9, 'SUB.cut': 90, 'CHOP.div': 4, 'CHOP.depth': 0.3, 'CHOP.drop': 0.15, 'CRUSH.bits': 9, 'CRUSH.mix': 0.25, 'STUT.len': 30, 'FILT.mode': 1, 'FILT.cut': 1000,
       'GRAIN.size': 0.06, 'GRAIN.dens': 2, 'SUB.len': 0.7, 'VERB.mix': 0.3, 'VERB.size': 4, 'PAD.style': 4, 'PAD.attack': 0.6, 'PAD.release': 3, 'PAD.vol': 0.62 },
     code: `// HYMN SHREDDER — a choir holding still while the break comes apart at the end of the phrase
 bpm(186)
@@ -878,6 +878,8 @@ const G = {
 
 // the sources that are drums, a 16th to a slice (0 a kick, 2 a hat, 4 12 20 28 the snare in all of them)
 const DRUMS = ['break', 'jungle', ...Object.keys(KITS)], isDrums = (k) => DRUMS.includes(k);
+// the EQ of each kit in the break styles [body, bite, air], in dB: less boom next to the bass, more snare crack, less hiss
+const KIT_EQ = { jungle: [-5, 6, -6], break: [-3, 6, -2], dusty: [-3, 6, -4], funk: [-3, 6, -5], hands: [-5, 9, 5] };
 const KIT_LEVEL = { garage: 4, jungle: 2, break: 5, steel: -1, machine: 1, dusty: 2 };   // dB, so each kit sits as loud as the others
 // the order the beats of a break are played in: the snare stays on 2 and 4, the kicks and what is between them move
 const ORDERS = [[0, 1, 2, 3, 4, 5, 6, 7], [0, 1, 2, 3, 4, 5, 6, 7], [0, 1, 2, 3, 0, 1, 6, 3], [0, 1, 4, 3, 2, 5, 6, 7], [4, 5, 2, 1, 4, 5, 0, 7], [0, 3, 6, 1, 0, 5, 2, 7]];
@@ -963,6 +965,7 @@ export function randomPatch(genre, keep = {}) {
     const fmt = (a) => a.slice(0, 16).join(' ') + ' | ' + a.slice(16).join(' ');
     const edit = () => { const a = ST.slice(); for (let i = 0; i < 32; i++) if (i % 16 >= 8 && chance((g.editRate || 0.15) * 2)) a[i] = pick([4, 12, 20, 0, 16]) + pick(g.rolls || ['', '*2']); return fmt(a); };
     Object.assign(params, { 'HIT.tone': 40, 'HIT.vol': 1.05, 'MIX.MONO.LOW': 300, 'MIX.SUB.LEVEL': -3, 'MIX.PAD.LEVEL': id === 'GARAGE' ? 4 : 3, 'SUB.vol': 0.78, 'SUB.cut': 90, 'SUB.len': r(0.6, 0.9), 'MIX.HIT.LEVEL': KIT_LEVEL[src] ?? 3, 'MIX.HIT.LOW': 105, 'MIX.PAD.LOW': 280, 'MIX.BAND.LOW': 350 });   // each in its own range
+    if (KIT_EQ[src] && id !== 'GARAGE') { const [body, bite, air] = KIT_EQ[src]; Object.assign(params, { 'MIX.HIT.BODY': body, 'MIX.HIT.BITE': bite, 'MIX.HIT.AIR': air, 'MIX.HIT.LOW': 130, 'MIX.PAD.LOW': 320, 'MIX.PAD.BITE': 4, 'MIX.BAND.LOW': 400 }); }
     if (g.liveCut) {
       add(`// the break: it runs whole, and the last beat of every two bars is cut into rolls`,
         `const order = '${ST.join(' ')}'.split(' ')`,
