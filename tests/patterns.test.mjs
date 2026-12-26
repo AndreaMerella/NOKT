@@ -1,6 +1,6 @@
 // Pattern language checks: node tests/patterns.test.mjs  (exits 1 on any failure)
 import { compile, runCycle, parsePattern } from '../src/lang.js';
-import { PRESETS } from '../src/presets.js'; import { arpNote, parseChord } from '../src/pad.js';
+import { PRESETS, randomPatch } from '../src/presets.js'; import { KITS } from '../src/drumkits.js'; import { arpNote, parseChord } from '../src/pad.js';
 const run = (code, bar = 1) => runCycle(compile(code), { bar, rot: {}, bpm: () => 120, setBpm() {}, log() {}, density: 0.5 }).events.filter((e) => e.target).map((e) => `${e.target}@${e.pos.toFixed(2)}${e.opts.slice != null ? ' s' + e.opts.slice : ''} p${e.opts.pitch}`);
 let failed = 0;
 const ok = (name, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) failed++; console.log((JSON.stringify(got) === JSON.stringify(want) ? 'ok  ' : 'FAIL') + ' ' + name + (JSON.stringify(got) === JSON.stringify(want) ? '' : '\n   got  ' + JSON.stringify(got) + '\n   want ' + JSON.stringify(want))); };
@@ -48,6 +48,10 @@ ok('arp: eighths without a rhythm', arp("chords('Am', { arp: true })").length, 8
 ok('arp: the order', ['up', 'down', 'updown'].map((o) => [0, 1, 2, 3, 4, 5, 6].map((k) => arpNote(k, 4, o)).join('')), ['0123012', '3210321', '0123210']);
 ok('mix low', runCycle(compile("mix('PAD', { low: 300 })"), { bar: 1, rot: {}, bpm: () => 120, setBpm() {}, log() {} }).events.map((e) => `${e.key}=${e.val}`), ['MIX.PAD.LOW=300']);
 for (const bad of ["mix('SUB', { low: 90 })", "chords('Am', { arp: 'sideways' })"]) { let m = null; try { run(bad); } catch (e) { m = e.message; } ok('refused: ' + bad, !!m, true); }
+// the drum kits: two bars of 16ths, a kick on 0, a hat on 2 and the snare on 4 12 20 28, so slices() patterns work with all of them
+ok('drum kits: every beat has its kick, hat and snare in place', Object.entries(KITS).flatMap(([k, K]) => K.beats.flatMap((b, i) => b.length === 4 && b.every((v) => /^[xo.-]{32}$/.test(v)) && b[0][0] === 'x' && b[2][2] !== '.' && [4, 12, 20, 28].every((q) => b[1][q] === 'x') ? [] : [`${k} ${i}`])), []);
+ok('drum kits: four different beats each', Object.values(KITS).map((K) => new Set(K.beats.map(String)).size), Object.keys(KITS).map(() => 4));
+{ const bad = []; for (const id of ['JUNGLE', 'DRILLNBASS', 'BREAKCORE', 'DUBSTEP', 'IDM', 'GLITCH', 'VAPORWAVE']) for (let i = 0; i < 60; i++) { const p = randomPatch(id); try { run(p.code); } catch (e) { bad.push(id + ' ' + p.name + ': ' + e.message); } } ok('RANDOM writes code that runs, with every kit', bad, []); }
 // every bass note of the break presets is a note of the chord it plays under (it was tuned to the drum sample: a low Ab under F)
 {
   const bad = [];

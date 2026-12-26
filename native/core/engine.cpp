@@ -319,7 +319,7 @@ void Engine::dispatch(const Event& ev, int64_t at, double dur) {
     std::string key = ev.src + "|" + std::to_string(ev.seed) + "|";
     for (size_t i = 0; i < ev.fx.size(); i++) key += (i ? "," : "") + ev.fx[i];
     if (key == srcKey_) return;
-    if (!isSource(ev.src)) { warnOnce("no source \"" + ev.src + "\" — try rain forest waves fan hum radio chord rhodes choir glass break jungle glitch metal"); return; }
+    if (!isSource(ev.src)) { warnOnce("no source \"" + ev.src + "\" — try rain forest waves fan hum radio chord rhodes choir glass break jungle funk dusty machine garage hands steel glitch metal"); return; }
     for (auto& t : ev.fx) if (!isTool(t)) { warnOnce("no sample tool \"" + t + "\" — try rev slow vapor warm shuf oct"); return; }
     srcKey_ = key;
     requestSource(ev.src, ev.seed, ev.fx);

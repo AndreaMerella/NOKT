@@ -30,7 +30,7 @@ Each song needs `name`, `bpm`, `source` and `code`. Two fields are optional:
   is what you get when you leave it out. The effects are FOLD, CRUSH, CHOP, STUT, FILT, DLY and VERB.
 - `params`: starting values for the knobs, such as `{ "VERB.mix": 0.4, "DLY.fb": 0.5, "MIX.MASTER": -1 }`.
 
-**Sources** (`kind`): rain, forest, waves, wind, night, city, drips, fan, hum, radio, chord, drone, rhodes, choir, glass, break, jungle, glitch
+**Sources** (`kind`): rain, forest, waves, wind, night, city, drips, fan, hum, radio, chord, drone, rhodes, choir, glass, break, jungle, funk, dusty, machine, garage, hands, steel, glitch
 and metal. `seed` picks a variation. `fx` is optional; it takes `vapor`, `warm`, `slow`, `rev`, `shuf` and `oct`.
 
 ## Writing a song
@@ -93,7 +93,7 @@ at least two contrasting main parts, a break without drums and an outro; set the
 Start the code with a comment line "// NAME — one line about the song", then a CONTROLS block of named constants
 (for example const VOICES = true, const DOOR = true for a filtered intro) that the code uses, and end every line
 with a short comment saying what it does, so a player can learn from it and change it.
-Sources: rain forest waves wind night city drips fan hum radio chord drone rhodes choir glass break jungle glitch metal.
+Sources: rain forest waves wind night city drips fan hum radio chord drone rhodes choir glass break jungle funk dusty machine garage hands steel glitch metal.
 
 The pack I want: [describe the mood, the tempo, the style and the number of songs]
 ```

@@ -82,6 +82,8 @@ export const RECIPES = [
   ['A jungle break, slice by slice (source: jungle, break, or your own 2-bar loop)', `source('jungle', 3)
 slices('0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31', { bars: 2 })`],
   ['Drums by name: the kick, snare and hat found in any source', `slices('k . h . s . h k | . k h . s . h .')`],
+  ['Another drum kit (funk dusty machine garage hands steel; the number picks its beat)', `source('garage', 3)
+slices('0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15')   // its own beat · or write yours: slices('k . h . | s . h k')`],
   ['Edit the break: repeat the snare and roll it', `slices('0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 23 8 9 12 13 12 12*2 12*3 12*4', { bars: 2 })`],
   ['A breakcore roll at the end of the bar', `seq('GRAIN', '. . . . | . . . . | . . . . | x*8 . x*4 .')`],
   ['Hits that only sometimes happen', `seq('HIT', 'x?0.3 . x?0.5 . | x?0.3 . . x?0.6 | . x?0.4 . . | x?0.5 . x?0.3 .')`],
@@ -202,7 +204,7 @@ Chords move smoothly by themselves (automatic voice-leading).</p>
 <tr><td><code>VERB.mix</code> <code>DLY.fb</code></td><td>reverb amount · how long echoes repeat</td></tr>
 </table>
 <p><code>source('rain', 3)</code> swaps the whole sound (3 = which variation). Add tools: <code>source('rhodes', 2, ['vapor', 'rev'])</code>.
-Sounds: rain forest waves wind night city drips fan hum radio · chord drone rhodes choir glass · break jungle glitch metal.</p></section>
+Sounds: rain forest waves wind night city drips fan hum radio · chord drone rhodes choir glass · break jungle funk dusty machine garage hands steel glitch metal.</p></section>
 
 <section><h3>Mixing from the code</h3>
 <p><code>mix('BAND', { level: -6, pan: 0.3, room: 0.4, echo: 0.2 })</code> works the desk: level in dB (0 = as designed), pan −1…1, and how much goes to the <b>ROOM</b> reverb and the <b>ECHO</b>. <code>mute: true</code> · <code>solo: true</code>.</p>

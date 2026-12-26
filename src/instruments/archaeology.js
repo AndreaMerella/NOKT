@@ -12,6 +12,7 @@ import { dragValue, h } from '../ui/drag.js';
 import { chains } from '../chains.js';
 import { bank, RADIO_SR } from '../radio.js';
 import { findHits } from '../hitfind.js';
+import { KITS, KIT_SEC, drumKit, kitHits } from '../drumkits.js';
 
 // the kick's saturation: tanh(2x), normalised (native voices.cpp computes the same curve)
 const KICK_SAT = (() => { const n = 1024, a = new Float32Array(n), k = Math.tanh(2); for (let i = 0; i < n; i++) a[i] = Math.tanh(((i / (n - 1)) * 2 - 1) * 2) / k; return a; })();
@@ -58,7 +59,7 @@ export function bandRoot(hz, pk) {
   while (f >= 1280) f /= 2;
   return f;
 }
-const SLICE_SEC = { break: 0.125, jungle: 60 / 136 / 4 };
+const SLICE_SEC = { break: 0.125, jungle: 60 / 136 / 4, ...Object.fromEntries(Object.keys(KITS).map((k) => [k, KIT_SEC(k)])) };
 const TAU = Math.PI * 2;
 
 // ---------- offline sources (seeded, deterministic) ----------
@@ -426,13 +427,16 @@ const SOURCES = {
 };
 
 // source picker groups (UI)
+for (const k of Object.keys(KITS)) SOURCES[k] = (r, d) => drumKit(k, r, d, SR);
 export { SOURCES, SLICE_SEC };
-export const GROUPS = [['PLACES', ['rain', 'forest', 'waves', 'wind', 'night', 'city', 'drips', 'fan', 'hum', 'radio']], ['MUSIC', ['chord', 'drone', 'rhodes', 'choir', 'glass']], ['RHYTHM', ['break', 'jungle', 'glitch', 'metal']]];
+export const GROUPS = [['PLACES', ['rain', 'forest', 'waves', 'wind', 'night', 'city', 'drips', 'fan', 'hum', 'radio']], ['MUSIC', ['chord', 'drone', 'rhodes', 'choir', 'glass']], ['RHYTHM', ['break', 'jungle', 'funk', 'dusty', 'machine', 'garage', 'hands', 'steel', 'glitch', 'metal']]];
 export const SRC_TIPS = {
   rain: 'rain on leaves and glass', forest: 'wind in trees + birdsong', waves: 'surf breaking on a shore', fan: 'an old desk fan', hum: 'mains hum + relay clicks', radio: 'intercepted radio: squelch, static, garbled voices, morse',
   wind: 'open air: gusts and a whistle', night: 'a summer night: crickets and frogs', city: 'a city from a window: traffic, a far siren, a horn', drips: 'water dripping in a cave, tuned drops with echoes',
   drone: 'a slow drone: root and fifths, a breathing filter',
   chord: 'a dark minor-9 synth chord', rhodes: 'two electric-piano chords', choir: 'a small vowel choir', glass: 'music-box bells',
+  funk: 'a dry funk break: tight kick, ghost snares, busy hats', dusty: 'a slow, swung hip-hop beat on worn tape', machine: 'a drum machine: long kick, clap, cowbell', garage: 'two-step: a skipping kick, clap and rim, shuffled hats',
+  hands: 'hand drums and shaker over a soft kick', steel: 'a hard, distorted kit with metal clangs in a concrete room',
   break: 'a swung breakbeat', jungle: 'a syncopated jungle break: ghost snares, rolls, ride (synthesised, amen-style)', glitch: 'digital failure, clicks, chirps', metal: 'FM clangs and bells',
 };
 
@@ -637,7 +641,7 @@ class Archaeology {
   setBuffer(buf) {
     this.buf = buf;
     this.an = analyze(buf);
-    this.hits = findHits(buf.getChannelData(0), buf.sampleRate, this.sliceFrac ? this.sliceFrac * buf.duration : buf.duration / 32);   // slices('k s h')
+    this.hits = kitHits(this.source?.kind, this.source?.seed, this.source?.fx) || findHits(buf.getChannelData(0), buf.sampleRate, this.sliceFrac ? this.sliceFrac * buf.duration : buf.duration / 32);   // slices('k s h')
     const low = this.an.peaks.map((p) => p.f).filter((f) => f >= 38 && f <= 110).sort((a, b) => a - b)[0];
     this.subF = low || 55;
     this.wave = null; this.dirty = true;

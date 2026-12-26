@@ -8,6 +8,7 @@
 //   CHOP.div  0 1/8 · 1 1/8T · 2 1/16 · 3 1/16T · 4 1/32
 //   FILT.mode 0 LP · 1 HP · 2 BP          PAD.style 0 pad · 1 keys · 2 stab · 3 glass · 4 choir
 import { chains } from './chains.js';
+import { KITS } from './drumkits.js';
 import { SONGS, PACKS } from './songs.js';
 
 const P = (o) => ({ format: 'dris', version: 2, autoMutate: true, drift: 0.15, space: 0.2, ...o, graph: chains(o.chains) });
@@ -209,13 +210,13 @@ seq('BAND',  '. . . . | . . 7 . | . . . . | 3 . . .', { bars: 2, key: 'F' })
 `,
   }),
   P({
-    name: 'DUB SIREN', genre: 'JUNGLE', instrument: 'archaeology', inst: { source: { kind: 'jungle', seed: 19, fx: [] } }, bpm: 166, drift: 0.1, space: 0.28,
+    name: 'DUB SIREN', genre: 'JUNGLE', instrument: 'archaeology', inst: { source: { kind: 'funk', seed: 12, fx: [] } }, bpm: 166, drift: 0.1, space: 0.28,
     chains: { SUB: [], HIT: [], GRAIN: ['FILT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['CHOP', 'DLY', 'VERB'] },
     params: { 'MIX.SUB.LEVEL': -3, 'MIX.BAND.LEVEL': 7, 'MIX.PAD.LEVEL': 10, 'MIX.MASTER': -1.8, 'HIT.tone': 40, 'MIX.HIT.LEVEL': 2, 'MIX.HIT.LOW': 100, 'MIX.PAD.LOW': 260, 'HIT.vol': 1, 'SUB.len': 0.8, 'SUB.vol': 0.8, 'SUB.cut': 90, 'GRAIN.size': 0.08, 'GRAIN.dens': 2, 'FILT.mode': 2, 'FILT.cut': 1400, 'FILT.res': 3, 'FILT.lfo': 0.4,
       'DLY.div': 2, 'DLY.fb': 0.6, 'DLY.wet': 0.4, 'VERB.mix': 0.3, 'VERB.size': 5, 'CHOP.div': 0, 'CHOP.depth': 0.5, 'BAND.q': 35, 'BAND.len': 0.5, 'PAD.style': 2, 'PAD.cut': 3000, 'PAD.vol': 0.55 },
     code: `// DUB SIREN — ragga-jungle: the break, stabs into long echoes, a walking sub
 bpm(166)
-source('jungle', 19)
+source('funk', 12)
 key('G1')   // the bass plays between 37 and 69 Hz, on the root of each chord (follow)
 chords('Gm9 Ebmaj9 Cm9 D7#9 | Gm9 Bb13 Abmaj7#11 D7b9', { style: 'stab', rhythm: '. . x . | . . . . | . . x . | . . . .' })
 
@@ -277,7 +278,7 @@ wob('0 - - - | - - - - | - - - . | . . . . | 0 - - - | - - . . | 0 - - - | - - -
 `,
   }),
   P({
-    name: 'TRIBAL FOG', genre: 'DUBSTEP', instrument: 'archaeology', inst: { source: { kind: 'break', seed: 21 } }, bpm: 140, drift: 0.1, space: 0.28,
+    name: 'TRIBAL FOG', genre: 'DUBSTEP', instrument: 'archaeology', inst: { source: { kind: 'hands', seed: 3 } }, bpm: 140, drift: 0.1, space: 0.28,
     chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['CHOP', 'VERB'], PAD: ['VERB'] },
     params: { 'MIX.PAD.LOW': 200, 'MIX.SUB.LEVEL': -6.5, 'MIX.HIT.LEVEL': 4, 'MIX.BAND.LEVEL': 6, 'MIX.PAD.LEVEL': 5, 'MIX.MASTER': 1.5, 'HIT.tone': 80, 'HIT.vol': 1.05, 'SUB.len': 0.45, 'SUB.vol': 1.1, 'VERB.mix': 0.36, 'VERB.size': 3.6, 'DLY.div': 2, 'DLY.fb': 0.4, 'DLY.wet': 0.22,
       'BAND.q': 18, 'BAND.len': 0.16, 'BAND.vol': 0.85, 'GRAIN.vol': 0.45, 'CHOP.div': 1, 'CHOP.depth': 0.5, 'PAD.style': 4, 'PAD.cut': 2200, 'PAD.attack': 2.5, 'PAD.release': 4, 'PAD.vol': 0.4 },
@@ -304,9 +305,9 @@ wob('0 . . | 0 . 0 | . . 0 | . 0 . | 0 . . | 0 . 0 | . . 0 | 0 - -', { notes: '1
 `,
   }),
   P({
-    name: 'DUBPLATE PRESSURE', genre: 'DUBSTEP', instrument: 'archaeology', inst: { source: { kind: 'break', seed: 7 } }, bpm: 140, drift: 0.06, space: 0.24,
+    name: 'DUBPLATE PRESSURE', genre: 'DUBSTEP', instrument: 'archaeology', inst: { source: { kind: 'garage', seed: 3 } }, bpm: 140, drift: 0.06, space: 0.24,
     chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['VERB'], PAD: ['DLY', 'VERB'] },
-    params: { 'MIX.PAD.LOW': 200, 'MIX.SUB.LEVEL': -6.5, 'MIX.HIT.LEVEL': 3, 'MIX.PAD.LEVEL': 8, 'MIX.MASTER': 2.2, 'HIT.tone': 90, 'HIT.vol': 1.1, 'SUB.len': 0.5, 'SUB.vol': 1.05, 'VERB.mix': 0.32, 'VERB.size': 3.2, 'DLY.div': 5, 'DLY.fb': 0.5, 'DLY.wet': 0.3,
+    params: { 'MIX.PAD.LOW': 200, 'MIX.SUB.LEVEL': -6.5, 'MIX.HIT.LEVEL': 3, 'MIX.PAD.LEVEL': 8, 'MIX.MASTER': 3.2, 'HIT.tone': 90, 'HIT.vol': 1.1, 'SUB.len': 0.5, 'SUB.vol': 1.05, 'VERB.mix': 0.32, 'VERB.size': 3.2, 'DLY.div': 5, 'DLY.fb': 0.5, 'DLY.wet': 0.3,
       'BAND.q': 26, 'BAND.len': 0.4, 'BAND.vol': 0.6, 'PAD.style': 2, 'PAD.cut': 2600, 'PAD.vol': 0.9, 'MIX.ECHO.FB': 0.55 },
     code: `// DUBPLATE PRESSURE — a slow rolling wobble (one or two per note), skanking hats, stabs into the echo.
 bpm(140)
@@ -329,7 +330,7 @@ wob('0 - . . | . . 0 . | 0 - - . | . . 0 . | 0 - . . | . . 0 . | 0 - - - | - - -
 `,
   }),
   P({
-    name: 'WOBBLE DOCTRINE', genre: 'DUBSTEP', instrument: 'archaeology', inst: { source: { kind: 'break', seed: 31 } }, bpm: 140, drift: 0.05, space: 0.2,
+    name: 'WOBBLE DOCTRINE', genre: 'DUBSTEP', instrument: 'archaeology', inst: { source: { kind: 'machine', seed: 5 } }, bpm: 140, drift: 0.05, space: 0.2,
     chains: { SUB: [], HIT: ['VERB'], BAND: ['DLY', 'VERB'], GRAIN: ['STUT', 'VERB'], PAD: ['FILT', 'VERB'] },
     params: { 'MIX.PAD.LOW': 200, 'MIX.SUB.LEVEL': -6.5, 'MIX.HIT.LEVEL': 6, 'MIX.PAD.LEVEL': 7, 'MIX.MASTER': 3.0, 'HIT.tone': 100, 'HIT.vol': 1.1, 'SUB.len': 0.45, 'SUB.vol': 1, 'VERB.mix': 0.28, 'VERB.size': 2.8, 'DLY.div': 1, 'DLY.fb': 0.35, 'DLY.wet': 0.2,
       'FILT.mode': 0, 'FILT.cut': 2200, 'FILT.res': 4, 'FILT.lfo': 0.4, 'FILT.rate': 2, 'PAD.style': 4, 'PAD.cut': 2400, 'PAD.vol': 0.45 },
@@ -350,13 +351,13 @@ chords('Fm - Dbmaj7 -', { style: 'choir', bars: 2, vel: 0.35 })
   }),
   // ───────────── DRILL'N'BASS ─────────────
   P({
-    name: 'SUGAR DRILL', genre: 'DRILLNBASS', instrument: 'archaeology', inst: { source: { kind: 'jungle', seed: 58 } }, bpm: 178, drift: 0.04, space: 0.18,
+    name: 'SUGAR DRILL', genre: 'DRILLNBASS', instrument: 'archaeology', inst: { source: { kind: 'funk', seed: 3 } }, bpm: 178, drift: 0.04, space: 0.18,
     chains: { SUB: [], HIT: [], GRAIN: ['CHOP', 'STUT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['VERB'], MONO: ['DLY', 'VERB'] },
-    params: { 'MIX.MASTER': -2.7, 'MIX.HIT.LEVEL': 2, 'MIX.HIT.LOW': 110, 'MIX.PAD.LOW': 300, 'MIX.BAND.LOW': 400, 'MIX.MONO.LOW': 220, 'HIT.tone': 40, 'HIT.vol': 1, 'STUT.len': 45, 'SUB.vol': 0.88, 'SUB.cut': 90, 'CHOP.div': 4, 'CHOP.depth': 0.85, 'CHOP.drop': 0.2, 'GRAIN.size': 0.04, 'GRAIN.dens': 3, 'GRAIN.spray': 0.1,
+    params: { 'MIX.MASTER': -2.7, 'MIX.HIT.LEVEL': 5, 'MIX.HIT.LOW': 110, 'MIX.PAD.LOW': 300, 'MIX.BAND.LOW': 400, 'MIX.MONO.LOW': 220, 'HIT.tone': 40, 'HIT.vol': 1, 'STUT.len': 45, 'SUB.vol': 0.88, 'SUB.cut': 90, 'CHOP.div': 4, 'CHOP.depth': 0.85, 'CHOP.drop': 0.2, 'GRAIN.size': 0.04, 'GRAIN.dens': 3, 'GRAIN.spray': 0.1,
       'SUB.len': 0.7, 'VERB.mix': 0.18, 'VERB.size': 2.5, 'DLY.div': 1, 'DLY.fb': 0.3, 'DLY.wet': 0.2, 'BAND.q': 40, 'PAD.style': 3, 'PAD.cut': 3200, 'PAD.release': 1.2, 'PAD.vol': 0.42 },
     code: `// SUGAR DRILL — a music box picks its way through the chords; the break runs whole and only trips at the end of a phrase
 bpm(178)
-source('jungle', 58)
+source('funk', 3)
 key('G1')   // the bass plays between 37 and 69 Hz, on the root of each chord (follow)
 
 // the tune: one note of each chord at a time (arp), with air between them
@@ -370,13 +371,13 @@ seq('SUB',   '0 . . . | . . . . | . . 0 . | . . . .', { follow: true })
 `,
   }),
   P({
-    name: 'BEDROOM MACHINE', genre: 'DRILLNBASS', instrument: 'archaeology', inst: { source: { kind: 'jungle', seed: 7 } }, bpm: 172, drift: 0.12, space: 0.24,
+    name: 'BEDROOM MACHINE', genre: 'DRILLNBASS', instrument: 'archaeology', inst: { source: { kind: 'machine', seed: 3 } }, bpm: 172, drift: 0.12, space: 0.24,
     chains: { SUB: [], HIT: [], GRAIN: ['STUT', 'FILT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['FILT', 'VERB'] },
-    params: { 'MIX.BAND.LEVEL': 4, 'MIX.PAD.LEVEL': 3, 'HIT.tone': 40, 'MIX.HIT.LEVEL': 2, 'MIX.HIT.LOW': 110, 'MIX.PAD.LOW': 300, 'MIX.BAND.LOW': 400,  'SUB.vol': 0.62, 'SUB.cut': 90, 'CRUSH.bits': 11, 'CRUSH.mix': 0.25, 'STUT.len': 62, 'FILT.mode': 1, 'FILT.cut': 1200, 'FILT.res': 2, 'GRAIN.size': 0.05, 'GRAIN.dens': 3,
+    params: { 'MIX.BAND.LEVEL': 4, 'MIX.PAD.LEVEL': 3, 'HIT.tone': 40, 'MIX.HIT.LEVEL': 1, 'MIX.HIT.LOW': 110, 'MIX.PAD.LOW': 300, 'MIX.BAND.LOW': 400,  'SUB.vol': 0.62, 'SUB.cut': 90, 'CRUSH.bits': 11, 'CRUSH.mix': 0.25, 'STUT.len': 62, 'FILT.mode': 1, 'FILT.cut': 1200, 'FILT.res': 2, 'GRAIN.size': 0.05, 'GRAIN.dens': 3,
       'SUB.len': 0.9, 'VERB.mix': 0.25, 'VERB.size': 4, 'DLY.div': 4, 'DLY.fb': 0.4, 'DLY.wet': 0.3, 'PAD.style': 0, 'PAD.attack': 0.8, 'PAD.release': 3, 'PAD.cut': 2800, 'PAD.vol': 0.7 },
     code: `// BEDROOM MACHINE — warm pads, a break left to run, one small tune on top
 bpm(172)
-source('jungle', 7)
+source('machine', 3)
 key('G1')   // the bass plays between 37 and 69 Hz, on the root of each chord (follow)
 
 chords('Abmaj9 Gm7 Cm9 Bbsus2 | Abmaj9 Ebmaj7/G Fm9 Gm7', { style: 'pad', vel: 0.7 })
@@ -391,13 +392,13 @@ seq('BAND',  '. . 7 . | 10 . . . | 12 . . . | . . . . | . . 12 . | 10 . . . | 7 
   }),
   // ───────────── BREAKCORE ─────────────
   P({
-    name: 'LULLABY CORE', genre: 'BREAKCORE', instrument: 'archaeology', inst: { source: { kind: 'break', seed: 12 } }, bpm: 174, drift: 0.08, space: 0.22,
+    name: 'LULLABY CORE', genre: 'BREAKCORE', instrument: 'archaeology', inst: { source: { kind: 'dusty', seed: 3 } }, bpm: 174, drift: 0.08, space: 0.22,
     chains: { SUB: [], HIT: [], GRAIN: ['STUT', 'FILT', 'VERB'], BAND: ['DLY', 'VERB'], PAD: ['VERB'], MONO: ['DLY', 'VERB'] },
-    params: { 'MIX.MASTER': -0.5, 'HIT.len': 0.16, 'HIT.tone': 40, 'HIT.vol': 1.1, 'MIX.HIT.LEVEL': 6, 'MIX.HIT.LOW': 90, 'MIX.PAD.LOW': 280, 'MIX.MONO.LOW': 300, 'MIX.MONO.LEVEL': -9, 'GRAIN.size': 0.09, 'GRAIN.spray': 0.15, 'GRAIN.dens': 2, 'VERB.mix': 0.28, 'VERB.size': 5, 'FILT.mode': 1, 'FILT.cut': 700,
+    params: { 'MIX.MASTER': -2.2, 'HIT.len': 0.16, 'HIT.tone': 40, 'HIT.vol': 1.1, 'MIX.HIT.LEVEL': 4, 'MIX.HIT.LOW': 90, 'MIX.PAD.LOW': 280, 'MIX.MONO.LOW': 300, 'MIX.MONO.LEVEL': -9, 'GRAIN.size': 0.09, 'GRAIN.spray': 0.15, 'GRAIN.dens': 2, 'VERB.mix': 0.28, 'VERB.size': 5, 'FILT.mode': 1, 'FILT.cut': 700,
       'SUB.len': 0.8, 'SUB.vol': 0.7, 'PAD.style': 0, 'PAD.attack': 0.4, 'PAD.release': 2, 'PAD.cut': 2400, 'PAD.vol': 0.75 },
     code: `// LULLABY CORE — a breakbeat dealt like cards at 174 under huge sad chords
 bpm(174)
-source('break', 12)
+source('dusty', 3)
 key('G1')   // the bass plays between 37 and 69 Hz, on the root of each chord (follow)
 
 chords('Am9 Fmaj9 Cadd9 G/B | Am9 Dm9 E7sus4 E7b9', { style: 'pad' })
@@ -413,13 +414,13 @@ seq('MONO',  '12 _ _ _ | 16 _ 14 _ | 12 _ _ _ | 7 _ 9 _ | 12 _ _ _ | 16 _ 14 _ |
 `,
   }),
   P({
-    name: 'BREAK SURGERY', genre: 'BREAKCORE', instrument: 'archaeology', inst: { source: { kind: 'break', seed: 77, fx: [] } }, bpm: 180, drift: 0.06,
+    name: 'BREAK SURGERY', genre: 'BREAKCORE', instrument: 'archaeology', inst: { source: { kind: 'steel', seed: 3, fx: [] } }, bpm: 180, drift: 0.06,
     chains: { SUB: [], HIT: [], GRAIN: ['STUT', 'FILT', 'VERB'], BAND: ['CRUSH', 'DLY', 'VERB'], PAD: ['VERB'] },
-    params: { 'MIX.MASTER': 0.4, 'HIT.len': 0.18, 'HIT.tone': 40, 'HIT.vol': 1.1, 'MIX.HIT.LEVEL': 4, 'MIX.HIT.LOW': 90, 'MIX.PAD.LOW': 300, 'SUB.len': 0.7, 'SUB.vol': 0.6, 'CHOP.div': 2, 'CHOP.depth': 0.3, 'CHOP.drop': 0.08, 'GRAIN.size': 0.09, 'GRAIN.spray': 0.2, 'VERB.mix': 0.25, 'DLY.div': 1, 'FILT.mode': 1, 'FILT.cut': 900,
+    params: { 'MIX.MASTER': -1.4, 'HIT.len': 0.18, 'HIT.tone': 40, 'HIT.vol': 1.1, 'MIX.HIT.LEVEL': -1, 'MIX.HIT.LOW': 90, 'MIX.PAD.LOW': 300, 'SUB.len': 0.7, 'SUB.vol': 0.6, 'CHOP.div': 2, 'CHOP.depth': 0.3, 'CHOP.drop': 0.08, 'GRAIN.size': 0.09, 'GRAIN.spray': 0.2, 'VERB.mix': 0.25, 'DLY.div': 1, 'FILT.mode': 1, 'FILT.cut': 900,
       'CRUSH.bits': 9, 'CRUSH.mix': 0.4, 'PAD.style': 4, 'PAD.vol': 0.55 },
     code: `// BREAK SURGERY — a break cut open at 180 bpm, a choir holding on
 bpm(180)
-source('break', 77)
+source('steel', 3)
 key('G1')   // the bass plays between 37 and 69 Hz, on the root of each chord (follow)
 
 chords('Em9 D/F# Gmaj7 Cmaj9 | Am9 Em/G F#m7b5 B7b9', { style: 'choir' })
@@ -696,7 +697,7 @@ const G = {
     nudges: [['PAD.cut', 1200, 3200], ['FILT.cut', 1200, 4000], ['VERB.mix', 0.45, 0.7], ['CHOP.depth', 0.1, 0.5]],
   },
   IDM: {
-    bpm: [95, 104, 110, 118, 122, 128, 138], sources: ['forest', 'glass', 'metal', 'metal', 'glitch', 'break', 'rhodes', 'chord'], tools: [[], [], ['warm'], ['oct']],
+    bpm: [95, 104, 110, 118, 122, 128, 138], sources: ['forest', 'glass', 'metal', 'glitch', 'rhodes', 'chord', 'machine', 'steel', 'garage', 'hands'], tools: [[], [], ['warm'], ['oct']],
     styles: [['keys', 1], ['glass', 3], ['stab', 2]], rhythms: ['. . x . | . . . x | . x . . | . . . .', 'x . . | x . . | . x . | . . x', 'x . . . | . . x . | . . . . | x . . .', '. x . . | x . . . | . . x . | . . . x'],
     drift: [0.05, 0.2], space: [0.15, 0.25],
     kick: ['X . . . | . . x? . | X . . . | . . . .', 'X . . | . . . | X . x? | . . .', 'euclidean(16, 3)', 'X . . x | . . . . | X . . . | . x? . .'],
@@ -710,7 +711,7 @@ const G = {
     nudges: [['FILT.cut', 700, 4000], ['CHOP.drop', 0.05, 0.4], ['DLY.fb', 0.25, 0.55]],
   },
   DUBSTEP: {
-    bpm: [138, 140, 140, 140, 142], sources: ['break', 'break', 'jungle', 'hum', 'radio'], tools: [[], [], ['warm']], deep: true,
+    bpm: [138, 140, 140, 140, 142], sources: ['break', 'garage', 'machine', 'hands', 'dusty', 'steel', 'hum', 'radio'], tools: [[], [], ['warm']], deep: true,
     styles: [['choir', 4], ['stab', 2], ['pad', 0], ['pad', 0]], rhythms: ['. . . . | . . x . | . . . . | . . . .', '. . . . | . . . . | . . x . | . . . .'], bars: [2], chordChance: 0.7,
     drift: [0.04, 0.1], space: [0.24, 0.32],
     kick: ['X . . . | . . . . | . . . . | . . . .', 'X . . . | . . . . | . . . . | . . x?0.3 .', 'X . . . | . . . . | . . . . | . x?0.4 . .', 'X . . . | . . . x?0.3 | . . . . | . . . .'],
@@ -737,7 +738,7 @@ const G = {
     nudges: [['FILT.cut', 1200, 2800], ['DLY.fb', 0.35, 0.6]],
   },
   JUNGLE: {
-    bpm: [160, 165, 168, 170, 172, 174], sources: ['jungle', 'jungle', 'jungle', 'break'], tools: [[], [], [], ['shuf']],
+    bpm: [160, 165, 168, 170, 172, 174], sources: ['jungle', 'jungle', 'funk', 'funk', 'break', 'dusty', 'hands'], tools: [[], [], [], ['shuf']],
     styles: [['pad', 0], ['stab', 2], ['keys', 1], ['pad', 0]], rhythms: ['. . x . | . . . . | . . x . | . . . .', 'x . . . | . . x . | . . . . | . . . .'],
     drift: [0.04, 0.12], space: [0.18, 0.28], recut: [1, 1, 2], editRate: 0.15, rolls: ['', '', '*2', '*3'],
     kick: ['0 . . . | . . . . | . . 0 . | . . 7 .', '0 . . . | . . . 0 | . . 7 . | . . 0 .', '0 . . . | . . . . | . . 0 . | . . . .', '0 . . . | . . 0 . | . . . . | . 0 . .'],
@@ -752,7 +753,7 @@ const G = {
     nudges: [['FILT.cut', 600, 2600], ['DLY.fb', 0.35, 0.7]],
   },
   DRILLNBASS: {
-    bpm: [165, 172, 176, 182, 188], sources: ['jungle', 'jungle', 'break'], tools: [[], ['shuf'], []],
+    bpm: [165, 172, 176, 182, 188], sources: ['jungle', 'funk', 'machine', 'garage', 'steel'], tools: [[], ['shuf'], []],
     styles: [['glass', 3], ['glass', 3], ['keys', 1], ['pad', 0]], rhythms: ['x . . x | . . x . | . x . . | x . . .', 'x . x . | . . x . | x . . . | . x . .'],
     drift: [0.03, 0.12], space: [0.16, 0.24], recut: [1], lenJump: true, liveCut: true, editRate: 0.6, rolls: ['*2', '*3', '*4'],
     kick: ['X . . . | . . . . | . . X . | . . . .', 'X . . X | . . . . | . . X . | . . . .', 'X . . . | . . x . | . . X . | x . . .'],
@@ -767,7 +768,7 @@ const G = {
     nudges: [['STUT.len', 30, 90], ['CHOP.drop', 0.05, 0.35], ['FILT.cut', 700, 2600]],
   },
   BREAKCORE: {
-    bpm: [175, 180, 186, 192, 200], sources: ['break', 'break', 'jungle'], recut: [1, 2], liveCut: true, editRate: 0.75, rolls: ['', '*2', '*3', '*4'], tools: [[], ['shuf'], []],
+    bpm: [175, 180, 186, 192, 200], sources: ['break', 'jungle', 'steel', 'steel', 'dusty', 'funk'], recut: [1, 2], liveCut: true, editRate: 0.75, rolls: ['', '*2', '*3', '*4'], tools: [[], ['shuf'], []],
     styles: [['pad', 0], ['choir', 4], ['pad', 0], ['keys', 1]], drift: [0.04, 0.1], space: [0.18, 0.25],
     kick: ['X . . . | . . . . | . . X . | . . . .', 'X . . . | . . . . | . . X . | . . x? .', 'X . . x | . . . . | . . X . | . . . .'],
     breakHits: ['x . x . | x . . x | . x x . | x x*3 . x', 'x . x x | . x . x | x . x . | x*4 . x x', 'x x . x | . x x . | x . x x | x x*3 x x*2'],
@@ -779,7 +780,7 @@ const G = {
     nudges: [['FILT.cut', 400, 2400], ['CHOP.drop', 0, 0.3]],
   },
   GLITCH: {
-    bpm: [96, 110, 120, 132, 140], sources: ['glitch', 'hum', 'fan', 'metal', 'break', 'rhodes', 'radio'], tools: [['warm'], ['warm'], ['rev', 'warm'], ['shuf', 'warm']],
+    bpm: [96, 110, 120, 132, 140], sources: ['glitch', 'hum', 'fan', 'metal', 'rhodes', 'radio', 'machine', 'steel', 'garage'], tools: [['warm'], ['warm'], ['rev', 'warm'], ['shuf', 'warm']],
     styles: [['glass', 3], ['choir', 4], ['keys', 1]], chordChance: 0.6, drift: [0.1, 0.4], space: [0.15, 0.28],
     kick: ['X . . . | . . . . | X . . . | . . . .', 'X . . . | . . x? . | . . X . | . . . .', 'euclidean(16, 3)'],
     snare: ['. . x . | . . . . | . . x*3 . | . . . .', '. . . . | X . . x?0.3 | . . . . | X . . .', 'euclidean(16, 5)'],
@@ -793,7 +794,7 @@ const G = {
     nudges: [['STUT.len', 30, 140], ['CHOP.drop', 0.1, 0.5], ['FOLD.amt', 0.05, 0.35], ['CRUSH.mix', 0.15, 0.45]],
   },
   VAPORWAVE: {
-    bpm: [72, 75, 78, 80, 84], sources: ['rhodes', 'chord', 'choir', 'waves', 'rhodes'], tools: [['vapor'], ['vapor'], ['slow', 'warm'], ['vapor', 'rev']],
+    bpm: [72, 75, 78, 80, 84], sources: ['rhodes', 'chord', 'choir', 'waves', 'rhodes', 'dusty', 'dusty', 'machine'], tools: [['vapor'], ['vapor'], ['slow', 'warm'], ['vapor', 'rev']],
     styles: [['keys', 1], ['keys', 1], ['pad', 0]], rhythms: ['x . . . | . . . x | . . x . | . . . .', 'x . . . | . . . . | . x . . | . . . .', 'x . . . | . . x . | . . . . | x . . .'],
     bass: 0.7, drift: [0.4, 0.65], space: [0.28, 0.38],
     kick: ['X . . . | . . . . | . . X . | . . . .', 'X . . . | . . . x? | . . X . | . . . .'],
@@ -807,6 +808,18 @@ const G = {
       'PAD.cut': pick([2200, 2600, 3000]), 'PAD.release': r(1.2, 2), 'PAD.vol': r(0.8, 0.95) }),
     nudges: [['PAD.cut', 1600, 3200], ['FILT.cut', 1600, 3600]],
   },
+};
+
+// the sources that are drums, a 16th to a slice (0 a kick, 2 a hat, 4 12 20 28 the snare in all of them)
+const DRUMS = ['break', 'jungle', ...Object.keys(KITS)], isDrums = (k) => DRUMS.includes(k);
+const KIT_LEVEL = { jungle: 2, break: 5, steel: -1, machine: 1, dusty: 2 };   // dB, so each kit sits as loud as the others
+// the order the beats of a break are played in: the snare stays on 2 and 4, the kicks and what is between them move
+const ORDERS = [[0, 1, 2, 3, 4, 5, 6, 7], [0, 1, 2, 3, 4, 5, 6, 7], [0, 1, 2, 3, 0, 1, 6, 3], [0, 1, 4, 3, 2, 5, 6, 7], [4, 5, 2, 1, 4, 5, 0, 7], [0, 3, 6, 1, 0, 5, 2, 7]];
+// beats played by name (k s h: the kick, snare and hat of the kit), for the styles that are not built on a break
+const NAMED = {
+  IDM: ['k . h k | s . h . | . k h . | s h . s*3', 'k . . h | . k s . | h . k . | s . h*3 .', 'k h . h | s . k h | . h k . | s h*2 . k', 'k . h | s . h | k k . | s h*2 .'],
+  GLITCH: ['k . . h | . . s . | k*2 . h . | s . . h*4', '. k . h | s . . k?0.6 | . h*3 k . | s . h .', 'k . s . | h . . k | . k s?0.7 . | h*2 . s .'],
+  VAPORWAVE: ['k . h . | s . h . | k . k . | s . h .', 'k . h . | s . h k | . . k . | s . h .', 'k . . h | s . . h | . k k . | s . . h'],
 };
 
 function melody(scale, dens, n = 16) {
@@ -844,7 +857,7 @@ export function randomPatch(genre, keep = {}) {
     `// press RANDOM again for another, or change a line and press ▶ RUN (Ctrl/Cmd+Enter)`, `bpm(${bpm})`,
     `source('${src}', ${seed}${fx.length ? `, [${fx.map((t) => `'${t}'`).join(', ')}]` : ''})`, '');
   if (g.deep) add(`key('${prog.match(/^[A-G][#b]?/)[0]}')  // the sub and the melody play in the key of the chords`, '');
-  if (g.breakHits && (src === 'jungle' || src === 'break')) add(`key('G1')   // the bass plays between 37 and 69 Hz, on the root of each chord (follow)`, '');
+  if (g.breakHits && isDrums(src)) add(`key('G1')   // the bass plays between 37 and 69 Hz, on the root of each chord (follow)`, '');
   let arp = 0;   // the chords play a tune of their own: no second one over it
   if (withChords) {
     const o = [`style: '${style}'`];
@@ -855,24 +868,26 @@ export function randomPatch(genre, keep = {}) {
     add(`// the harmony`, `chords('${prog}', { ${o.join(', ')} })`, '');
   }
   add('// the beat');
-  const broken = !!g.breakHits && (src === 'jungle' || src === 'break');   // the break brings its own kick: SUB is the bass, on the chords' roots
-  if (broken) add(seqLine('SUB', pick(g.kick).replace(/X/g, '0').replace(/x/g, '0'), '{ follow: true }'));
+  const broken = !!g.breakHits && isDrums(src);   // the break brings its own kick: SUB is the bass, on the chords' roots
+  if (NAMED[id] && isDrums(src)) ;   // the kit's own kick plays (below)
+  else if (broken) add(seqLine('SUB', pick(g.kick).replace(/X/g, '0').replace(/x/g, '0'), '{ follow: true }'));
   else add(seqLine('SUB', pick(g.kick), g.kickBars ? `{ bars: ${g.kickBars} }` : null));
-  if (g.deep && (src === 'jungle' || src === 'break')) {
+  if (g.deep && isDrums(src)) {
     // halftime, cut from the break: its snare on 3, a few of its hats far away
     Object.assign(params, { 'HIT.tone': 60, 'HIT.vol': 1.1 });
     add(`slices('${pick(g.deepSnare)}')`, `slices('${pick(g.deepHats)}', { vel: 0.35 })`);
     if (chance(0.5)) add(`every(4, () => mix('HIT', { echo: [0.8, 0] }, { over: 1 }))   // the snare thrown into the echo`);
-  } else if (g.breakHits && (src === 'jungle' || src === 'break')) {
+  } else if (g.breakHits && isDrums(src)) {
     // the break played slice by slice (16ths of the source), straight or edited
-    const ST = Array.from({ length: 32 }, (_, i) => i);
+    const ST = pick(ORDERS).flatMap((b) => [0, 1, 2, 3].map((i) => b * 4 + i));
     const fmt = (a) => a.slice(0, 16).join(' ') + ' | ' + a.slice(16).join(' ');
     const edit = () => { const a = ST.slice(); for (let i = 0; i < 32; i++) if (i % 16 >= 8 && chance((g.editRate || 0.15) * 2)) a[i] = pick([4, 12, 20, 0, 16]) + pick(g.rolls || ['', '*2']); return fmt(a); };
-    Object.assign(params, { 'HIT.tone': 40, 'HIT.vol': 1.05, 'SUB.vol': 0.78, 'SUB.cut': 90, 'SUB.len': r(0.6, 0.9), 'MIX.HIT.LEVEL': src === 'break' ? 5 : 2, 'MIX.HIT.LOW': 105, 'MIX.PAD.LOW': 280, 'MIX.BAND.LOW': 350 });   // each in its own range
+    Object.assign(params, { 'HIT.tone': 40, 'HIT.vol': 1.05, 'SUB.vol': 0.78, 'SUB.cut': 90, 'SUB.len': r(0.6, 0.9), 'MIX.HIT.LEVEL': KIT_LEVEL[src] ?? 3, 'MIX.HIT.LOW': 105, 'MIX.PAD.LOW': 280, 'MIX.BAND.LOW': 350 });   // each in its own range
     if (g.liveCut) {
       add(`// the break: it runs whole, and the last beat of every two bars is cut into rolls`,
-        `const cut = () => Array.from({ length: 32 }, (_, i) =>`,
-        `  i >= 28 && Math.random() < ${g.editRate} ? choose([4, 12, 20, 28]) + choose([${(g.rolls || ['']).map((x) => `'${x}'`).join(', ')}]) : i).join(' ')`,
+        `const order = '${ST.join(' ')}'.split(' ')`,
+        `const cut = () => order.map((k, i) =>`,
+        `  i >= 28 && Math.random() < ${g.editRate} ? choose([4, 12, 20, 28]) + choose([${(g.rolls || ['']).map((x) => `'${x}'`).join(', ')}]) : k).join(' ')`,
         `slices(cut(), { bars: 2 })`);
     } else {
       add(`// the break, slice by slice (16ths): straight, or an edit at the end of the phrase`,
@@ -883,11 +898,14 @@ export function randomPatch(genre, keep = {}) {
     add(seqLine('HIT', pick(g.breakHits)));
     add(`every(${pick(g.recut)}, () => set('HIT.pos', ${src === 'jungle' ? RECUT : 'choose([0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875])'}))  // re-cut the break`);
     if (g.lenJump) add(`every(1, () => set('HIT.len', choose([0.06, 0.09, 0.12, 0.18])))  // and change the slice length`);
+  } else if (NAMED[id] && isDrums(src)) {
+    add(`slices('${pick(NAMED[id])}')   // k s h: the kick, the snare and the hat of the kit`);
+    Object.assign(params, { 'HIT.tone': 60, 'MIX.HIT.LEVEL': (KIT_LEVEL[src] ?? 3) - 1 });
   } else {
     const sn = pick(g.snare || [null]);
     if (sn) { add(seqLine('HIT', sn)); if (g.snareRev) params['HIT.rev'] = chance(0.6) ? 1 : 0; }
   }
-  if (!(g.deep && (src === 'jungle' || src === 'break'))) add(seqLine('GRAIN', pick(g.hats)));
+  if (!(g.deep && isDrums(src))) add(seqLine('GRAIN', pick(g.hats)));
   add('');
   if (g.wob) { const [w, o] = pick(g.wob); add('// the wobble: each number is a held note and how many times it wobbles per bar (0 = no wobble, just the sub)', '// once: it plays at the top of the 8 bars, then leaves space', `wob('${w}', { ${o}, once: true })`, ''); }
   if (!(arp && broken)) add('// the melody (numbers = semitones above the key)');

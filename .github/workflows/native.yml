@@ -21,7 +21,7 @@ jobs:
       - run: node tests/link.test.mjs
       - run: node native/scripts/bundle-js.mjs
       - name: lang.js / presets.js changed? re-run the bundle script and commit the header
-        run: git diff --exit-code native/core/generated/dris_js.h
+        run: git diff --exit-code native/core/generated/dris_js.h native/core/generated/drumkits.h
 
   build:
     name: ${{ matrix.name }}

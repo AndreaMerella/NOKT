@@ -9,6 +9,7 @@
 #include <numeric>
 
 #include "dsp.h"
+#include "generated/drumkits.h"
 #include "radio.h"
 
 namespace dris {
@@ -423,6 +424,53 @@ void radio(Rng& r, Buf& d) {  // intercepted radio: static, squelch, garbled voi
   }
 }
 
+// one of the synthesised drum kits. Mirrors drumKit() in src/drumkits.js (same table, same random draws).
+void drumKit(const DrumKit& K, Rng& r, Buf& d) {
+  static const double RF[] = {3120, 4307, 5280, 6421, 7533, 9017};
+  const double st = 60.0 / K.bpm / 4 * SR; const long n = long(d.size());
+  const auto& beat = K.beats[int(std::floor(r() * 4)) % 4];
+  const double kt = 0.88 + 0.24 * r(), sn = 0.85 + 0.3 * r(), ht = 0.75 + 0.5 * r(), pt = 0.85 + 0.35 * r(), ghost = r() * 0.12;
+  auto lv = [](char c) { return c == 'x' ? 1.0 : c == 'o' ? 0.6 : c == '-' ? 0.25 : 0.0; };
+  auto hit = [&](long a, double len, auto fn) { const long m = long(std::floor(len * SR)); for (long j = 0; j < m && a + j < n; j++) d[a + j] = float(d[a + j] + fn(j / SR)); };
+  auto kick = [&](long a, double g) { hit(a, 0.4, [&](double t) { return (std::sin(TAU * (K.kick[0] * kt * t + K.kick[1] * (1 - std::exp(-t * K.kick[2])))) * std::exp(-t * K.kick[3]) + (t < 0.0015 ? K.kick[4] : 0)) * 0.95 * g; }); };
+  double sm = 0, sp = 0, hp = 0, pp = 0;
+  const bool clap = K.snare[6] > 0;
+  auto snare = [&](long a, double g) { hit(a, 0.32, [&](double t) {
+    const double x = r() * 2 - 1; sm += 0.32 * (x - sm); const double y = (x - sp * 0.7) * K.snare[4] + sm * K.snare[5]; sp = x;
+    const double e = clap && t < 0.024 ? std::exp(-std::fmod(t, 0.008) * 260) : std::exp(-(clap ? t - 0.024 : t) * K.snare[3]);
+    return (y * e + (std::sin(TAU * K.snare[0] * sn * t) + 0.4 * std::sin(TAU * K.snare[0] * sn * 1.83 * t)) * std::exp(-t * K.snare[1]) * K.snare[2]) * 0.8 * g; }); };
+  auto hat = [&](long a, double g, bool open) { hit(a, open ? 0.25 : 0.07, [&](double t) {
+    double m = 0; for (double f : RF) m += std::sin(TAU * f * ht * t) > 0 ? 1 : -1;
+    const double x = (m / 6) * K.hat[2] + (r() * 2 - 1) * (1 - K.hat[2] * 0.6), y = x - hp; hp = x;
+    return y * std::exp(-t * (open ? K.hat[1] : K.hat[0])) * K.hat[3] * g; }); };
+  auto perc = [&](long a, double g, bool low) { hit(a, 0.3, [&](double t) {
+    const double f = K.perc[1] * pt * (low ? 0.67 : 1), x = r() * 2 - 1, e = std::exp(-t * K.perc[2]) * K.perc[3] * g;
+    switch (int(K.perc[0])) {
+      case 0: return std::sin(TAU * (f * t + 0.35 * (1 - std::exp(-t * 60)))) * e + x * std::exp(-t * 180) * 0.35 * K.perc[3] * g;
+      case 1: return ((std::sin(TAU * f * t) > 0 ? 0.5 : -0.5) + (std::sin(TAU * f * 1.48 * t) > 0 ? 0.5 : -0.5)) * e;
+      case 2: { const double y = x - pp; pp = x; return y * std::min(1.0, t / 0.012) * e; }
+      case 3: return std::sin(TAU * f * t + 4 * std::exp(-t * K.perc[2]) * std::sin(TAU * f * 2.76 * t)) * e;
+      default: return (std::sin(TAU * f * t) + 0.6 * std::sin(TAU * f * 0.31 * t)) * e;
+    } }); };
+  for (int i = 0; i * st < n; i++) {
+    const long a = long(std::floor(i * st + (i % 2 ? st * K.swing : 0)));
+    const char k = beat[0][i % 32], s = beat[1][i % 32], h = beat[2][i % 32], p = beat[3][i % 32]; const bool gh = r() < ghost;
+    if (lv(k) > 0) kick(a, lv(k));
+    if (lv(s) > 0) snare(a, lv(s)); else if (gh) snare(a, 0.2);
+    if (lv(h) > 0) hat(a, h == '-' ? 0.4 : i % 4 ? 0.75 : 1, h == 'o');
+    if (lv(p) > 0) perc(a, p == '-' ? 0.35 : 1, p == 'o');
+  }
+  if (K.room > 0) {
+    const Buf dry = d; double lp = 0;
+    for (long i = 0; i < n; i++) {
+      const double x = (i >= 507 ? dry[i - 507] : 0) + 0.7 * (i >= 859 ? dry[i - 859] : 0) + 0.5 * (i >= 1361 ? dry[i - 1361] : 0);
+      lp += 0.35 * (x - lp); d[i] = float(d[i] + lp * K.room);
+    }
+  }
+  for (long i = 0; i < n; i++) d[i] = float(std::tanh(d[i] * K.drive) + (K.dust > 0 ? (r() * 2 - 1) * K.dust : 0));
+}
+const DrumKit* kitOf(const std::string& k) { for (const auto& K : kDrumKits) if (k == K.name) return &K; return nullptr; }
+
 const std::map<std::string, SrcFn>& table() {
   static const std::map<std::string, SrcFn> t = {
       {"rain", rain}, {"forest", forest}, {"waves", waves}, {"wind", wind}, {"night", night}, {"city", city}, {"drips", drips}, {"drone", drone}, {"fan", fan}, {"hum", hum}, {"radio", radio}, {"chord", chord},
@@ -592,6 +640,20 @@ void findHits(const Buf& d, double sr, double sliceSec, std::vector<int> out[3])
   }
 }
 
+// slices('k s h') on a drum kit: it knows where its drums are (kitHits in src/drumkits.js)
+bool kitHits(Sample& s) {
+  const DrumKit* K = kitOf(s.kind);
+  if (!K || std::count(s.fx.begin(), s.fx.end(), "rev") || std::count(s.fx.begin(), s.fx.end(), "shuf")) return false;
+  Rng r{uint32_t(s.seed)}; const auto& b = K->beats[int(std::floor(r() * 4)) % 4];
+  const char *k = b[0], *sn = b[1], *h = b[2], *p = b[3]; std::vector<int> ks, hs;
+  for (int i = 0; i < 32; i++) { if (k[i] == 'x' && sn[i] == '.') ks.push_back(i); if (h[i] != '.' && k[i] == '.' && sn[i] == '.') hs.push_back(i); }
+  std::stable_sort(ks.begin(), ks.end(), [&](int x, int y) { return (p[x] != '.') < (p[y] != '.'); });
+  auto w = [&](int i) { return (p[i] == '.' ? 0 : 2) + (h[i] == 'x' ? 0 : 1); };
+  std::stable_sort(hs.begin(), hs.end(), [&](int x, int y) { return w(x) < w(y); });
+  s.hits[0] = ks; s.hits[1] = {4, 12, 20, 28}; s.hits[2] = hs.empty() ? std::vector<int>{2} : hs;
+  return true;
+}
+
 std::shared_ptr<Sample> finish(Buf d, double sr, std::shared_ptr<Sample> s) {
   for (size_t i = 0; i < s->fx.size(); i++) {
     Rng r(uint32_t((s->seed ? s->seed : 1) * 31 + int(i)));
@@ -604,7 +666,7 @@ std::shared_ptr<Sample> finish(Buf d, double sr, std::shared_ptr<Sample> s) {
   s->sr = sr;
   s->rev.assign(d.rbegin(), d.rend());
   s->an = analyze(d, sr);
-  findHits(d, sr, s->sliceFrac > 0 ? s->sliceFrac * (d.size() / sr) : (d.size() / sr) / 32, s->hits);
+  if (!kitHits(*s)) findHits(d, sr, s->sliceFrac > 0 ? s->sliceFrac * (d.size() / sr) : (d.size() / sr) / 32, s->hits);
   float low = 0;
   for (float f : s->an.peaks) if (f >= 38 && f <= 110 && (low == 0 || f < low)) low = f;
   s->subF = low ? low : 55;
@@ -614,14 +676,14 @@ std::shared_ptr<Sample> finish(Buf d, double sr, std::shared_ptr<Sample> s) {
 }  // namespace
 
 const std::vector<std::string>& sourceKinds() {
-  static const std::vector<std::string> k = {"rain", "forest", "waves", "wind", "night", "city", "drips", "fan", "hum", "radio", "chord", "drone", "rhodes", "choir", "glass", "break", "jungle", "glitch", "metal"};
+  static const std::vector<std::string> k = {"rain", "forest", "waves", "wind", "night", "city", "drips", "fan", "hum", "radio", "chord", "drone", "rhodes", "choir", "glass", "break", "jungle", "funk", "dusty", "machine", "garage", "hands", "steel", "glitch", "metal"};
   return k;
 }
 const std::vector<std::string>& toolNames() {
   static const std::vector<std::string> k = {"rev", "slow", "vapor", "warm", "shuf", "oct"};
   return k;
 }
-bool isSource(const std::string& k) { return table().count(k) > 0; }
+bool isSource(const std::string& k) { return table().count(k) > 0 || kitOf(k); }
 bool isTool(const std::string& t) { const auto& v = toolNames(); return std::find(v.begin(), v.end(), t) != v.end(); }
 
 SampleRef makeSource(const std::string& kind, int seed, const std::vector<std::string>& fx) {
@@ -631,7 +693,8 @@ SampleRef makeSource(const std::string& kind, int seed, const std::vector<std::s
   s->name = up + " #" + std::to_string(seed);
   Buf d(LEN, 0.f);
   Rng r{uint32_t(seed)};
-  table().at(s->kind)(r, d);
+  if (const DrumKit* K = kitOf(s->kind)) { drumKit(*K, r, d); s->sliceFrac = (60.0 / K->bpm / 4) / (double(LEN) / SR); }
+  else table().at(s->kind)(r, d);
   if (s->kind == "break") s->sliceFrac = 0.125 / (double(LEN) / SR);
   if (s->kind == "jungle") s->sliceFrac = (60.0 / 136 / 4) / (double(LEN) / SR);   // mirrors SLICE_SEC in archaeology.js
   return finish(std::move(d), SR, s);

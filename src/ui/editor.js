@@ -47,7 +47,7 @@ export const SIGS = {
   key: "key('E') · the sub, the bass and the melody play in this key (match it to your chords)",
   chords: "chords('Am9 Fmaj7 - G', { style: 'pad', bars, rhythm: 'x . . x', bass: true }) · - holds a chord",
   mix: "mix('WHO', { level, pan, mute, solo, room, echo }, { over: bars }) · [from, to] glides · echo: '0 . . 0.7' a value per step",
-  source: "source('kind', variation, ['vapor', 'rev', …]) · rain forest waves wind night city drips fan hum radio chord drone rhodes choir glass break jungle glitch metal",
+  source: "source('kind', variation, ['vapor', 'rev', …]) · rain forest waves wind night city drips fan hum radio chord drone rhodes choir glass break jungle funk dusty machine garage hands steel glitch metal",
   set: "set('NODE.param', value) · set('FILT.cut', '400 . 2k 800', { glide: true }) a value per step (2k = 2000, . keeps it) · [from, to], { over: bars } glides",
   rule: "rule('nudge' | 'dig' | 'shift' | 'rewire', { every, target, voice, range, prob })",
   mutate: "mutate('rewire' | 'dig' | 'shift', { … }) · change the patch now",

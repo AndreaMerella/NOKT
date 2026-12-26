@@ -192,7 +192,7 @@ The master bus also helps: a −4.5 dB shelf above 8.5 kHz, a 16 kHz low-pass an
 |---|---|
 | PLACES | `rain` · `forest` (wind + birdsong) · `waves` · `wind` (gusts, whistle) · `night` (crickets, frogs) · `city` (traffic, a far siren, a horn) · `drips` (a cave) · `fan` · `hum` |
 | MUSIC | `chord` (minor-9 pad) · `drone` (root and fifths, a breathing filter) · `rhodes` (electric piano) · `choir` (formant voices) · `glass` (music box) |
-| RHYTHM | `break` (swung breakbeat) · `jungle` (syncopated jungle break, synthesised) · `glitch` · `metal` |
+| RHYTHM | `break` (swung breakbeat) · `jungle` (syncopated jungle break, synthesised) · `funk` (dry funk break) · `dusty` (slow, swung hip-hop) · `machine` (drum machine: long kick, clap, cowbell) · `garage` (two-step) · `hands` (hand drums, shaker) · `steel` (distorted, metallic) · `glitch` · `metal` |
 | yours | **⇪ FILE** (or drop audio on the strip) · **● MIC** (records 4 s; the room becomes the instrument) |
 | radio | **RADIO**: intercepted transmissions — static, squelch and real spoken lines (a field unit and Control, a numbers station, a pilot and a tower), plus morse. Preset **INTERCEPT** (AMBIENT). In the code, `radio()` puts the next line on air: `radio('numbers')`, `radio(3)`, `radio('random')`, `{ vol, pitch, clean }`. The 22 lines were synthesized offline with Piper TTS (CC BY 4.0 / CC0 voices) — credits in [`audio/CREDITS.md`](audio/CREDITS.md) |
 | live voices | Any words, spoken: `radio('Bravo six, hold position.', { as: 'bravo' })` on the radio, `say('…')` clean. Piper TTS runs in a worker in the browser (onnxruntime-web + piper-phonemize from jsDelivr, the LibriTTS-R voice from Hugging Face `rhasspy/piper-voices`, CC BY 4.0, 904 speakers). About 105 MB once, then cached for offline use. Browser only for now |
@@ -292,7 +292,7 @@ rule(({ bar, set, connect }) => connect('SUB', 'FOLD'), { every: 16 })
 **Breaks:** `slices(pattern, { bars })` plays the source as a chopped break. Each number is one
 16th of the sample, played on its step and re-pitched so it fits the tempo, as jungle producers did
 with sped-up breaks. `'0 1 2 … 31'` with `{ bars: 2 }` is the break straight; repeat, reorder or
-ratchet slices to edit it (`12*4` rolls the snare). It works on `break`, `jungle`, or your own
+ratchet slices to edit it (`12*4` rolls the snare). It works on `break`, `jungle`, `funk`, `dusty`, `machine`, `garage`, `hands`, `steel` (each has four beats, picked by the variation number; 0 is always a kick and 4, 12, 20, 28 the snare), or your own
 one- or two-bar loop dropped onto the source (`{ of: 16 }` for a one-bar loop; `fit: false` keeps
 its original pitch).
 
