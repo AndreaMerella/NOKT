@@ -432,19 +432,21 @@ void drumKit(const DrumKit& K, Rng& r, Buf& d) {
   const double kt = 0.88 + 0.24 * r(), sn = 0.85 + 0.3 * r(), ht = 0.75 + 0.5 * r(), pt = 0.85 + 0.35 * r(), ghost = r() * 0.12;
   auto lv = [](char c) { return c == 'x' ? 1.0 : c == 'o' ? 0.6 : c == '-' ? 0.25 : 0.0; };
   auto hit = [&](long a, double len, auto fn) { const long m = long(std::floor(len * SR)); for (long j = 0; j < m && a + j < n; j++) d[a + j] = float(d[a + j] + fn(j / SR)); };
-  auto kick = [&](long a, double g) { hit(a, 0.4, [&](double t) { return (std::sin(TAU * (K.kick[0] * kt * t + K.kick[1] * (1 - std::exp(-t * K.kick[2])))) * std::exp(-t * K.kick[3]) + (t < 0.0015 ? K.kick[4] : 0)) * 0.95 * g; }); };
-  double sm = 0, sp = 0, hp = 0, pp = 0;
+  double sm = 0, sp = 0, hp = 0, pp = 0, kl = 0, tn = 1; const double W = K.wood;
+  auto kick = [&](long a, double g) { hit(a, 0.4, [&](double t) { kl += 0.3 * (r() * 2 - 1 - kl);
+    return (std::sin(TAU * (K.kick[0] * kt * tn * t + K.kick[1] * (1 - std::exp(-t * K.kick[2])))) * std::exp(-t * K.kick[3]) + W * 0.22 * std::sin(TAU * K.kick[0] * kt * tn * 2.3 * t) * std::exp(-t * 26) + W * 2 * kl * std::exp(-t * 170) + (t < 0.0015 ? K.kick[4] * (1 - W) : 0)) * 0.95 * g; }); };
   const bool clap = K.snare[6] > 0;
   auto snare = [&](long a, double g) { hit(a, 0.32, [&](double t) {
     const double x = r() * 2 - 1; sm += 0.32 * (x - sm); const double y = (x - sp * 0.7) * K.snare[4] + sm * K.snare[5]; sp = x;
     const double e = clap && t < 0.024 ? std::exp(-std::fmod(t, 0.008) * 260) : std::exp(-(clap ? t - 0.024 : t) * K.snare[3]);
-    return (y * e + (std::sin(TAU * K.snare[0] * sn * t) + 0.4 * std::sin(TAU * K.snare[0] * sn * 1.83 * t)) * std::exp(-t * K.snare[1]) * K.snare[2]) * 0.8 * g; }); };
+    const double f = K.snare[0] * sn * tn, sd = K.snare[1], shell = W * (0.45 * std::sin(TAU * f * 1.59 * t) + 0.3 * std::sin(TAU * f * 2.14 * t + 1) + 0.2 * std::sin(TAU * f * 2.65 * t + 2)) * std::exp(-t * sd * 1.4);
+    return (y * e + ((std::sin(TAU * f * t) + 0.4 * std::sin(TAU * f * 1.83 * t)) * std::exp(-t * sd) + shell) * K.snare[2]) * 0.8 * g; }); };
   auto hat = [&](long a, double g, bool open) { hit(a, open ? 0.25 : 0.07, [&](double t) {
-    double m = 0; for (double f : RF) m += std::sin(TAU * f * ht * t) > 0 ? 1 : -1;
+    double m = 0; for (double f : RF) m += std::sin(TAU * f * ht * tn * t) > 0 ? 1 : -1;
     const double x = (m / 6) * K.hat[2] + (r() * 2 - 1) * (1 - K.hat[2] * 0.6), y = x - hp; hp = x;
     return y * std::exp(-t * (open ? K.hat[1] : K.hat[0])) * K.hat[3] * g; }); };
   auto perc = [&](long a, double g, bool low) { hit(a, 0.3, [&](double t) {
-    const double f = K.perc[1] * pt * (low ? 0.67 : 1), x = r() * 2 - 1, e = std::exp(-t * K.perc[2]) * K.perc[3] * g;
+    const double f = K.perc[1] * pt * tn * (low ? 0.67 : 1), x = r() * 2 - 1, e = std::exp(-t * K.perc[2]) * K.perc[3] * g;
     switch (int(K.perc[0])) {
       case 0: return std::sin(TAU * (f * t + 0.35 * (1 - std::exp(-t * 60)))) * e + x * std::exp(-t * 180) * 0.35 * K.perc[3] * g;
       case 1: return ((std::sin(TAU * f * t) > 0 ? 0.5 : -0.5) + (std::sin(TAU * f * 1.48 * t) > 0 ? 0.5 : -0.5)) * e;
@@ -455,16 +457,18 @@ void drumKit(const DrumKit& K, Rng& r, Buf& d) {
   for (int i = 0; i * st < n; i++) {
     const long a = long(std::floor(i * st + (i % 2 ? st * K.swing : 0)));
     const char k = beat[0][i % 32], s = beat[1][i % 32], h = beat[2][i % 32], p = beat[3][i % 32]; const bool gh = r() < ghost;
-    if (lv(k) > 0) kick(a, lv(k));
-    if (lv(s) > 0) snare(a, lv(s)); else if (gh) snare(a, 0.2);
-    if (lv(h) > 0) hat(a, h == '-' ? 0.4 : i % 4 ? 0.75 : 1, h == 'o');
-    if (lv(p) > 0) perc(a, p == '-' ? 0.35 : 1, p == 'o');
+    struct Hit { long at; double g; };
+    auto by = [&](double g) { const double v = 1 + K.human * (r() - 0.5); const long late = long(std::floor(K.human * r() * 0.008 * SR)); tn = 1 + K.human * (r() - 0.5) * 0.08; return Hit{a + late, g * v}; };
+    if (lv(k) > 0) { const Hit x = by(lv(k)); kick(x.at, x.g); }
+    if (lv(s) > 0) { const Hit x = by(lv(s)); snare(x.at, x.g); } else if (gh) { const Hit x = by(0.2); snare(x.at, x.g); }
+    if (lv(h) > 0) { const Hit x = by(h == '-' ? 0.4 : i % 4 ? 0.75 : 1); hat(x.at, x.g, h == 'o'); }
+    if (lv(p) > 0) { const Hit x = by(p == '-' ? 0.35 : 1); perc(x.at, x.g, p == 'o'); }
   }
   if (K.room > 0) {
-    const Buf dry = d; double lp = 0;
-    for (long i = 0; i < n; i++) {
-      const double x = (i >= 507 ? dry[i - 507] : 0) + 0.7 * (i >= 859 ? dry[i - 859] : 0) + 0.5 * (i >= 1361 ? dry[i - 1361] : 0);
-      lp += 0.35 * (x - lp); d[i] = float(d[i] + lp * K.room);
+    const Buf dry = d;
+    for (int L : {1116, 1277, 1422, 1557}) {
+      Buf b(L, 0.f); double lp = 0; int k = 0;
+      for (long i = 0; i < n; i++, k = (k + 1) % L) { const double o = b[k]; lp += 0.55 * (o - lp); b[k] = float(dry[i] + lp * 0.68); d[i] = float(d[i] + o * K.room * 0.3); }
     }
   }
   for (long i = 0; i < n; i++) d[i] = float(std::tanh(d[i] * K.drive) + (K.dust > 0 ? (r() * 2 - 1) * K.dust : 0));

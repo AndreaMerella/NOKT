@@ -282,7 +282,7 @@ slices('K . h2 h | s . k . | . k h . | s . s3 h', { vel: 0.9 })</code></pre>
 
 <h3>Who plays</h3>
 <dl class="defs compact">
-  <dt>SUB</dt><dd>the kick and the bass: <code>x</code> and <code>X</code> play a kick (a pitch-swept sine with a click on top, tuned to the key; <code>SUB.len</code> from tight to a long boom), numbers play bass notes. Under each kick, the pads, the synth, the melody and the textures dip for a moment, so the low end stays clear: <code>mix('SUB', { duck: 0.5 })</code> sets how far (0 to 0.9, 0.35 by default).</dd>
+  <dt>SUB</dt><dd>the kick and the bass: <code>x</code> and <code>X</code> play a kick (a pitch-swept sine with a click on top, tuned to the key; <code>SUB.len</code> from tight to a long boom), numbers play bass notes. Under each kick, the pads, the synth, the melody and the textures dip for a moment, so the low end stays clear: <code>mix('SUB', { duck: 0.5 })</code> sets how far (0 to 0.9, 0.12 by default).</dd>
   <dt>MONO</dt><dd>the analog-style synth: bass lines, acid lines, leads</dd>
   <dt>HIT</dt><dd>the drum hit</dd>
   <dt>BAND</dt><dd>a melody that sings a pitch found inside the source</dd>
@@ -321,6 +321,10 @@ if (part === 'break' &amp;&amp; left() === 4) radio('numbers', { stutter: 3 })</
 <pre class="code"><code>key('F')
 chords('Fm9 Dbmaj7 Bbm9 C7sus4')
 seq('SUB', 'X . . . | . . 0 . | . . . . | . 3 . -2', { follow: true })</code></pre>
+<p><code>chord: true</code> goes further: the numbers stop counting semitones and climb the chord that is playing. <code>0</code> is its lowest note from the key up, <code>1</code> the next one, and after the last it carries on an octave higher; <code>-1</code> is the note below, <code>2.5</code> a passing note between 2 and 3. The same line fits every chord, so it is the quickest way to write an arpeggio or a melody. It needs <code>chords()</code> in the piece.</p>
+<pre><code>chords('Am9 Fmaj9 Dm9 E7b9')
+seq('MONO', '0 . 1 . | 2 . 3 . | 4 . 3 . | 2.5 . 2 .', { chord: true, key: 'A', sound: 'pluck' })</code></pre>
+<p><code>bpm(132, { swing: 0.3 })</code> plays every second 16th late, for a shuffled garage feel. Slices of a drum loop keep the timing they were played with.</p>
 <pre class="code"><code>wob('4 - 8 - | 8t - 16 -', { notes: '0 0 -2 3' })</code></pre>
 <p>To change a number by feel, hold <kbd>Alt</kbd> and drag it up or down. The piece follows as you drag.</p>
 

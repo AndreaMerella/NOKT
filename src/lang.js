@@ -57,7 +57,13 @@
 //   energy() reads the value (at the start of each pass), e.g. set('FILT.cut', 300 + energy() * 6000).
 // seq('MONO', '0 _ 3 . | 7 _ 5 .', { sound: 'acid' }) — the analog-style synth (src/mono.js); _ holds the note on.
 // key('E') — SUB, BAND, MONO and wob() are tuned to this key from here on, so they sit with chords().
+// { chord: true } on seq(): the numbers climb the chord that is sounding, instead of counting semitones: 0 is its lowest note
+//   from the key note up, 1 the next … then the octave above; -1 the one below; 2.5 the note of the scale between 2 and 3.
+//   seq('MONO', '0 1 2 3 | 4 3 2 1', { chord: true, key: 'C' }) is an arpeggio that is never out of tune with chords().
+// bpm(132, { swing: 0.3 }) — every second 16th comes late by 0.3 of a step (garage), except in slices(): a break has its own.
 // { follow: true } on seq() or wob(): the notes move with the chords (by the distance from the key to each chord's root).
+
+import { parseChord } from './pad.js';
 
 export const VERBS = [
   'seq', 'p', 'hit', 'chords', 'slices', 'wob', 'set', 'mix', 'source', 'rule', 'mutate', 'every', 'bar', 'song', 'left',
@@ -166,6 +172,7 @@ function euclidean(steps, pulses) {
 // returns { events, steps, rules }   (event.pos is in 16th steps from the cycle start)
 export function runCycle(fn, env) {
   const events = [], seqs = [], rules = [];
+  let swing = 0;
   let cur = 0, chordEnd = 0, rampEnd = 0, songHz = 0, songLeft = 0, songRoot = null, songPart = null;
   const spans = [];   // where each chord sounds, for { follow: true }
   const loops = [];   // chord and wob lines: repeated to fill the cycle, as seq lines are
@@ -202,7 +209,7 @@ export function runCycle(fn, env) {
             events.push({ pos: pos + b + i * len, target: 'PAD', hl: c.hl, opts: { ...rest, chord: c.name, vel: tok.vel * (rest.vel ?? 1), pitch: tok.pitch + (rest.pitch || 0), steps: len * tok.ratchet ** -1 * gate * (rest.hold || 1), ...(arp ? { arp: arp === 'random' ? 'up' : arp, one: arp === 'random' ? Math.floor(Math.random() * 60) : k++ } : {}) } });
           });
         } else events.push({ pos, target: 'PAD', hl: c.hl, opts: { vel: 0.8, ...rest, chord: c.name, steps: span * gate } });
-        spans.push({ from: pos, to: pos + span, root: rootPc(c.name) });
+        spans.push({ from: pos, to: pos + span, root: rootPc(c.name), name: c.name });
         pos += span;
       }
       if (pos > cur && !opts.once) loops.push({ evs: events.slice(first), start: cur, period: pos - cur, spans: spans.slice(-list.length) });
@@ -303,7 +310,7 @@ export function runCycle(fn, env) {
     play(name) { events.push({ pos: cur, target: 'KIT', opts: { kind: 'drum', name } }); },
     synth(type, note, vel = 1) { events.push({ pos: cur, target: 'KIT', opts: { kind: 'synth', type, note, vel } }); },
     tone(freq, dur = 0.3) { events.push({ pos: cur, target: 'KIT', opts: { kind: 'tone', freq, dur } }); },
-    bpm(n, opts = {}) { if (typeof n === 'string') knob('TEMPO', n, opts); else env.setBpm(n); },   // bpm('<170 170 170 85>'): the tempo as a pattern
+    bpm(n, opts = {}) { if (typeof n === 'string') knob('TEMPO', n, opts); else env.setBpm(n); if (opts.swing != null) swing = Math.max(0, Math.min(0.6, +opts.swing || 0)); },   // bpm('<170 170 170 85>'): the tempo as a pattern
     beat(b) { cur += b * 4; },
     wait(s) { cur += s * (env.bpm() / 60) * 4; },
     loop(n, f) { for (let i = 0; i < n; i++) f(i); },
@@ -401,7 +408,7 @@ export function runCycle(fn, env) {
           target: s.target, hl, ...(s.gate ? { lo: s.gate[0], hi: s.gate[1] } : {}),
           opts: sl
             ? { ...s.opts, ...(tok.cls ? { cls: tok.cls, ci: tok.ci } : { slice: tok.pitch }), vel: (tok.vel === 1 ? 1 : 0.9) * (s.opts.vel ?? 1) * roll(r, tok.ratchet), pitch: s.opts.pitch || 0, steps: w / tok.ratchet }
-            : { ...s.opts, follow: !!(s.opts.follow && tok.num), note: tok.num, vel: tok.vel * (s.opts.vel ?? 1) * roll(r, tok.ratchet), pitch: tok.pitch + (s.opts.pitch || 0), steps: w / tok.ratchet },
+            : { ...s.opts, follow: !!(s.opts.follow && tok.num), ...(s.opts.chord === true ? { chord: true, deg: tok.num ? tok.pitch : 0 } : {}), note: tok.num, vel: tok.vel * (s.opts.vel ?? 1) * roll(r, tok.ratchet), pitch: tok.pitch + (s.opts.pitch || 0), steps: w / tok.ratchet },
         });
       }
     };
@@ -412,7 +419,7 @@ export function runCycle(fn, env) {
         // DENSITY macro: above the middle adds soft ghost hits to texture voices, below it thins unaccented hits
         if (!tok) {
           if (sl) continue;
-          if (ghost && dens > 0.55 && Math.random() < (dens - 0.5) * 0.7) events.push({ pos: b * 16 + i * len, target: s.target, ...(s.gate ? { lo: s.gate[0], hi: s.gate[1] } : {}), opts: { ...s.opts, vel: 0.4 * (s.opts.vel ?? 1), pitch: s.opts.pitch || 0, steps: len } });
+          if (ghost && dens > 0.55 && Math.random() < (dens - 0.5) * 0.7) events.push({ pos: b * 16 + i * len, target: s.target, ...(s.gate ? { lo: s.gate[0], hi: s.gate[1] } : {}), opts: { ...s.opts, ...(s.opts.chord === true ? { deg: 0 } : {}), vel: 0.4 * (s.opts.vel ?? 1), pitch: s.opts.pitch || 0, steps: len } });
           continue;
         }
         emit(tok, b * 16 + i * len, len, round);
@@ -424,7 +431,7 @@ export function runCycle(fn, env) {
     for (let k = 1; L.start + k * L.period < bars * 16 - 1e-6; k++) {
       const sh = k * L.period;
       for (const e of L.evs) if (e.pos + sh < bars * 16 - 1e-6) events.push({ ...e, pos: e.pos + sh, opts: { ...e.opts } });
-      if (L.spans) for (const x of L.spans) spans.push({ from: x.from + sh, to: x.to + sh, root: x.root });
+      if (L.spans) for (const x of L.spans) spans.push({ from: x.from + sh, to: x.to + sh, root: x.root, name: x.name });
     }
   }
   // follow: true — notes move with the chords: each is raised by the distance from the key (or the first
@@ -439,6 +446,36 @@ export function runCycle(fn, env) {
       e.opts.pitch += off;
       if (e.opts.wob != null) { if (e.opts.from != null && prev) e.opts.from = prev.opts.pitch; prev = e; }   // a glide starts from the note before, as moved
     }
+  }
+  // chord: true — the numbers climb the chord sounding at that moment, from the key note up
+  const climb = events.filter((x) => x.opts && x.opts.chord === true);
+  if (climb.length) {
+    const loop = spans.length ? spans[spans.length - 1].to - spans[0].from : 0, pcs = (c, below = 99) => c.iv.filter((i) => i < below).map((i) => (c.root + i) % 12);
+    const all = new Set(spans.flatMap((x) => pcs(parseChord(x.name))));
+    for (const e of climb) {
+      if (!loop) throw new Error('chord: true needs chords() in the piece: its numbers climb the chord that is playing');
+      const at = spans[0].from + ((((e.pos - spans[0].from) % loop) + loop) % loop);
+      const c = parseChord((spans.find((x) => at >= x.from - 1e-6 && at < x.to - 1e-6) || spans[0]).name);
+      if (!e.opts.hz && TUNED.has(e.target)) e.opts.hz = keyHz('C');
+      const k = e.opts.hz ? Math.round(12 * Math.log2(e.opts.hz / 440)) + 69 : 0, up12 = (pc) => (((pc - k) % 12) + 12) % 12;
+      const rung = [...new Set(pcs(c, 12).map(up12))].sort((x, y) => x - y), L = rung.length;
+      const step = (n) => rung[((n % L) + L) % L] + 12 * Math.floor(n / L);
+      const d = e.opts.deg, lo = step(Math.floor(d));
+      let p = lo;
+      if (d % 1) {   // between two notes of the chord: a passing note, from the chord's own colours or the piece's scale
+        const hi = step(Math.floor(d) + 1), own = new Set(pcs(c).map(up12)), scale = new Set([...all].map(up12)), mod = (x) => ((x % 12) + 12) % 12;
+        let best = 99;
+        for (let q = lo + 1; q < hi; q++) {
+          const cost = (own.has(mod(q)) ? 0 : scale.has(mod(q)) ? 2 : 50) + (rung.includes(mod(q - 1)) ? 4 : 0) + Math.abs(q - (lo + hi) / 2) * 0.1;
+          if (cost < Math.min(best, 50)) { best = cost; p = q; }
+        }
+      }
+      e.opts.pitch = p + (e.opts.pitch - e.opts.deg);
+      delete e.opts.deg; delete e.opts.chord;
+    }
+  }
+  if (swing) for (const e of events) if (e.target && e.opts?.slice == null && !e.opts?.cls) {   // every second 16th late; what lies between moves with it
+    const p = e.pos % 2; e.pos += p <= 1 ? p * swing : (2 - p) * swing;
   }
   for (const e of events) if (e.opts && 'follow' in e.opts) delete e.opts.follow;
   events.sort((a, b) => a.pos - b.pos);

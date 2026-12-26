@@ -82,6 +82,12 @@ export const RECIPES = [
   ['A jungle break, slice by slice (source: jungle, break, or your own 2-bar loop)', `source('jungle', 3)
 slices('0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31', { bars: 2 })`],
   ['Drums by name: the kick, snare and hat found in any source', `slices('k . h . s . h k | . k h . s . h .')`],
+  ['A garage two-step: a skipping kick and shuffled hats', `bpm(132, { swing: 0.3 }); source('garage', 7); key('G1')
+chords('Fm9 Bbm9 Eb13 Abmaj9', { style: 'keys', rhythm: '. . . x | . . x . | . . . x | . . . .' })
+slices('0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31', { bars: 2 })
+seq('SUB', '0 . . . | . . . . | . . 0 . | . . . .', { follow: true })`],
+  ['An arpeggio or a melody made of the notes of each chord', `chords('Am9 Fmaj9 Dm9 E7b9')
+seq('MONO', '0 . 1 . | 2 . 3 . | 4 . 3 . | 2.5 . 2 .', { chord: true, key: 'A', sound: 'pluck' })   // 0 = its lowest note · 2.5 = a passing note`],
   ['Another drum kit (funk dusty machine garage hands steel; the number picks its beat)', `source('garage', 3)
 slices('0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15')   // its own beat · or write yours: slices('k . h . | s . h k')`],
   ['Edit the break: repeat the snare and roll it', `slices('0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 | 16 17 18 19 20 21 22 23 8 9 12 13 12 12*2 12*3 12*4', { bars: 2 })`],
@@ -103,7 +109,7 @@ chords('Am9 Fmaj7', { energy: [0, 0.5] })                       // only while it
 wob('4 8 - 16', { energy: 0.8 })                                 // the top
 set('FILT.cut', 300 + energy() * 6000)`],
   ['Put the bass in the key of the chords', `key('E'); chords('Em - Fmaj7 -', { style: 'pad', bars: 2 })`],
-  ['Let the kick through: the pads and the synth dip under it', `mix('SUB', { duck: 0.5 })   // 0 = no dip · 0.35 = the default · 0.9 = a hard pump`],
+  ['Let the kick through: the pads and the synth dip under it', `mix('SUB', { duck: 0.5 })   // 0 = no dip · 0.12 = the default · 0.9 = a hard pump`],
   ['A tight kick or a long boom', `set('SUB.len', 0.4)   // short and punchy · 1.5 for a long, deep boom`],
   ['A fat analog bass line (the MONO synth)', `key('F')
 seq('MONO', '0 . 0 12 | . 0 3 . | 0 . 0 10 | . 7 5 3', { sound: 'bass' })`],

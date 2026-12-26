@@ -51,7 +51,15 @@ for (const bad of ["mix('SUB', { low: 90 })", "chords('Am', { arp: 'sideways' })
 // the drum kits: two bars of 16ths, a kick on 0, a hat on 2 and the snare on 4 12 20 28, so slices() patterns work with all of them
 ok('drum kits: every beat has its kick, hat and snare in place', Object.entries(KITS).flatMap(([k, K]) => K.beats.flatMap((b, i) => b.length === 4 && b.every((v) => /^[xo.-]{32}$/.test(v)) && b[0][0] === 'x' && b[2][2] !== '.' && [4, 12, 20, 28].every((q) => b[1][q] === 'x') ? [] : [`${k} ${i}`])), []);
 ok('drum kits: four different beats each', Object.values(KITS).map((K) => new Set(K.beats.map(String)).size), Object.keys(KITS).map(() => 4));
-{ const bad = []; for (const id of ['JUNGLE', 'DRILLNBASS', 'BREAKCORE', 'DUBSTEP', 'IDM', 'GLITCH', 'VAPORWAVE']) for (let i = 0; i < 60; i++) { const p = randomPatch(id); try { run(p.code); } catch (e) { bad.push(id + ' ' + p.name + ': ' + e.message); } } ok('RANDOM writes code that runs, with every kit', bad, []); }
+const play1 = (code, bar = 1) => runCycle(compile(code), { bar, since: bar - 1, rot: {}, bpm: () => 130, setBpm() {}, log() {}, checkChord: parseChord, energy: 1 }).events;
+{ const bad = []; for (const p of PRESETS) for (const bar of [1, 2, 5, 9]) try { play1(p.code, bar); } catch (e) { bad.push(`${p.name} bar ${bar}: ${e.message}`); } ok("every preset's and song's code runs", bad.slice(0, 4), []); }
+{ const p = (c) => play1(c).filter((e) => e.target !== 'PAD').map((e) => e.opts.pitch).join(' ');
+  const up = p("chords('Am7 Dm9'); seq('MONO', '0 1 2 3 4 -1 0.5 2.5', { chord: true, key: 'C' })"); ok('chord: true climbs the chord that is playing', up, '0 4 7 9 12 -3 2 7 0 2 5 9 12 -3 0 7');
+  let said = ''; try { play1("seq('MONO', '0 1', { chord: true })"); } catch (e) { said = e.message; } ok('chord: true without chords() says what is missing', /chords\(\)/.test(said), true);
+  const at = (c) => play1(c).filter((e) => e.target === 'MONO').map((e) => +e.pos.toFixed(2)).join(' ');
+  const sw = at("bpm(130, { swing: 0.3 }); seq('MONO', '0 0 0 0 . . . . . . . . . . . .')"); ok('swing: every second 16th late', sw, '0 1.3 2 3.3');
+  const g = KITS.garage.beats; ok('garage: the kick never lands on the third beat', g.every(([k]) => k[0] === 'x' && k[8] === '.' && k[24] === '.'), true); }
+{ const bad = []; for (const id of ['GARAGE', 'AMBIENT', 'JUNGLE', 'DRILLNBASS', 'BREAKCORE', 'DUBSTEP', 'IDM', 'GLITCH', 'VAPORWAVE']) for (let i = 0; i < 60; i++) { const p = randomPatch(id); try { run(p.code); } catch (e) { bad.push(id + ' ' + p.name + ': ' + e.message); } } ok('RANDOM writes code that runs, with every kit', bad, []); }
 // every bass note of the break presets is a note of the chord it plays under (it was tuned to the drum sample: a low Ab under F)
 {
   const bad = [];

@@ -38,7 +38,7 @@ function highlight(src) {
 
 // what goes inside each call: shown above the line while the cursor is in its brackets
 export const SIGS = {
-  seq: "seq('WHO', 'pattern', { bars, vel, pitch }) · WHO: SUB HIT BAND GRAIN MONO STUT · x X . x*3 x?0.5 x(3,8) [x x] <a b> · _ holds (MONO) · MONO: { sound: bass lead acid brass pluck sub, oct, cut, res, env, decay, glide, sub, drive, det }",
+  seq: "seq('WHO', 'pattern', { bars, vel, pitch, chord: true (numbers climb the playing chord), follow: true }) · WHO: SUB HIT BAND GRAIN MONO STUT · x X . x*3 x?0.5 x(3,8) [x x] <a b> · _ holds (MONO) · MONO: { sound: bass lead acid brass pluck sub, oct, cut, res, env, decay, glide, sub, drive, det }",
   p: "p('WHO', 'pattern') · short for seq",
   slices: "slices('k . h . s . h k', { bars, of, fit, voice }) · k s h = the kick, snare, hat found in the source (k2 the next one) · numbers = 16th slices: 0 1 2 … 12*4 rolls one",
   wob: "wob('8 8 16 4t', { notes: '0 0 3 -2', shape, glide, cut, res, depth, grit, bars }) · wobbles per bar: 0 (none) 1 2 4 8 16 32, t = triplet · . silence · - hold · shape: sine down up square",
@@ -55,7 +55,7 @@ export const SIGS = {
   hit: "hit('WHO', { vel, pitch }) · one hit, at the cursor",
   radio: "radio(line | 'scene' | 'words', { vol, pitch, clean, as, robot, rev, stutter, chop, thru })",
   say: "say('any words', { as, vol, pitch, robot, radio: true })",
-  bpm: "bpm(170) · the tempo · bpm('<170 170 170 85>') changes it as a pattern (halftime every 4th bar)",
+  bpm: "bpm(170) · the tempo · bpm('<170 170 170 85>') changes it as a pattern (halftime every 4th bar) · { swing: 0.3 } shuffles the 16ths",
   euclidean: 'euclidean(steps, hits) · e.g. euclidean(16, 5), use it as a pattern',
   choose: 'choose([a, b, c]) · one of them, at random each bar',
   prob: 'prob(0.3, () => { … }) · sometimes',

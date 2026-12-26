@@ -20,7 +20,7 @@ export class Mixer {
   constructor(engine, params) {
     const c = (this.c = engine.ctx);
     this.engine = engine; this.params = params; this.strips = new Map();
-    this.v = { roomLevel: 0, roomSize: 2.8, echoLevel: 0, echoFb: 0.38, master: 0, duck: 0.35 };
+    this.v = { roomLevel: 0, roomSize: 2.8, echoLevel: 0, echoFb: 0.38, master: 0, duck: 0.12 };
     // ROOM return
     this.roomIn = c.createGain();
     this.roomHp = c.createBiquadFilter(); this.roomHp.type = 'highpass'; this.roomHp.frequency.value = 220;
@@ -83,7 +83,7 @@ export class Mixer {
     const k = `MIX.${id}.`, P = this.params;
     const def = (f, min, max, d, step) => P.define(k + f, { get: () => s[f.toLowerCase()], set: (x) => { s[f.toLowerCase()] = x; this._apply(); }, min, max, def: d, ...(step ? { step } : {}) });
     // mix('SUB', { duck: 0.5 }): how far the melodic channels dip under each kick (0 = not at all)
-    if (id === 'SUB') P.define('MIX.SUB.DUCK', { get: () => this.v.duck, set: (x) => { this.v.duck = x; }, min: 0, max: 0.9, def: 0.35 });
+    if (id === 'SUB') P.define('MIX.SUB.DUCK', { get: () => this.v.duck, set: (x) => { this.v.duck = x; }, min: 0, max: 0.9, def: 0.12 });
     def('LEVEL', -60, 6, 0); def('PAN', -1, 1, defPan); def('MUTE', 0, 1, 0, 1); def('SOLO', 0, 1, 0, 1); def('ROOM', 0, 1, 0); def('ECHO', 0, 1, 0);
     // mix('PAD', { low: 250 }): the channel starts at 250 Hz and leaves what is below to the others
     if (s.hp) P.define(k + 'LOW', { get: () => s.hp.frequency.value, set: (x) => { s.hp.frequency.value = x; }, min: 20, max: 2000, def: cl.hp, log: true });

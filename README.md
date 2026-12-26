@@ -162,6 +162,7 @@ Pick a **STYLE**, then one of its presets or **⚄ RANDOM** (key `R`).
 | AMBIENT | slow and wide: places, pads, long reverbs | RAIN ON GLASS · TIDE CHOIR · DUST PLATE · INTERCEPT |
 | IDM | cold metallic grids, euclidean rhythms that rotate and rewire (Autechre-leaning) | BIRD MACHINE · TRIPLET MACHINE · CLOCKWORK GARDEN · ROTOR |
 | JUNGLE | a syncopated break re-cut every bar, ghost snares, rolls, a walking sub (160–175) | NIGHT BUS 170 · DUB SIREN · SUB PRESSURE |
+| GARAGE | two-step: a kick that skips the third beat, shuffled hats, warm chord stabs, a bass that answers the drums (130–136) | CORNER SHOP · WET PAVEMENT |
 | DRILL'N'BASS | hyper-edited breaks and machine-gun rolls under a sweet, naive melody (Aphex-style) | SUGAR DRILL · BEDROOM MACHINE |
 | BREAKCORE | louder and messier: shuffled, shredded breaks under sad, huge chords (175–200) | LULLABY CORE · BREAK SURGERY · HYMN SHREDDER |
 | GLITCH | clicks and cuts: microsound stutters and broken machines | GLITCH CHOIR · BROKEN TAPE · DATA RAIN · STATIC GARDEN |

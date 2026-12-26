@@ -35,7 +35,7 @@ Engine::Engine(bool asyncSources) : async_(asyncSources) {
 
   arch_.define(params_);
   pad_.define(params_); mono_.define(params_);
-  params_.define("MIX.SUB.DUCK", &duckAmt_, 0, 0.9f, 0.35f);   // mix('SUB', { duck }): how far the melodic channels dip under each kick
+  params_.define("MIX.SUB.DUCK", &duckAmt_, 0, 0.9f, 0.12f);   // mix('SUB', { duck }): how far the melodic channels dip under each kick
   auto& P = params_;
   P.define("FOLD.AMT", &fold_.fold, 0, 1, 0.25f, 0, false, [this](float v) { fold_.foldS.to(v, 0.01, sr_); });
   P.define("FOLD.MIX", &fold_.mix, 0, 1, 0.6f, 0, false, [this](float v) { fold_.mixS.to(v, 0.01, sr_); });
